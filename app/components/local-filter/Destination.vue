@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import type { LocalFilterJob } from '~~/app/composables/useLocalPhotoFilter'
 
 const props = defineProps<{ job: LocalFilterJob }>()
@@ -7,15 +7,18 @@ const props = defineProps<{ job: LocalFilterJob }>()
 const optionsId = useId()
 const expanded = ref(false)
 const copying = computed(() => props.job.phase.value === 'copying')
-// Non-default destinations stay visible so the user can see what will be used.
-const open = computed(() => expanded.value || props.job.destinationMode.value !== 'auto')
+// Non-default destinations stay visible so the user can see what will be used; there is nothing to collapse then.
+const custom = computed(() => props.job.destinationMode.value !== 'auto')
+const open = computed(() => expanded.value || custom.value)
+// Coming back to 'auto' from a custom destination keeps the options open instead of collapsing under the pointer.
+watch(custom, value => { if (value) expanded.value = true })
 </script>
 
 <template>
   <div>
     <div class="flex flex-wrap items-center gap-x-1 rounded-xl bg-tint py-1 pl-3 pr-1">
       <p class="min-w-0 flex-1 break-all text-sm">Lưu vào: <span class="font-medium" translate="no">{{ job.destinationLabel.value }}</span></p>
-      <button type="button" class="focus-ring min-h-11 shrink-0 rounded-full px-3 text-sm font-semibold text-brand hover:bg-white" :aria-expanded="open" :aria-controls="optionsId" @click="expanded = !open">{{ open ? 'Thu gọn' : 'Đổi' }}</button>
+      <button v-if="!custom" type="button" class="focus-ring min-h-11 shrink-0 rounded-full px-3 text-sm font-semibold text-brand hover:bg-white" :aria-expanded="open" :aria-controls="optionsId" @click="expanded = !open">{{ open ? 'Thu gọn' : 'Đổi' }}</button>
     </div>
     <div v-show="open" :id="optionsId" class="mt-3">
       <fieldset :disabled="copying" class="text-sm disabled:opacity-60">

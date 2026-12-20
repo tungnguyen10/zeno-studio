@@ -28,7 +28,7 @@ Giữ mười tên event hiện có, bổ sung context và các bước còn thi
 | selection_finalize_failed | Request chốt lỗi | Không |
 | selection_reopened | Vòng mới được server xác nhận | Không |
 | gallery_view_changed | Người dùng đổi layout | Không |
-| file_match_completed | Quét/đối chiếu file hoàn tất, một event mỗi lần chạy | Không |
+| file_match_completed | Đối chiếu file hoàn tất: một event cho mỗi lần quét ổ đĩa (so khớp lại khi đổi tên/tùy chọn không gửi thêm); ở `/tools/file-filter`, nếu quét xong mà chưa có danh sách tên thì gửi ở lần so khớp đầu tiên có danh sách sau lần quét đó | Không |
 
 Cấp lại token, mở panel, tạo QR, copy link quản trị không tính là shared. Clipboard không chứng minh khách đã nhận link; không suy kênh Zalo/Facebook từ copy. Không suy lưu ảnh vào thiết bị từ browser share/download.
 

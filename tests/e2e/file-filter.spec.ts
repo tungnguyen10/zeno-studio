@@ -104,7 +104,7 @@ test('asks for a folder when a file is dropped', async ({ page }) => {
   await page.addInitScript(() => Object.assign(window, { __dropped: { kind: 'file', name: 'A.CR3' } }))
   await page.goto('/tools/file-filter')
   await dropOnSource(page)
-  await expect(page.getByText('Hãy thả cả thư mục chứa ảnh gốc.')).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveText('Hãy thả cả thư mục chứa ảnh gốc.')
 })
 
 test('uses a dropped folder as source', async ({ page }) => {
@@ -196,4 +196,88 @@ test('asks for write access on Copy and copies only once it is granted', async (
   await page.getByRole('button', { name: 'Copy 1 file', exact: true }).click()
   await expect(page.getByText('Đã copy 1 file; bỏ qua 0; lỗi 0.')).toBeVisible()
   expect(await page.evaluate(() => (window as unknown as { __written: string[] }).__written)).toContain('A.CR3')
+})
+
+// Source with A.CR3 and B.CR3; creating SELECTED waits for window.__releaseCopy() when gated.
+async function mockGatedSource(page: import('@playwright/test').Page, gated: boolean) {
+  await page.addInitScript(gated => {
+    let release: () => void = () => {}
+    const gate = gated ? new Promise<void>(resolve => { release = resolve }) : Promise.resolve()
+    Object.assign(window, { __releaseCopy: release })
+    const file = (name: string) => ({ kind: 'file', name, getFile: async () => new File(['raw'], name) })
+    const stored = new Map<string, Uint8Array[]>()
+    const selected = {
+      kind: 'directory', name: 'SELECTED',
+      async *entries() { for (const key of stored.keys()) yield [key, { kind: 'file', name: key }] },
+      async isSameEntry() { return false },
+      async getFileHandle(name: string, options?: { create?: boolean }) {
+        if (!options?.create) {
+          if (stored.has(name)) return {}
+          throw new DOMException('missing', 'NotFoundError')
+        }
+        stored.set(name, [])
+        return { createWritable: async () => new WritableStream<Uint8Array>({ write(chunk) { stored.get(name)!.push(chunk) } }), getFile: async () => new File(stored.get(name)!, name) }
+      },
+    }
+    const source = {
+      kind: 'directory', name: 'Source',
+      async isSameEntry(other: unknown) { return other === this },
+      async *entries() { yield ['A.CR3', file('A.CR3')]; yield ['B.CR3', file('B.CR3')] },
+      async getDirectoryHandle(name: string, options?: { create?: boolean }) {
+        if (name === 'SELECTED' && options?.create) { await gate; return selected }
+        throw new DOMException('missing', 'NotFoundError')
+      },
+    }
+    Object.defineProperty(window, 'showDirectoryPicker', { configurable: true, value: async () => source })
+  }, gated)
+}
+
+test('locks the name list while copying', async ({ page }) => {
+  await mockGatedSource(page, true)
+  await page.goto('/tools/file-filter')
+  await page.getByLabel('Tên file cần tìm').fill('A.JPG\nB.JPG')
+  await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
+  await page.getByRole('button', { name: 'Copy 2 file', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Dừng', exact: true })).toBeVisible()
+  await expect(page.getByLabel('Tên file cần tìm')).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Xóa', exact: true })).toBeDisabled()
+  const progress = page.getByRole('status').filter({ hasText: /\/2 file/ })
+  await expect(progress).toHaveText(/^\d+\/2 file$/)
+  await expect(progress.getByRole('button')).toHaveCount(0)
+  await page.evaluate(() => (window as unknown as { __releaseCopy(): void }).__releaseCopy())
+  await expect(page.getByText('Đã copy 2 file; bỏ qua 0; lỗi 0.')).toBeVisible()
+  await expect(page.getByLabel('Tên file cần tìm')).toBeEnabled()
+})
+
+test('the previous copy report keeps the names that were copied', async ({ page }) => {
+  await mockGatedSource(page, false)
+  await page.goto('/tools/file-filter')
+  await page.getByLabel('Tên file cần tìm').fill('A.JPG\nB.JPG')
+  await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
+  await page.getByRole('button', { name: 'Copy 2 file', exact: true }).click()
+  await expect(page.getByText('Đã copy 2 file; bỏ qua 0; lỗi 0.')).toBeVisible()
+  await page.getByLabel('Tên file cần tìm').fill('C.JPG\nD.JPG')
+  await expect(page.getByText('Lần copy trước: Hoàn tất 2', { exact: false })).toBeVisible()
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Tải báo cáo lần trước' }).click()])
+  const fs = await import('node:fs/promises')
+  const report = await fs.readFile((await download.path())!, 'utf8')
+  expect(report).toContain('A.JPG')
+  expect(report).toContain('B.JPG')
+  expect(report).not.toContain('C.JPG')
+  expect(report).not.toContain('D.JPG')
+})
+
+test('ignores a drop of more than one item', async ({ page }) => {
+  await page.addInitScript(() => Object.assign(window, { __dropped: { kind: 'directory', name: 'One' } }))
+  await page.goto('/tools/file-filter')
+  const zone = page.getByTestId('source-drop-zone')
+  await expect(zone).toBeVisible()
+  await zone.evaluate(element => {
+    const item = { kind: 'file', getAsFileSystemHandle: async () => (window as unknown as { __dropped: unknown }).__dropped }
+    const event = new Event('drop', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'dataTransfer', { value: { items: [item, item], dropEffect: 'none' } })
+    element.dispatchEvent(event)
+  })
+  await expect(page.getByRole('alert')).toHaveText('Chỉ thả một thư mục chứa ảnh gốc.')
+  await expect(page.getByText('One', { exact: true })).toHaveCount(0)
 })

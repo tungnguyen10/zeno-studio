@@ -31,14 +31,25 @@ export function ambiguousFolderOptions(ambiguous: Ambiguous[]): Array<{ folder: 
 }
 
 export function resolveAmbiguousByFolder(ambiguous: Ambiguous[], folder: string, current: Record<string, string>): Record<string, string> {
-  const next = { ...current }
+  return applyFolderPreference(ambiguous, folder, current, new Set()).resolutions
+}
+
+/**
+ * Applies a preferred folder. Picks listed in `folderAssigned` came from an earlier folder choice and are
+ * replaced (released first, so the result is as if only this folder had been chosen); every other existing
+ * pick or skip is manual and kept. Returns the keys this folder assigned.
+ */
+export function applyFolderPreference(ambiguous: Ambiguous[], folder: string, current: Record<string, string>, folderAssigned: ReadonlySet<string>): { resolutions: Record<string, string>; assigned: string[] } {
+  const next: Record<string, string> = {}
+  for (const [key, value] of Object.entries(current)) if (!folderAssigned.has(key)) next[key] = value
+  const assigned: string[] = []
   for (const item of ambiguous) {
     const key = resolutionKey(item)
     if (key in next) continue
     const inFolder = candidatesIn(item, folder)
-    if (inFolder.length === 1) next[key] = inFolder[0]!
+    if (inFolder.length === 1) { next[key] = inFolder[0]!; assigned.push(key) }
   }
-  return next
+  return { resolutions: next, assigned }
 }
 
 export function keepValidResolutions(ambiguous: Ambiguous[], current: Record<string, string>): Record<string, string> {

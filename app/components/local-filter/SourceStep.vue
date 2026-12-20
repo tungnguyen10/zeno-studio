@@ -26,6 +26,7 @@ async function onDrop(event: DragEvent) {
   event.preventDefault()
   dragging.value = false
   if (!canPick.value) return
+  if ((event.dataTransfer?.items.length ?? 0) > 1) { props.job.rejectMultipleDrop(); return }
   const item = event.dataTransfer?.items[0] as HandleItem | undefined
   // The handle must be requested synchronously: the drag data is gone once the handler yields.
   const pending = item?.kind === 'file' ? item.getAsFileSystemHandle() : Promise.resolve(null)

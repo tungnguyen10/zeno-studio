@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ambiguousFolderOptions, keepValidResolutions, resolveAmbiguousByFolder, skipRemaining } from '../../shared/domain/ambiguous-resolution'
+import { ambiguousFolderOptions, applyFolderPreference, keepValidResolutions, resolveAmbiguousByFolder, skipRemaining } from '../../shared/domain/ambiguous-resolution'
 import type { Ambiguous } from '../../shared/domain/ambiguous-resolution'
 
 const amb = (photoId: string, ...paths: string[]): Ambiguous => ({
@@ -71,6 +71,34 @@ describe('ambiguous resolution by folder', () => {
       'a:cr3': '__skip__',
       'b:cr3': '__skip__',
       'c:cr3': '__skip__',
+    })
+  })
+
+  describe('applyFolderPreference', () => {
+    it('reports which photos the folder assigned', () => {
+      expect(applyFolderPreference(list, 'Backup', { 'a:cr3': 'Ngay1/a.CR3' }, new Set())).toEqual({
+        resolutions: { 'a:cr3': 'Ngay1/a.CR3', 'b:cr3': 'Backup/b.CR3' },
+        assigned: ['b:cr3'],
+      })
+    })
+
+    it('switching folders replaces picks an earlier folder choice made', () => {
+      const first = applyFolderPreference(list, 'Backup', {}, new Set())
+      expect(first.assigned).toEqual(['a:cr3', 'b:cr3'])
+      const second = applyFolderPreference(list, 'Ngay1/x', first.resolutions, new Set(first.assigned))
+      // c resolves in Ngay1/x; a and b were only picked by Backup, so they are released.
+      expect(second).toEqual({ resolutions: { 'c:cr3': 'Ngay1/x/c.CR3' }, assigned: ['c:cr3'] })
+      const third = applyFolderPreference(list, 'Ngay1', first.resolutions, new Set(first.assigned))
+      expect(third.resolutions).toEqual({ 'a:cr3': 'Ngay1/a.CR3', 'b:cr3': 'Ngay1/b.CR3' })
+    })
+
+    it('keeps manual picks and manual skips when the folder changes', () => {
+      const current = { 'a:cr3': 'Backup/a.CR3', 'b:cr3': '__skip__', 'c:cr3': 'Ngay1/c.CR3' }
+      const result = applyFolderPreference(list, 'Ngay1', current, new Set(['c:cr3']))
+      expect(result.resolutions).toEqual({ 'a:cr3': 'Backup/a.CR3', 'b:cr3': '__skip__' })
+      expect(result.assigned).toEqual([])
+      const sub = applyFolderPreference(list, 'Ngay1/x', current, new Set(['c:cr3']))
+      expect(sub).toEqual({ resolutions: { 'a:cr3': 'Backup/a.CR3', 'b:cr3': '__skip__', 'c:cr3': 'Ngay1/x/c.CR3' }, assigned: ['c:cr3'] })
     })
   })
 })

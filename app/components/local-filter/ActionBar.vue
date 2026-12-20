@@ -45,9 +45,9 @@ function downloadPrevious() {
       <p v-if="!canCopy" :id="blockerId" class="text-sm text-muted">{{ copyBlocker }}</p>
     </div>
 
-    <div v-else-if="phase === 'copying'" class="mt-2 text-sm" role="status">
+    <div v-else-if="phase === 'copying'" class="mt-2 text-sm">
       <div class="flex items-center gap-3">
-        <p class="min-w-0 flex-1 truncate tabular-nums">{{ job.outcomes.value.length }}/{{ job.planned.value.length }} file · <span translate="no">{{ job.progressName.value }}</span></p>
+        <p class="flex min-w-0 flex-1 gap-1 tabular-nums"><span role="status" class="shrink-0">{{ job.outcomes.value.length }}/{{ job.planned.value.length }} file</span><span aria-hidden="true">·</span><span class="min-w-0 truncate" translate="no">{{ job.progressName.value }}</span></p>
         <UiButton variant="secondary" size="sm" @click="job.stop">Dừng</UiButton>
       </div>
       <progress class="mt-2 w-full accent-brand" :value="job.outcomes.value.length" :max="job.planned.value.length" aria-label="Tiến độ copy" />

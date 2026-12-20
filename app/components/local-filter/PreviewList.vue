@@ -50,9 +50,14 @@ const shown = computed(() => filtered.value.slice(page.value * PAGE_SIZE, (page.
 
 const copying = computed(() => props.job.phase.value === 'copying')
 const preferredFolder = ref<string | undefined>(undefined)
-const folderSelectOptions = computed(() => props.job.folderOptions.value.map(option => ({ value: option.folder, label: `${option.folder || '(thư mục gốc)'} (${option.resolves} ảnh)` })))
-watch(preferredFolder, folder => { if (folder !== undefined) props.job.resolveByFolder(folder) })
-watch(() => props.job.preview.value, () => { preferredFolder.value = undefined })
+const folderLabel = (folder: string) => folder || '(thư mục gốc)'
+const folderSelectOptions = computed(() => props.job.folderOptions.value.map(option => ({ value: option.folder, label: `${folderLabel(option.folder)} (${option.resolves} ảnh)` })))
+const folderStatus = ref<{ count: number; folder: string } | null>(null)
+watch(preferredFolder, folder => {
+  if (folder === undefined) return
+  folderStatus.value = { count: props.job.resolveByFolder(folder), folder }
+})
+watch(() => props.job.preview.value, () => { preferredFolder.value = undefined; folderStatus.value = null })
 
 const unknownCopied = computed(() => props.job.unknownSummary.value.filter(item => item.copied > 0))
 const unknownSkipped = computed(() => props.job.unknownSummary.value.filter(item => item.skipped > 0))
@@ -92,6 +97,7 @@ const renameTargets = computed(() => props.job.planned.value.filter(file => prop
     <div v-if="job.preview.value?.ambiguous.length" class="mt-4 grid gap-2 rounded-xl border border-warn-line p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
       <label v-if="folderSelectOptions.length" class="text-sm font-semibold">Ưu tiên thư mục<UiSelect v-model="preferredFolder" label="Ưu tiên thư mục" :options="folderSelectOptions" :disabled="copying" class="mt-1" /></label>
       <UiButton variant="secondary" size="sm" :disabled="copying || job.unresolved.value === 0" @click="job.skipRemainingAmbiguous">Bỏ qua tất cả ảnh còn lại</UiButton>
+      <p class="text-sm tabular-nums sm:col-span-2" role="status"><template v-if="folderStatus">Đã gán {{ folderStatus.count }} ảnh theo thư mục <span translate="no">{{ folderLabel(folderStatus.folder) }}</span></template></p>
       <p class="text-sm text-muted tabular-nums sm:col-span-2">Còn {{ job.unresolved.value }} ảnh trùng tên cần chọn.</p>
     </div>
 
@@ -106,7 +112,7 @@ const renameTargets = computed(() => props.job.planned.value.filter(file => prop
         <div v-else-if="entry.kind === 'missing'" class="rounded-xl border border-warn-line bg-warn-soft p-3 text-sm"><strong class="break-all" translate="no">{{ entry.value.requested }}</strong> · Không tìm thấy</div>
         <div v-else class="rounded-xl border border-warn-line p-3 text-sm">
           <p><strong class="break-all" translate="no">{{ entry.value.requested }} · .{{ entry.value.extension }}</strong><span v-if="entry.value.unknownExtension" class="ml-2 inline-block rounded-full bg-warn-soft px-2 text-xs font-semibold text-warn">đuôi lạ</span></p>
-          <UiSelect v-model="job.resolutions.value[resolutionKey(entry.value)]" :label="entry.value.requested" :disabled="copying" :options="[{ value: '', label: 'Chọn file hoặc bỏ qua' }, { value: SKIP_RESOLUTION, label: 'Bỏ qua file này' }, ...entry.value.files.map(file => ({ value: file.path, label: file.path }))]" class="mt-2" translate="no" />
+          <UiSelect :model-value="job.resolutions.value[resolutionKey(entry.value)]" :label="entry.value.requested" :disabled="copying" :options="[{ value: '', label: 'Chọn file hoặc bỏ qua' }, { value: SKIP_RESOLUTION, label: 'Bỏ qua file này' }, ...entry.value.files.map(file => ({ value: file.path, label: file.path }))]" class="mt-2" translate="no" @update:model-value="value => job.setResolution(resolutionKey(entry.value), value ?? '')" />
         </div>
       </template>
     </div>

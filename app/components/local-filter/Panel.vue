@@ -27,6 +27,7 @@ const job = useLocalPhotoFilter({ mode: props.mode, manifest: () => standalone ?
 const items = computed(() => props.manifest?.items ?? [])
 const stepOffset = standalone ? 1 : 0
 const notesCount = computed(() => items.value.filter(item => item.notes.length > 0).length)
+const copying = computed(() => job.phase.value === 'copying')
 const showPreview = computed(() => !!job.preview.value && (job.phase.value === 'preview' || job.phase.value === 'copying' || job.phase.value === 'result'))
 
 function downloadFilenames() {
@@ -53,9 +54,9 @@ function downloadFilenames() {
         <UiStepCard v-if="mode === 'standalone'" :step="1" title="Danh sách ảnh" description="Dán tên file khách đã chọn từ album, tin nhắn hoặc bảng tính.">
           <div class="flex items-end justify-between gap-3">
             <label for="requested" class="text-sm font-semibold">Tên file cần tìm</label>
-            <UiButton v-if="requestedText" variant="ghost" size="sm" class="-mb-2 -mr-2" @click="requestedText = ''">Xóa</UiButton>
+            <UiButton v-if="requestedText" variant="ghost" size="sm" class="-mb-2 -mr-2" :disabled="copying" @click="requestedText = ''">Xóa</UiButton>
           </div>
-          <UiTextarea id="requested" v-model="requestedText" rows="8" name="requested" autocomplete="off" spellcheck="false" placeholder="DSC_0123.JPG&#10;DSC_0124.JPG" aria-describedby="requested-hint" class="mt-1.5 resize-y bg-canvas px-4 py-3 font-mono text-sm leading-7" />
+          <UiTextarea id="requested" v-model="requestedText" :disabled="copying" rows="8" name="requested" autocomplete="off" spellcheck="false" placeholder="DSC_0123.JPG&#10;DSC_0124.JPG" aria-describedby="requested-hint" class="mt-1.5 resize-y bg-canvas px-4 py-3 font-mono text-sm leading-7" />
           <p id="requested-hint" class="mt-1.5 text-xs text-muted tabular-nums">{{ typedNames.names.length }} tên<template v-if="typedNames.duplicateCount"> · bỏ {{ typedNames.duplicateCount }} tên lặp</template> · mỗi dòng, dấu phẩy hoặc chấm phẩy</p>
         </UiStepCard>
         <LocalFilterSourceStep :job="job" :mode="mode" :step="1 + stepOffset" />
@@ -84,7 +85,7 @@ function downloadFilenames() {
       </aside>
     </div>
 
-    <p v-if="job.message.value" class="mt-5 rounded-xl bg-tint p-4 text-sm" role="status">{{ job.message.value }}</p>
+    <p v-if="job.message.value" class="mt-5 rounded-xl p-4 text-sm" :class="job.messageTone.value === 'error' ? 'bg-danger-soft text-danger' : 'bg-tint'" :role="job.messageTone.value === 'error' ? 'alert' : 'status'">{{ job.message.value }}</p>
     <p v-if="job.reportError.value" class="mt-3 text-sm text-danger" role="alert">{{ job.reportError.value }}</p>
 
     <LocalFilterActionBar v-if="showPreview" :job="job" />
