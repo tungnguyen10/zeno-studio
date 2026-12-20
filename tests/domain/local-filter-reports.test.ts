@@ -13,4 +13,13 @@ describe('local filter reports', () => {
     expect(reports.notes).toContain("'=chỉnh da")
     expect(reports.report).toContain('B.JPG,,,missing,')
   })
+
+  it('reports skipped unknown files with their source path', () => {
+    const reports = buildFilterReports('v1', [
+      { photoId: 'a', originalFilename: 'A.JPG', notes: [] },
+    ], [
+      { photoId: 'a', sourcePath: 'raw/A.xyz', outputPath: '', status: 'skipped', reason: 'bỏ qua vì đã có RAW' },
+    ])
+    expect(reports.report).toContain('raw/A.xyz,,skipped,bỏ qua vì đã có RAW')
+  })
 })

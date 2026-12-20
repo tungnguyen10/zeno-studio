@@ -8,10 +8,12 @@ export async function writeOutputMarker(destination: FileSystemDirectoryHandle):
   await new Blob(['Zeno Studio local filter output\n']).stream().pipeTo(stream)
 }
 
-export async function writeFilterReports(destination: FileSystemDirectoryHandle, version: number, reports: { notes: string; report: string }): Promise<string[]> {
+export async function writeFilterReports(destination: FileSystemDirectoryHandle, version: number, reports: { notes: string; report: string }, kinds: Array<'notes' | 'report'> = ['notes', 'report']): Promise<string[]> {
   const used = await destinationFiles(destination)
   const written: string[] = []
-  for (const [base, content] of [['RETOUCH_NOTES', reports.notes], ['SELECTION_REPORT', reports.report]] as const) {
+  const files = [['notes', 'RETOUCH_NOTES', reports.notes], ['report', 'SELECTION_REPORT', reports.report]] as const
+  for (const [kind, base, content] of files) {
+    if (!kinds.includes(kind)) continue
     let name = `${base}.csv`
     let index = 0
     while (used.has(name.toLowerCase())) name = `${base}_v${version}${index++ ? `_${index}` : ''}.csv`
