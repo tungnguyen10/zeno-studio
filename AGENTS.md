@@ -19,7 +19,8 @@ Read `README.md`, `docs/photo-workflow-platform-v1-spec.md`, and `docs/implement
 - `app/composables/`: reusable client behavior (paged photos, gallery layout, album download, original cache, local photo filter, site URL).
 - `app/stores/studio.ts`: the only Pinia store; studio session, studio list, selected studio, and role-derived permissions.
 - `app/lib/`: client-side helpers and integrations (Better Auth client, analytics model/events/session, Drive image URLs, gallery layout, homepage demo data, studio album helpers).
-- `app/services/local-filter/`: browser-only RAW/JPEG directory scanning, copying, and report export via the File System Access API.
+- `app/components/local-filter/`: shared file-filter UI (Panel, SourceStep, Destination, PreviewList, ActionBar) used by the album filter pages and `/tools/file-filter`.
+- `app/services/local-filter/`: browser-only RAW/JPEG directory scanning, copying, and report export via the File System Access API, plus the remembered source-folder store (IndexedDB).
 - `app/plugins/analytics.client.ts`: GA4 client integration.
 - `app/assets/css/main.css`: Tailwind CSS v4 import and the `@theme` design tokens (`brand`, `canvas`, `ink`, `tint`, `line`, `muted`, `danger`, `heart`, `warn`, `night`, `gold`, homepage animations).
 - `server/api/`: Nuxt file-based HTTP handlers grouped by `studio`, `album` (customer token), `guest` (quick-create admin link), `admin`, and `auth` (Better Auth catch-all).
@@ -36,7 +37,7 @@ Read `README.md`, `docs/photo-workflow-platform-v1-spec.md`, and `docs/implement
 - **RLS context.** `withDatabaseContext` (`server/db/context.ts`) opens a transaction and sets `app.studio_id`, `app.album_id`, `app.user_id`, `app.participant_id`, `app.scope`, etc. with transaction-local `set_config`. RLS policies key off `app.scope` (for example `member`, `customer`, `guest_admin`, `token_lookup`, `bootstrap`); a new access path usually needs a matching scope in both policy SQL and caller.
 - **Migrations.** `npm run db:migrate` uses the direct owner URL and checksums applied files, so never edit an applied migration; add a new numbered file. Runtime uses only the pooled URL of a `NOBYPASSRLS` login role.
 - **Photos and downloads.** Albums read public Google Drive folders through `server/photo-sources/` with a server-side API key. Original/ZIP downloads stream from Drive through short-lived tickets in `server/downloads/`; Zeno keeps no durable copies.
-- **Local file filter.** RAW/JPEG matching and copying run entirely in the browser; RAW files never reach the server.
+- **Local file filter.** RAW/JPEG matching and copying run entirely in the browser; RAW files never reach the server. RAW detection accepts any extension except known non-RAW types; unknown extensions are flagged with a warning and skipped when a known RAW exists.
 - **Album expiry** runs as a Neon Function scheduled in `neon.ts`, not Vercel Cron; run `npm run neon:build` before `neon config plan/apply`.
 - **Analytics.** GA4 events use an allowlisted model (`docs/analytics-event-tracking.md`); studio/admin dashboards read from `server/analytics/`.
 - README, most docs, and UI copy are in Vietnamese.
