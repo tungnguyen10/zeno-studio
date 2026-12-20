@@ -640,7 +640,7 @@ for (const entry of ['standalone', 'album'] as const) {
       await expect(page.getByText('Đã tìm thấy 3 file')).toBeVisible()
       expect(await events(page, 'file_match_completed')).toEqual([])
       await page.getByRole('button', { name: 'Xem kết quả so khớp' }).click()
-    } else await page.getByRole('button', { name: 'Chọn RAW', exact: true }).click()
+    } else await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
     await expect.poll(async () => await events(page, 'file_match_completed')).toEqual([['event', 'file_match_completed', expect.objectContaining({ matched_count: 1, missing_count: 1, ambiguous_count: 1, page_location: expect.any(String) })]])
     expect(await events(page, 'file_match_completed')).toEqual([['event', 'file_match_completed', expect.objectContaining(entry === 'album' ? { context: 'album', album_id: analytics.albumId, cycle: 1, version_number: 2 } : { context: 'standalone' })]])
     if (entry === 'standalone') {
@@ -664,7 +664,7 @@ for (const mode of ['aborted', 'failed'] as const) {
     await mockMatchDirectory(page, mode)
     await mockFilterManifest(page)
     await page.goto(`/guest/albums/${workflowAlbumId}/filter?version=${workflowPhotoId}`)
-    await page.getByRole('button', { name: 'Chọn RAW', exact: true }).click()
+    await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
     if (mode === 'aborted') {
       await page.getByRole('button', { name: 'Dừng quét', exact: true }).click()
       await page.evaluate(() => (window as unknown as { __releaseScan(): void }).__releaseScan())

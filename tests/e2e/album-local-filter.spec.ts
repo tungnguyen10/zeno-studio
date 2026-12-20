@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 const albumId = '11111111-1111-4111-8111-111111111111'
 const studioId = '22222222-2222-4222-8222-222222222222'
@@ -43,12 +43,54 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
+const filterUrl = `/studio/albums/${albumId}/filter?studio=${studioId}&version=${versionId}`
+
+async function mockManifest(page: Page, filenames: string[]) {
+  await page.route(`**/api/studio/${studioId}/albums/${albumId}/selections/${versionId}/filter-manifest`, route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({ albumId, selectionVersionId: versionId, versionNumber: 2, finalizedAt: '2026-10-17T00:00:00Z', items: filenames.map((name, index) => ({ photoId: String(index), originalFilename: name, notes: [] })) }),
+  }))
+}
+
+// A read-only source tree built from file paths; counts how often the root folder is listed.
+async function mockSourceTree(page: Page, paths: string[]) {
+  await page.addInitScript(paths => {
+    let calls = 0
+    const notFound = () => new DOMException('missing', 'NotFoundError')
+    const directory = (name: string, prefix: string): Record<string, unknown> => ({
+      kind: 'directory', name,
+      async *entries() {
+        if (!prefix) calls++
+        Object.assign(window, { __entriesCalls: calls })
+        const base = prefix ? `${prefix}/` : ''
+        const folders = new Set<string>()
+        for (const path of paths) {
+          if (!path.startsWith(base)) continue
+          const [head, ...rest] = path.slice(base.length).split('/')
+          if (rest.length) { if (!folders.has(head!)) { folders.add(head!); yield [head, directory(head!, `${base}${head}`)] } }
+          else yield [head, { kind: 'file', name: head, async getFile() { return new File(['raw'], head!) } }]
+        }
+      },
+      async getDirectoryHandle(child: string) {
+        const path = prefix ? `${prefix}/${child}` : child
+        if (paths.some(item => item.startsWith(`${path}/`))) return directory(child, path)
+        throw notFound()
+      },
+      async getFileHandle() { throw notFound() },
+      async isSameEntry(other: unknown) { return other === this },
+      async resolve() { return null },
+    })
+    const root = directory('RAW', '')
+    Object.assign(window, { __entriesCalls: 0 })
+    Object.defineProperty(window, 'showDirectoryPicker', { configurable: true, value: async () => root })
+  }, paths)
+}
+
 test('creates SELECTED only after confirmation and writes copy plus reports', async ({ page }) => {
   await page.goto(`/studio/albums/${albumId}/filter?studio=${studioId}&version=${versionId}`)
-  await page.getByRole('button', { name: 'Chọn RAW', exact: true }).click()
+  await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
   await expect(page.getByText('1 ảnh khớp')).toBeVisible()
   expect(await page.evaluate(() => (window as unknown as { __created: string[] }).__created)).toEqual([])
-  await page.getByRole('button', { name: 'Xác nhận copy 1 file' }).click()
+  await page.getByRole('button', { name: 'Copy 1 file' }).click()
   await expect(page.getByText('Hoàn tất 1')).toBeVisible()
   await expect(page.getByText('Báo cáo trong đích:')).toBeVisible()
   expect(await page.evaluate(() => (window as unknown as { __created: string[] }).__created)).toContain('/SELECTED')
@@ -57,30 +99,30 @@ test('creates SELECTED only after confirmation and writes copy plus reports', as
 
 test('normalizes a relative folder and keeps preview read only', async ({ page }) => {
   await page.goto(`/studio/albums/${albumId}/filter?studio=${studioId}&version=${versionId}`)
-  await page.getByRole('button', { name: 'Đổi thư mục đích' }).click()
+  await page.getByRole('button', { name: 'Đổi', exact: true }).click()
   await page.getByLabel('Path con trong RAW').check()
   await page.getByLabel('Path tương đối').fill('KhachA\\DaLoc')
-  await page.getByRole('button', { name: 'Chọn RAW', exact: true }).click()
+  await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
   await expect(page.getByText('RAW/KhachA/DaLoc', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => (window as unknown as { __created: string[] }).__created)).toEqual([])
-  await page.getByRole('button', { name: 'Xác nhận copy 1 file' }).click()
+  await page.getByRole('button', { name: 'Copy 1 file' }).click()
   await expect(page.getByText('Hoàn tất 1')).toBeVisible()
   expect(await page.evaluate(() => (window as unknown as { __created: string[] }).__created)).toEqual(['/KhachA', 'KhachA/DaLoc'])
 })
 
 test('re-matches without rescanning when the destination changes, then copies into a picked folder', async ({ page }) => {
   await page.goto(`/studio/albums/${albumId}/filter?studio=${studioId}&version=${versionId}`)
-  await page.getByRole('button', { name: 'Chọn RAW', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Xác nhận copy 1 file' })).toBeVisible()
-  await page.getByRole('button', { name: 'Đổi thư mục đích' }).click()
+  await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Copy 1 file' })).toBeVisible()
+  await page.getByRole('button', { name: 'Đổi', exact: true }).click()
   await page.getByLabel('Path con trong RAW').check()
   await expect(page.getByText('RAW/KhachA/DaLoc', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Xác nhận copy 1 file' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Copy 1 file' })).toBeEnabled()
   await page.getByLabel('Thư mục khác').check()
-  await expect(page.getByRole('button', { name: 'Xác nhận copy 1 file' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Copy 1 file' })).toBeDisabled()
   await page.getByRole('button', { name: 'Chọn thư mục đích khác' }).click()
-  await expect(page.getByText('Đích: OTHER')).toBeVisible()
-  await page.getByRole('button', { name: 'Xác nhận copy 1 file' }).click()
+  await expect(page.getByText('Lưu vào: OTHER')).toBeVisible()
+  await page.getByRole('button', { name: 'Copy 1 file' }).click()
   await expect(page.getByText('Hoàn tất 1')).toBeVisible()
   expect(await page.evaluate(() => (window as unknown as { __created: string[] }).__created)).toEqual([])
 })
@@ -101,24 +143,24 @@ test('drops the previous source preview when a new source scan is stopped', asyn
     Object.assign(window, { __releaseScan: release })
   })
   await page.goto(`/studio/albums/${albumId}/filter?studio=${studioId}&version=${versionId}`)
-  await page.getByRole('button', { name: 'Chọn RAW', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Xác nhận copy 1 file' })).toBeEnabled()
-  await page.getByRole('button', { name: 'Chọn RAW', exact: true }).click()
+  await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Copy 1 file' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
   await page.getByRole('button', { name: 'Dừng quét', exact: true }).click()
   await page.evaluate(() => (window as unknown as { __releaseScan(): void }).__releaseScan())
   await expect(page.getByText('Đã dừng quét.')).toBeVisible()
-  await expect(page.getByRole('button', { name: /Xác nhận copy/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Copy \d+ file/ })).toHaveCount(0)
   await expect(page.getByText('A.CR3')).toHaveCount(0)
 })
 
 test('requires another destination when RAW is read only', async ({ page }) => {
   await page.goto(`/studio/albums/${albumId}/filter?studio=${studioId}&version=${versionId}`)
   await page.getByRole('button', { name: 'Nguồn chỉ đọc' }).click()
-  await expect(page.getByRole('button', { name: 'Xác nhận copy 1 file' })).toBeDisabled()
-  await page.getByRole('button', { name: 'Đổi thư mục đích' }).click()
+  await expect(page.getByRole('button', { name: 'Copy 1 file' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Đổi', exact: true }).click()
   await page.getByLabel('Thư mục khác').check()
   await page.getByRole('button', { name: 'Chọn thư mục đích khác' }).click()
-  await expect(page.getByRole('button', { name: 'Xác nhận copy 1 file' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Copy 1 file' })).toBeEnabled()
 })
 
 test('sends only numeric match totals and keeps preview when reporting fails', async ({ page }) => {
@@ -128,10 +170,104 @@ test('sends only numeric match totals and keeps preview when reporting fails', a
     return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ statusMessage: 'Unavailable' }) })
   })
   await page.goto(`/studio/albums/${albumId}/filter?studio=${studioId}&version=${versionId}`)
-  await page.getByRole('button', { name: 'Chọn RAW', exact: true }).click()
+  await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
   await expect(page.getByText('1 ảnh khớp')).toBeVisible()
   await expect.poll(() => bodies.length).toBe(1)
   expect(bodies).toEqual([{ matchedCount: 1, missingCount: 0, ambiguousCount: 0 }])
   await expect(page.getByRole('alert')).toContainText('chưa ghi được số liệu thống kê')
-  await expect(page.getByRole('button', { name: 'Xác nhận copy 1 file' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Copy 1 file' })).toBeEnabled()
+})
+
+test('copies without a missing-photo checkbox and labels the skip', async ({ page }) => {
+  await mockManifest(page, ['A.JPG', 'B.JPG'])
+  await page.goto(filterUrl)
+  await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
+  await expect(page.getByText('1 ảnh khớp')).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: /ảnh thiếu/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Copy 1 file · bỏ qua 1 ảnh thiếu' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Copy danh sách' })).toBeVisible()
+})
+
+test('warns about unknown extensions and skips them next to a known RAW', async ({ page }) => {
+  await mockManifest(page, ['A.JPG', 'C.JPG'])
+  await mockSourceTree(page, ['A.CR3', 'A.xyz', 'C.zzz'])
+  await page.goto(filterUrl)
+  await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
+  await expect(page.getByText('Có 1 file đuôi lạ sẽ được copy như RAW: .zzz (1). Kiểm tra lại nếu không phải ảnh RAW.')).toBeVisible()
+  await expect(page.getByText('.xyz (1) bỏ qua vì đã có RAW')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Cần xem/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('đuôi lạ', { exact: true })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Copy 2 file', exact: true })).toBeEnabled()
+})
+
+test('resolves duplicates for a whole folder in one choice', async ({ page }) => {
+  await mockManifest(page, ['A.JPG', 'B.JPG'])
+  await mockSourceTree(page, ['Ngay1/A.CR3', 'Backup/A.CR3', 'Ngay1/B.CR3', 'Backup/B.CR3'])
+  await page.goto(filterUrl)
+  await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Copy 0 file', exact: true })).toBeDisabled()
+  await page.getByRole('combobox', { name: 'Ưu tiên thư mục' }).click()
+  await page.getByRole('option', { name: 'Backup (2 ảnh)' }).click()
+  await expect(page.getByRole('button', { name: 'Copy 2 file', exact: true })).toBeEnabled()
+  await expect(page.getByRole('combobox', { name: 'A.JPG' })).toContainText('Backup/A.CR3')
+})
+
+test('skips every remaining duplicate in one click', async ({ page }) => {
+  await mockManifest(page, ['A.JPG', 'B.JPG', 'C.JPG'])
+  await mockSourceTree(page, ['Ngay1/A.CR3', 'Backup/A.CR3', 'Ngay1/B.CR3', 'Backup/B.CR3', 'C.CR3'])
+  await page.goto(filterUrl)
+  await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Copy 1 file', exact: true })).toBeDisabled()
+  await page.getByRole('button', { name: 'Bỏ qua tất cả ảnh còn lại' }).click()
+  await expect(page.getByRole('button', { name: 'Copy 1 file', exact: true })).toBeEnabled()
+})
+
+test('changing options re-matches without reading the disk again', async ({ page }) => {
+  await mockManifest(page, ['A.JPG'])
+  await mockSourceTree(page, ['A.CR3', 'A.JPG'])
+  await page.goto(filterUrl)
+  await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Copy 1 file', exact: true })).toBeEnabled()
+  await page.getByText('Tùy chọn nâng cao').click()
+  await page.getByRole('combobox', { name: 'Loại file' }).click()
+  await page.getByRole('option', { name: 'RAW + JPEG' }).click()
+  await expect(page.getByRole('button', { name: /^Copy \d+ file/ })).toHaveText('Copy 2 file')
+  expect(await page.evaluate(() => (window as unknown as { __entriesCalls: number }).__entriesCalls)).toBe(1)
+})
+
+test('ignores old copies in a relative destination without a marker', async ({ page }) => {
+  await mockManifest(page, ['A.JPG'])
+  await mockSourceTree(page, ['A.CR3', 'KhachA/DaLoc/A.CR3'])
+  await page.goto(filterUrl)
+  await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
+  await expect(page.getByText('1 mơ hồ')).toBeVisible()
+  await page.getByRole('button', { name: 'Đổi', exact: true }).click()
+  await page.getByLabel('Path con trong RAW').check()
+  await expect(page.getByText('1 ảnh khớp')).toBeVisible()
+  await expect(page.getByText('0 mơ hồ')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Copy 1 file', exact: true })).toBeEnabled()
+  expect(await page.evaluate(() => (window as unknown as { __entriesCalls: number }).__entriesCalls)).toBe(1)
+})
+
+test('locks every source control while copying', async ({ page }) => {
+  await page.addInitScript(() => {
+    type Folder = { getDirectoryHandle(name: string, options?: { create?: boolean }): Promise<unknown> }
+    const original = (window as unknown as { showDirectoryPicker: () => Promise<Folder> }).showDirectoryPicker
+    let release: () => void = () => {}
+    const gate = new Promise<void>(resolve => { release = resolve })
+    Object.assign(window, { __releaseCopy: release })
+    Object.defineProperty(window, 'showDirectoryPicker', { configurable: true, value: async () => {
+      const raw = await original()
+      return { ...raw, async getDirectoryHandle(name: string, options?: { create?: boolean }) { if (options?.create) await gate; return raw.getDirectoryHandle(name, options) } }
+    } })
+  })
+  await page.goto(filterUrl)
+  await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
+  await page.getByRole('button', { name: 'Copy 1 file', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Dừng', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Nguồn chỉ đọc' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Quét lại' })).toBeDisabled()
+  await page.evaluate(() => (window as unknown as { __releaseCopy(): void }).__releaseCopy())
+  await expect(page.getByText('Hoàn tất 1')).toBeVisible()
 })

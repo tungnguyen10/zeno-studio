@@ -16,5 +16,5 @@ test('shows snapshot exports when the browser cannot choose a folder', async ({ 
   await expect(page.getByText('Trình duyệt này không hỗ trợ chọn và copy thư mục.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Tải tên file TXT' })).toBeEnabled()
   await expect(page.getByRole('button', { name: 'Tải ghi chú CSV' }).first()).toBeEnabled()
-  await expect(page.getByRole('button', { name: 'Chọn RAW', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true })).toBeDisabled()
 })

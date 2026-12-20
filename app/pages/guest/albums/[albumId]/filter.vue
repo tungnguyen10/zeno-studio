@@ -24,7 +24,7 @@ useSeoMeta({ title: 'Lọc ảnh gốc — Zeno Studio' })
       <ClientOnly>
         <p v-if="status === 'pending'" class="mt-6 text-muted" role="status">Đang tải bộ ảnh đã chốt…</p>
         <UiNotice v-else-if="error" tone="error" class="mt-6">Không tải được bộ ảnh đã chốt: {{ error.statusMessage || error.message }}</UiNotice>
-        <AlbumLocalFilter v-else-if="manifest" :manifest="manifest" :report-match="reportMatch" />
+        <LocalFilterPanel v-else-if="manifest" mode="album" :manifest="manifest" :report-match="reportMatch" :storage-key="`album:${albumId}`" />
         <template #fallback><p class="mt-6 text-muted" role="status">Đang tải bộ ảnh đã chốt…</p></template>
       </ClientOnly>
     </main>
