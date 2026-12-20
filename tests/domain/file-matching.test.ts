@@ -1,9 +1,31 @@
 import { describe, expect, it } from 'vitest'
-import { matchLocalFiles, matchLocalPhotos } from '../../shared/domain/file-matching'
+import { excludeUnderPaths, matchLocalFiles, matchLocalPhotos, unknownExtensionSummary } from '../../shared/domain/file-matching'
 
 const local = (name: string, path = name) => ({ name, path })
 
 describe('local file matching', () => {
+  it('matches any RAW extension and flags unknown ones', () => {
+    for (const name of ['A.raw', 'A.RWL', 'A.3fr']) expect(matchLocalPhotos([{ photoId: 'a', filename: 'A.JPG' }], [local(name)], { matchBy: 'stem', fileType: 'raw' }).matched).toHaveLength(1)
+    const odd = matchLocalPhotos([{ photoId: 'a', filename: 'A.JPG' }], [local('A.zzz')], { matchBy: 'stem', fileType: 'raw' })
+    expect(odd.matched[0]).toMatchObject({ unknownExtension: true })
+  })
+  it('never treats non-RAW files with the same stem as RAW', () => {
+    const files = ['A.MOV', 'A.xmp', 'A.tif', 'A.txt', 'A.exe', 'A.wav', 'A.hif', 'A.aae', 'A.zip', 'A'].map(n => local(n)).concat(local('._A.CR3'))
+    expect(matchLocalFiles(['A.JPG'], files, { matchBy: 'stem', fileType: 'raw' }).missing).toEqual(['A.JPG'])
+  })
+  it('skips unknown extensions when the photo already has a known RAW', () => {
+    const result = matchLocalPhotos([{ photoId: 'a', filename: 'A.JPG' }], [local('A.CR3'), local('A.DNG'), local('A.xyz')], { matchBy: 'stem', fileType: 'raw' })
+    expect(result.matched.map(item => item.file.name)).toEqual(['A.CR3', 'A.DNG'])
+    expect(result.skippedUnknown.map(item => item.file.name)).toEqual(['A.xyz'])
+    expect(unknownExtensionSummary(result)).toEqual([{ extension: 'xyz', copied: 0, skipped: 1 }])
+  })
+  it('lets Custom match any typed extension except executables', () => {
+    expect(matchLocalFiles(['A.JPG'], [local('A.raw')], { matchBy: 'stem', fileType: 'custom', customExtensions: ['.raw'] }).matched).toHaveLength(1)
+  })
+  it('drops files under excluded destination paths', () => {
+    const files = [local('A.CR3', 'A.CR3'), local('A.CR3', 'KhachA/DaLoc/A.CR3'), local('B.CR3', 'KhachA/DaLocX/B.CR3')]
+    expect(excludeUnderPaths(files, ['khacha/daloc']).map(file => file.path)).toEqual(['A.CR3', 'KhachA/DaLocX/B.CR3'])
+  })
   it('indexes a RAW and JPEG pair as two matches for one requested photo', () => {
     const result = matchLocalFiles(['Ảnh.001.JPG'], [local('Ảnh.001.CR3'), local('Ảnh.001.JPG')], { matchBy: 'stem', fileType: 'all' })
     expect(result.matched.map(item => item.file.name)).toEqual(['Ảnh.001.CR3', 'Ảnh.001.JPG'])
