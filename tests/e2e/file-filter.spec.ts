@@ -124,3 +124,76 @@ test('uses a dropped folder as source', async ({ page }) => {
   await expect(page.getByText('1 ảnh khớp')).toBeVisible()
   await expect(page.getByText('Dropped', { exact: true })).toBeVisible()
 })
+
+// A dropped folder with read access only; write access answers window.__writeAnswer ('throw' = SecurityError,
+// as Chrome does without a user gesture). Records permission requests and files written to SELECTED.
+async function mockReadOnlyDrop(page: import('@playwright/test').Page, writeAnswer: 'throw' | 'denied' | 'granted') {
+  await page.addInitScript(answer => {
+    const requests: string[] = []
+    const written: string[] = []
+    const stored = new Map<string, Uint8Array[]>()
+    const file = (name: string) => ({ kind: 'file', name, getFile: async () => new File(['raw'], name) })
+    const selected = {
+      kind: 'directory', name: 'SELECTED',
+      async *entries() { for (const key of stored.keys()) yield [key, { kind: 'file', name: key }] },
+      async isSameEntry() { return false },
+      async getFileHandle(name: string, options?: { create?: boolean }) {
+        if (!options?.create) {
+          if (stored.has(name)) return {}
+          throw new DOMException('missing', 'NotFoundError')
+        }
+        written.push(name)
+        stored.set(name, [])
+        return { createWritable: async () => new WritableStream<Uint8Array>({ write(chunk) { stored.get(name)!.push(chunk) } }), getFile: async () => new File(stored.get(name)!, name) }
+      },
+    }
+    Object.assign(window, { __writeAnswer: answer, __permissionRequests: requests, __written: written, __dropped: {
+      kind: 'directory', name: 'Dropped',
+      async queryPermission({ mode }: { mode: string }) { return mode === 'read' ? 'granted' : 'prompt' },
+      async requestPermission({ mode }: { mode: string }) {
+        requests.push(mode)
+        if (mode === 'read') return 'granted'
+        const current = (window as unknown as { __writeAnswer: string }).__writeAnswer
+        if (current === 'throw') throw new DOMException('User activation is required to request permissions.', 'SecurityError')
+        return current
+      },
+      async *entries() { yield ['A.CR3', file('A.CR3')] },
+      async getDirectoryHandle(name: string, options?: { create?: boolean }) {
+        if (name === 'SELECTED' && options?.create) return selected
+        throw new DOMException('missing', 'NotFoundError')
+      },
+      async isSameEntry(other: unknown) { return other === this },
+    } })
+  }, writeAnswer)
+}
+
+const writeDenied = 'Cần quyền ghi vào thư mục Dropped để tạo thư mục đích. Hãy cho phép hoặc chọn "Thư mục khác".'
+
+test('scans a dropped folder with read access even when write access needs a gesture', async ({ page }) => {
+  await mockReadOnlyDrop(page, 'throw')
+  await page.goto('/tools/file-filter')
+  await page.getByLabel('Tên file cần tìm').fill('A.JPG')
+  await dropOnSource(page)
+  await expect(page.getByText('1 ảnh khớp')).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { __permissionRequests: string[] }).__permissionRequests)).not.toContain('readwrite')
+  await page.getByRole('button', { name: 'Copy 1 file', exact: true }).click()
+  await expect(page.getByText(writeDenied)).toBeVisible()
+  await expect(page.getByText('User activation is required', { exact: false })).toHaveCount(0)
+  expect(await page.evaluate(() => (window as unknown as { __written: string[] }).__written)).toEqual([])
+})
+
+test('asks for write access on Copy and copies only once it is granted', async ({ page }) => {
+  await mockReadOnlyDrop(page, 'denied')
+  await page.goto('/tools/file-filter')
+  await page.getByLabel('Tên file cần tìm').fill('A.JPG')
+  await dropOnSource(page)
+  await expect(page.getByText('1 ảnh khớp')).toBeVisible()
+  await page.getByRole('button', { name: 'Copy 1 file', exact: true }).click()
+  await expect(page.getByText(writeDenied)).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { __permissionRequests: string[] }).__permissionRequests)).toContain('readwrite')
+  expect(await page.evaluate(() => (window as unknown as { __written: string[] }).__written)).toEqual([])
+  await page.evaluate(() => Object.assign(window, { __writeAnswer: 'granted' }))
+  await page.getByRole('button', { name: 'Copy 1 file', exact: true }).click()
+  await expect(page.getByText('Đã copy 1 file; bỏ qua 0; lỗi 0.')).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { __written: string[] }).__written)).toContain('A.CR3')
+})

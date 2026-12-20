@@ -28,6 +28,8 @@ type PermissionHandle = FileSystemHandle & {
   queryPermission?: (descriptor: { mode: PermissionMode }) => Promise<PermissionState>
   requestPermission?: (descriptor: { mode: PermissionMode }) => Promise<PermissionState>
 }
+// The browser refused a permission (no user gesture, denied prompt, policy): never show its raw message.
+const isPermissionError = (error: unknown) => error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError')
 type Selected = { photoId: string; requested: string; file: IndexedFile }
 
 export type FileMatchCounts = { matchedCount: number; missingCount: number; ambiguousCount: number }
@@ -239,21 +241,34 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
     catch { state = undefined }
     if (state !== 'granted') { await cannotReopen(entry.handle.name); return }
     try { await useSource(entry.handle, entry.mode === 'read', true) }
-    catch (error) { message.value = error instanceof Error ? error.message : 'Không mở được thư mục RAW' }
+    catch (error) {
+      if (isPermissionError(error)) await cannotReopen(entry.handle.name)
+      else message.value = error instanceof Error ? error.message : 'Không mở được thư mục RAW'
+    }
   }
 
+  // A drop is not a user gesture, so only read access is asked for here (Chrome usually grants it with the drop).
+  // Write access for a destination inside the folder is requested by the Copy click (ensureSourceWritable).
   async function useDroppedHandle(handle: FileSystemHandle | null) {
     if (phase.value === 'copying' || phase.value === 'scanning') return
     if (handle?.kind !== 'directory') { message.value = 'Hãy thả cả thư mục chứa ảnh gốc.'; return }
-    const readOnly = sourceReadOnly.value
-    const descriptor = { mode: readOnly ? 'read' : 'readwrite' } as const
+    const denied = `Chưa được cấp quyền dùng thư mục ${handle.name}.`
     const permissionHandle = handle as PermissionHandle
     try {
-      let state = await permissionHandle.queryPermission?.(descriptor)
-      if (state !== 'granted') state = await permissionHandle.requestPermission?.(descriptor)
-      if (state !== 'granted') { message.value = `Chưa được cấp quyền dùng thư mục ${handle.name}.`; return }
-      await useSource(handle as FileSystemDirectoryHandle, readOnly)
-    } catch (error) { message.value = error instanceof Error ? error.message : 'Không dùng được thư mục vừa thả' }
+      let state = await permissionHandle.queryPermission?.({ mode: 'read' })
+      if (state !== 'granted') state = await permissionHandle.requestPermission?.({ mode: 'read' })
+      if (state !== 'granted') { message.value = denied; return }
+      await useSource(handle as FileSystemDirectoryHandle, sourceReadOnly.value)
+    } catch (error) { message.value = isPermissionError(error) ? denied : error instanceof Error ? error.message : 'Không dùng được thư mục vừa thả' }
+  }
+
+  // Must be the first await of the Copy click so the browser can show its prompt. requestPermission resolves
+  // to 'granted' without prompting when write access is already granted (picked or reused read-write).
+  async function ensureSourceWritable(handle: FileSystemDirectoryHandle): Promise<boolean> {
+    const permissionHandle = handle as PermissionHandle
+    if (!permissionHandle.requestPermission) return true
+    try { return await permissionHandle.requestPermission({ mode: 'readwrite' }) === 'granted' }
+    catch (error) { if (isPermissionError(error)) return false; throw error }
   }
 
   async function chooseExternalDestination() {
@@ -302,7 +317,7 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
         resetSourceState()
         source.value = null
         phase.value = 'setup'
-        if (gone && remembered.value && await remembered.value.handle.isSameEntry(gone).catch(() => false)) await cannotReopen(gone.name)
+        if (gone && remembered.value && (gone === remembered.value.handle || await remembered.value.handle.isSameEntry(gone).catch(() => false))) await cannotReopen(gone.name)
         else message.value = `Không tìm thấy thư mục ${gone?.name ?? 'RAW'}, hãy chọn lại.`
         return
       }
@@ -428,11 +443,15 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
 
   async function runCopy(retry = false) {
     if (!source.value || !preview.value || unresolved.value || blockingConflicts.value.length || pathError.value) return
+    if (sourceReadOnly.value && destinationMode.value !== 'picker') { message.value = 'Nguồn chỉ đọc: chọn thư mục đích khác.'; return }
+    if (destinationMode.value !== 'picker') {
+      const writable = await ensureSourceWritable(source.value).catch(() => false)
+      if (!writable) { message.value = `Cần quyền ghi vào thư mục ${source.value.name} để tạo thư mục đích. Hãy cho phép hoặc chọn "Thư mục khác".`; return }
+    }
     if (!retry) {
       try { await refreshConflicts() }
       catch (error) { message.value = `Không kiểm tra được thư mục đích: ${error instanceof Error ? error.message : 'lỗi không xác định'}`; return }
     }
-    if (sourceReadOnly.value && destinationMode.value !== 'picker') { message.value = 'Nguồn chỉ đọc: chọn thư mục đích khác.'; return }
     const candidates = retry ? lastPlan.filter(item => outcomes.value.some(outcome => outcome.id === item.id && ['failed', 'cancelled'].includes(outcome.status))) : planned.value
     if (!candidates.length) return
     phase.value = 'copying'
