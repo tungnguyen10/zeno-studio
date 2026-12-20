@@ -39,4 +39,38 @@ describe('ambiguous resolution by folder', () => {
     })
     expect(keepValidResolutions(list.slice(0, 1), { 'a:cr3': 'Gone/a.CR3', 'b:cr3': 'Backup/b.CR3' })).toEqual({})
   })
+
+  it('does not treat a folder as a prefix of a sibling with a longer name', () => {
+    const prefixed = [
+      amb('d', 'Ngay10/d.CR3', 'Other/d.CR3'),
+      amb('e', 'Ngay1/e.CR3', 'Other/e.CR3'),
+    ]
+    expect(resolveAmbiguousByFolder(prefixed, 'Ngay1', {})).toEqual({ 'e:cr3': 'Ngay1/e.CR3' })
+    expect(ambiguousFolderOptions(prefixed)).toEqual([
+      { folder: 'Other', resolves: 2 },
+      { folder: 'Ngay1', resolves: 1 },
+      { folder: 'Ngay10', resolves: 1 },
+    ])
+  })
+
+  it('matches the root folder only for files without a slash', () => {
+    const rooted = [
+      amb('f', 'f.CR3', 'Sub/f.CR3'),
+      amb('g', 'Sub/g.CR3', 'Other/g.CR3'),
+    ]
+    expect(resolveAmbiguousByFolder(rooted, '', {})).toEqual({ 'f:cr3': 'f.CR3' })
+    expect(ambiguousFolderOptions(rooted)).toEqual([
+      { folder: 'Sub', resolves: 2 },
+      { folder: '', resolves: 1 },
+      { folder: 'Other', resolves: 1 },
+    ])
+  })
+
+  it('keeps an existing skip when skipping the rest', () => {
+    expect(skipRemaining(list, { 'a:cr3': '__skip__' })).toEqual({
+      'a:cr3': '__skip__',
+      'b:cr3': '__skip__',
+      'c:cr3': '__skip__',
+    })
+  })
 })
