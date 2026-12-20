@@ -94,28 +94,37 @@ const renameTargets = computed(() => props.job.planned.value.filter(file => prop
       <p v-if="clipboardStatus" class="w-full pb-2 text-muted" role="status">{{ clipboardStatus }}</p>
     </div>
 
-    <div v-if="job.preview.value?.ambiguous.length" class="mt-4 grid gap-2 rounded-xl border border-warn-line p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-      <label v-if="folderSelectOptions.length" class="text-sm font-semibold">Ưu tiên thư mục<UiSelect v-model="preferredFolder" label="Ưu tiên thư mục" :options="folderSelectOptions" :disabled="copying" class="mt-1" /></label>
-      <UiButton variant="secondary" size="sm" :disabled="copying || job.unresolved.value === 0" @click="job.skipRemainingAmbiguous">Bỏ qua tất cả ảnh còn lại</UiButton>
-      <p class="text-sm tabular-nums sm:col-span-2" role="status"><template v-if="folderStatus">Đã gán {{ folderStatus.count }} ảnh theo thư mục <span translate="no">{{ folderLabel(folderStatus.folder) }}</span></template></p>
-      <p class="text-sm text-muted tabular-nums sm:col-span-2">Còn {{ job.unresolved.value }} ảnh trùng tên cần chọn.</p>
+    <div v-if="job.preview.value?.ambiguous.length" class="mt-4 rounded-xl border border-warn-line p-3 sm:p-4">
+      <p class="text-sm font-semibold tabular-nums" :class="job.unresolved.value ? 'text-warn' : 'text-brand'">Còn {{ job.unresolved.value }} ảnh trùng tên cần chọn.</p>
+      <p class="mt-0.5 text-sm text-pretty text-muted">Cùng một tên có ở nhiều thư mục con. Chọn file cho từng ảnh bên dưới, hoặc ưu tiên một thư mục cho tất cả.</p>
+      <div class="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+        <label v-if="folderSelectOptions.length" class="text-sm font-semibold">Ưu tiên thư mục<UiSelect v-model="preferredFolder" label="Ưu tiên thư mục" :options="folderSelectOptions" :disabled="copying" class="mt-1" /></label>
+        <UiButton variant="secondary" size="sm" :disabled="copying || job.unresolved.value === 0" @click="job.skipRemainingAmbiguous">Bỏ qua tất cả ảnh còn lại</UiButton>
+      </div>
+      <p class="text-sm tabular-nums" :class="folderStatus && 'mt-2'" role="status"><template v-if="folderStatus">Đã gán {{ folderStatus.count }} ảnh theo thư mục <span translate="no">{{ folderLabel(folderStatus.folder) }}</span></template></p>
     </div>
 
     <div role="group" aria-label="Lọc kết quả so khớp" class="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
       <UiChip v-for="filter in filters" :key="filter" :pressed="statusFilter === filter" @click="setFilter(filter)">{{ FILTER_LABELS[filter] }} <span class="tabular-nums opacity-80">{{ counts[filter] }}</span></UiChip>
     </div>
 
-    <div class="mt-4 max-h-96 space-y-2 overflow-auto overscroll-contain">
-      <p v-if="!shown.length" class="rounded-xl bg-tint p-3 text-sm text-muted">Không có dòng nào trong mục này.</p>
-      <template v-for="entry in shown" :key="entry.key">
-        <div v-if="entry.kind === 'matched'" class="rounded-xl border border-line p-3 text-sm"><strong class="break-all" translate="no">{{ entry.value.requested }}</strong> → <span class="break-all" translate="no">{{ entry.value.file.path }}</span><span v-if="entry.value.unknownExtension" class="ml-2 inline-block rounded-full bg-warn-soft px-2 text-xs font-semibold text-warn">đuôi lạ</span></div>
-        <div v-else-if="entry.kind === 'missing'" class="rounded-xl border border-warn-line bg-warn-soft p-3 text-sm"><strong class="break-all" translate="no">{{ entry.value.requested }}</strong> · Không tìm thấy</div>
-        <div v-else class="rounded-xl border border-warn-line p-3 text-sm">
-          <p><strong class="break-all" translate="no">{{ entry.value.requested }} · .{{ entry.value.extension }}</strong><span v-if="entry.value.unknownExtension" class="ml-2 inline-block rounded-full bg-warn-soft px-2 text-xs font-semibold text-warn">đuôi lạ</span></p>
-          <UiSelect :model-value="job.resolutions.value[resolutionKey(entry.value)]" :label="entry.value.requested" :disabled="copying" :options="[{ value: '', label: 'Chọn file hoặc bỏ qua' }, { value: SKIP_RESOLUTION, label: 'Bỏ qua file này' }, ...entry.value.files.map(file => ({ value: file.path, label: file.path }))]" class="mt-2" translate="no" @update:model-value="value => job.setResolution(resolutionKey(entry.value), value ?? '')" />
+    <p v-if="!shown.length" class="mt-4 rounded-xl bg-tint p-3 text-sm text-muted">Không có dòng nào trong mục này.</p>
+    <ul v-else aria-label="Kết quả so khớp" class="mt-4 max-h-[min(32rem,60vh)] space-y-2 overflow-auto overscroll-contain">
+      <li v-for="entry in shown" :key="entry.key" class="flex gap-3 rounded-xl border p-3 text-sm" :class="entry.kind === 'matched' ? 'border-line' : entry.kind === 'missing' ? 'border-warn-line bg-warn-soft' : 'border-warn-line'">
+        <span aria-hidden="true" class="mt-1.5 size-2 shrink-0 rounded-full" :class="entry.kind === 'matched' && !entry.value.unknownExtension ? 'bg-brand-soft' : 'bg-warn'" />
+        <div class="min-w-0 flex-1">
+          <template v-if="entry.kind === 'matched'">
+            <p class="flex flex-wrap items-center gap-x-2"><strong class="break-all" translate="no">{{ entry.value.requested }}</strong><span v-if="entry.value.unknownExtension" class="rounded-full bg-warn-soft px-2 text-xs font-semibold text-warn">đuôi lạ</span></p>
+            <p class="mt-0.5 break-all font-mono text-xs text-muted" translate="no"><span aria-hidden="true">→ </span><span class="sr-only">khớp với </span>{{ entry.value.file.path }}</p>
+          </template>
+          <p v-else-if="entry.kind === 'missing'" class="flex flex-wrap items-center gap-x-2"><strong class="break-all" translate="no">{{ entry.value.requested }}</strong><span class="text-warn">· Không tìm thấy</span></p>
+          <template v-else>
+            <p class="flex flex-wrap items-center gap-x-2"><strong class="break-all" translate="no">{{ entry.value.requested }} · .{{ entry.value.extension }}</strong><span class="text-xs text-muted tabular-nums">{{ entry.value.files.length }} file trùng tên</span><span v-if="entry.value.unknownExtension" class="rounded-full bg-warn-soft px-2 text-xs font-semibold text-warn">đuôi lạ</span></p>
+            <UiSelect :model-value="job.resolutions.value[resolutionKey(entry.value)]" :label="entry.value.requested" :disabled="copying" :options="[{ value: '', label: 'Chọn file hoặc bỏ qua' }, { value: SKIP_RESOLUTION, label: 'Bỏ qua file này' }, ...entry.value.files.map(file => ({ value: file.path, label: file.path }))]" class="mt-2" translate="no" @update:model-value="value => job.setResolution(resolutionKey(entry.value), value ?? '')" />
+          </template>
         </div>
-      </template>
-    </div>
+      </li>
+    </ul>
     <div v-if="filtered.length > PAGE_SIZE" class="mt-4 flex items-center gap-3 text-sm"><UiButton variant="secondary" size="sm" :disabled="page === 0" @click="page--">Trước</UiButton><span class="tabular-nums">Trang {{ page + 1 }} / {{ pageCount }}</span><UiButton variant="secondary" size="sm" :disabled="page + 1 >= pageCount" @click="page++">Sau</UiButton></div>
 
     <div v-if="job.conflicts.value.length" class="mt-5 rounded-xl border border-warn-line bg-warn-soft p-4">

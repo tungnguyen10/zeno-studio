@@ -1,26 +1,15 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
 import { publicPage } from '~~/shared/site'
 
 const filterPage = publicPage('/tools/file-filter')
 useSeoMeta({ title: filterPage.title, description: filterPage.description, ogTitle: filterPage.title, ogDescription: filterPage.description })
 
-const guideOpen = ref(true)
-const GUIDE_KEY = 'zeno-file-filter-guide'
-const GUIDE_STEPS = [
-  'Dán danh sách tên ảnh khách chọn (mỗi dòng một tên, hoặc cách nhau bằng dấu phẩy).',
-  'Bấm Chọn thư mục ảnh gốc hoặc kéo thư mục vào. Công cụ tự quét cả thư mục con và so khớp, không tải file lên mạng.',
-  'Kiểm tra mục Cần xem (ảnh thiếu, trùng tên), rồi bấm Copy. File được chép vào thư mục SELECTED hoặc thư mục đích bạn chọn.',
+// The step cards carry the how-to; these are the guarantees users ask about before trusting the tool with originals.
+const FACTS = [
+  { text: 'Chỉ copy, không xóa file nguồn', icon: 'M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z' },
+  { text: 'File không rời khỏi máy bạn', icon: 'M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z' },
+  { text: 'Tự tìm RAW từ tên JPG', icon: 'm21 21-5.2-5.2m0 0A7.5 7.5 0 1 0 5.2 5.2a7.5 7.5 0 0 0 10.6 10.6Z' },
 ]
-
-function onGuideToggle(event: Event) {
-  guideOpen.value = (event.target as HTMLDetailsElement).open
-  localStorage.setItem(GUIDE_KEY, guideOpen.value ? 'open' : 'closed')
-}
-
-onMounted(() => {
-  if (localStorage.getItem(GUIDE_KEY) === 'closed') guideOpen.value = false
-})
 </script>
 
 <template>
@@ -30,27 +19,13 @@ onMounted(() => {
     </SiteHeader>
 
     <main class="mx-auto max-w-6xl px-4 pt-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-8 lg:px-8">
-      <UiPageHeader title="Lọc file theo danh sách ảnh">Dán tên ảnh khách đã chọn, tìm RAW/JPEG trong thư mục trên máy và copy đúng file sang thư mục đích · <span class="font-medium text-brand">Chỉ copy, không xóa file nguồn</span></UiPageHeader>
-
-      <details class="group mt-6 rounded-3xl border border-line bg-white px-4 sm:mt-8 sm:px-6" :open="guideOpen" @toggle="onGuideToggle">
-        <summary class="focus-ring -mx-2 flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-2 font-semibold [&::-webkit-details-marker]:hidden">
-          <span>Cách dùng</span>
-          <span aria-hidden="true" class="text-muted transition-transform group-open:rotate-180">▾</span>
-        </summary>
-        <div class="pb-5 sm:pb-6">
-          <ol class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <li v-for="(text, index) in GUIDE_STEPS" :key="index" class="flex gap-3 rounded-2xl bg-canvas p-3 text-sm text-pretty">
-              <span aria-hidden="true" class="grid size-6 shrink-0 place-items-center rounded-full bg-tint text-xs font-bold text-brand tabular-nums">{{ index + 1 }}</span>
-              <span>{{ text }}</span>
-            </li>
-          </ol>
-          <ul class="mt-4 grid gap-2 text-sm text-pretty text-muted lg:grid-cols-3">
-            <li><strong class="text-ink">Tên gốc JPG → RAW:</strong> khách gửi <code translate="no" class="font-mono text-ink">DSC_0123.JPG</code> sẽ tìm ra <code translate="no" class="font-mono text-ink">DSC_0123.CR3/.NEF/.ARW…</code></li>
-            <li><strong class="text-ink">Trùng tên:</strong> cùng một tên xuất hiện ở nhiều thư mục con — bạn chọn file cần copy.</li>
-            <li><strong class="text-ink">An toàn:</strong> file gốc luôn giữ nguyên; file đã có ở thư mục đích sẽ được bỏ qua.</li>
-          </ul>
-        </div>
-      </details>
+      <UiPageHeader title="Lọc file theo danh sách ảnh" description="Dán tên ảnh khách đã chọn, tìm RAW/JPEG trong thư mục trên máy và copy đúng file sang thư mục đích." />
+      <ul class="mt-3 flex flex-wrap gap-2" aria-label="Cam kết an toàn">
+        <li v-for="fact in FACTS" :key="fact.text" class="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-tint px-3 text-sm font-medium text-brand">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-4 shrink-0"><path :d="fact.icon" /></svg>
+          {{ fact.text }}
+        </li>
+      </ul>
 
       <LocalFilterPanel mode="standalone" storage-key="standalone" />
     </main>

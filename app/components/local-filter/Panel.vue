@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { parseRequestedNames } from '~~/shared/domain/requested-names'
 import { useLocalPhotoFilter, type FileMatchCounts, type FilterManifest } from '~~/app/composables/useLocalPhotoFilter'
 
@@ -24,6 +24,25 @@ onBeforeUnmount(() => clearTimeout(debounceTimer))
 const typedNames = computed(() => parseRequestedNames(requestedText.value))
 const standaloneManifest = computed<FilterManifest>(() => ({ ...EMPTY_MANIFEST, items: parseRequestedNames(debouncedText.value).items }))
 const job = useLocalPhotoFilter({ mode: props.mode, manifest: () => standalone ? standaloneManifest.value : props.manifest ?? EMPTY_MANIFEST, storageKey: props.storageKey, reportMatch: props.reportMatch })
+// Browser support is only known on the client (the job checks it on mount, before this hook runs):
+// without this the server-rendered page flashes the unsupported warning on every visit.
+const supportChecked = ref(false)
+const canReadClipboard = ref(false)
+onMounted(() => {
+  supportChecked.value = true
+  canReadClipboard.value = typeof navigator.clipboard?.readText === 'function'
+})
+const pasteError = ref('')
+async function pasteNames() {
+  pasteError.value = ''
+  try {
+    const text = await navigator.clipboard.readText()
+    if (text.trim()) requestedText.value = text
+    else pasteError.value = 'Bộ nhớ tạm đang trống. Hãy copy danh sách tên trước.'
+  } catch {
+    pasteError.value = 'Trình duyệt chưa cho đọc bộ nhớ tạm. Bấm vào ô bên dưới rồi nhấn ⌘V hoặc Ctrl+V.'
+  }
+}
 const items = computed(() => props.manifest?.items ?? [])
 const stepOffset = standalone ? 1 : 0
 const notesCount = computed(() => items.value.filter(item => item.notes.length > 0).length)
@@ -44,22 +63,29 @@ function downloadFilenames() {
 <template>
   <div class="mt-4">
     <p v-if="mode === 'album' && manifest" class="text-pretty text-muted">Phiên bản {{ manifest.versionNumber }} · {{ manifest.items.length }} ảnh · Chỉ copy, không sửa ảnh gốc</p>
-    <template v-if="!job.supported.value">
+    <template v-if="supportChecked && !job.supported.value">
       <p class="mt-6 rounded-xl border border-warn-line bg-warn-soft p-4 text-warn" role="status">Trình duyệt này không hỗ trợ chọn và copy thư mục. Dùng Chrome hoặc Edge trên macOS/Windows để lọc ảnh.<template v-if="mode === 'album'"> Bạn vẫn có thể xuất danh sách và ghi chú.</template></p>
       <div v-if="mode === 'album'" class="mt-4 grid gap-2 sm:flex sm:flex-wrap sm:gap-3"><UiButton variant="secondary" @click="downloadFilenames">Tải tên file TXT</UiButton><UiButton variant="secondary" @click="job.downloadReport('notes')">Tải ghi chú CSV</UiButton></div>
     </template>
 
-    <div class="mt-6 grid items-start gap-4 sm:mt-8 sm:gap-6" :class="mode === 'album' && 'lg:grid-cols-[minmax(0,1fr)_20rem]'">
+    <div class="mt-6 grid grid-cols-1 items-start gap-4 sm:mt-8 sm:gap-6" :class="mode === 'album' && 'lg:grid-cols-[minmax(0,1fr)_20rem]'">
       <div class="space-y-4 sm:space-y-6">
-        <UiStepCard v-if="mode === 'standalone'" :step="1" title="Danh sách ảnh" description="Dán tên file khách đã chọn từ album, tin nhắn hoặc bảng tính.">
-          <div class="flex items-end justify-between gap-3">
-            <label for="requested" class="text-sm font-semibold">Tên file cần tìm</label>
-            <UiButton v-if="requestedText" variant="ghost" size="sm" class="-mb-2 -mr-2" :disabled="copying" @click="requestedText = ''">Xóa</UiButton>
-          </div>
-          <UiTextarea id="requested" v-model="requestedText" :disabled="copying" rows="8" name="requested" autocomplete="off" spellcheck="false" placeholder="DSC_0123.JPG&#10;DSC_0124.JPG" aria-describedby="requested-hint" class="mt-1.5 resize-y bg-canvas px-4 py-3 font-mono text-sm leading-7" />
-          <p id="requested-hint" class="mt-1.5 text-xs text-muted tabular-nums">{{ typedNames.names.length }} tên<template v-if="typedNames.duplicateCount"> · bỏ {{ typedNames.duplicateCount }} tên lặp</template> · mỗi dòng, dấu phẩy hoặc chấm phẩy</p>
-        </UiStepCard>
-        <LocalFilterSourceStep :job="job" :mode="mode" :step="1 + stepOffset" />
+        <!-- The tool only runs on desktop Chrome/Edge: put the two setup steps side by side there. -->
+        <div :class="standalone && 'grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2'">
+          <UiStepCard v-if="mode === 'standalone'" :step="1" title="Danh sách ảnh" description="Dán tên file khách đã chọn từ album, tin nhắn hoặc bảng tính. Tên JPG vẫn tìm ra file RAW cùng tên.">
+            <div class="flex h-full flex-col">
+              <div class="flex min-h-11 items-end justify-between gap-3">
+                <label for="requested" class="pb-1 text-sm font-semibold">Tên file cần tìm</label>
+                <UiButton v-if="requestedText" variant="ghost" size="sm" class="-mr-2" :disabled="copying" @click="requestedText = ''">Xóa</UiButton>
+                <UiButton v-else-if="canReadClipboard" variant="ghost" size="sm" class="-mr-2" :disabled="copying" @click="pasteNames">Dán từ bộ nhớ tạm</UiButton>
+              </div>
+              <UiTextarea id="requested" v-model="requestedText" :disabled="copying" rows="8" name="requested" autocomplete="off" spellcheck="false" placeholder="DSC_0123.JPG&#10;DSC_0124.JPG" aria-describedby="requested-hint" class="mt-1.5 min-h-48 flex-1 resize-y bg-canvas px-4 py-3 font-mono text-sm leading-7" />
+              <p id="requested-hint" class="mt-1.5 text-xs text-muted tabular-nums"><span class="font-semibold text-ink">{{ typedNames.names.length }} tên</span><template v-if="typedNames.duplicateCount"> · bỏ {{ typedNames.duplicateCount }} tên lặp</template> · mỗi dòng, dấu phẩy hoặc chấm phẩy</p>
+              <p v-if="pasteError" class="mt-1.5 text-sm text-warn" role="status">{{ pasteError }}</p>
+            </div>
+          </UiStepCard>
+          <LocalFilterSourceStep :job="job" :mode="mode" :step="1 + stepOffset" :awaiting-names="standalone && typedNames.names.length === 0" />
+        </div>
         <LocalFilterPreviewList v-if="showPreview" :job="job" :mode="mode" :step="2 + stepOffset" />
       </div>
 
