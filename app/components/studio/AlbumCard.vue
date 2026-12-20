@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import {
   ALBUM_STATUS_LABELS, EXPIRY_WARNING_DAYS, NEXT_STEP_LABELS, daysLeft, effectiveStatus, nextStep,
 } from '~~/shared/domain/album-status'
-import { STATUS_BADGE_CLASSES, expiryLabel, selectionProgress, type AlbumManageAction, type StudioAlbum } from '~/lib/studio-album'
+import { STATUS_BADGE_CLASSES, albumManageItems, expiryLabel, selectionProgress, type AlbumManageAction, type StudioAlbum } from '~/lib/studio-album'
 
 const props = defineProps<{ album: StudioAlbum; studioId: string; canPublish: boolean; canShare: boolean; canManage?: boolean }>()
 const emit = defineEmits<{ published: []; manage: [action: AlbumManageAction] }>()
@@ -20,14 +20,7 @@ const detailTo = computed(() => `/studio/albums/${props.album.id}?studio=${props
 const resultsTo = computed(() => `/studio/albums/${props.album.id}/results?studio=${props.studioId}`)
 // The title already opens the album; a separate "Chi tiết" button is only needed when nothing else is offered.
 const showDetail = computed(() => !!props.album.archivedAt || step.value.kind === 'detail')
-const menuItems = computed((): Array<{ key: AlbumManageAction; label: string }> => {
-  if (!props.canManage) return []
-  const items: Array<{ key: AlbumManageAction; label: string }> = []
-  if (status.value !== 'EXPIRED') items.push({ key: 'edit', label: 'Sửa album' })
-  items.push(props.album.archivedAt ? { key: 'restore', label: 'Khôi phục' } : { key: 'archive', label: 'Lưu trữ' })
-  if (status.value === 'DRAFT') items.push({ key: 'delete', label: 'Xóa bản nháp' })
-  return items
-})
+const menuItems = computed(() => props.canManage ? albumManageItems(status.value, !!props.album.archivedAt) : [])
 </script>
 
 <template>

@@ -223,14 +223,17 @@ export const archiveStudioAlbum = (pool: ConnectionPool, studioId: string, userI
 export const restoreStudioAlbum = (pool: ConnectionPool, studioId: string, userId: string, albumId: string): Promise<void> =>
   setArchived(pool, studioId, userId, albumId, false)
 
-export async function deleteDraftAlbum(pool: ConnectionPool, studioId: string, userId: string, albumId: string): Promise<void> {
+/** Deletes an album that holds no live customer work: an unpublished draft, or an album whose customer link has expired. */
+export async function deleteStudioAlbum(pool: ConnectionPool, studioId: string, userId: string, albumId: string): Promise<void> {
   await withDatabaseContext(pool, { studioId, userId, scope: 'member' }, async client => {
     await requireAlbumPermission(client, studioId, userId, 'album.settings')
-    const result = await client.query<{ status: string; published_at: Date | null }>(
-      'SELECT status, published_at FROM albums WHERE id = $1 AND studio_id = $2 FOR UPDATE', [albumId, studioId])
+    const result = await client.query<{ status: string; published_at: Date | null; expired: boolean }>(
+      'SELECT status, published_at, expires_at <= now() AS expired FROM albums WHERE id = $1 AND studio_id = $2 FOR UPDATE', [albumId, studioId])
     const album = result.rows[0]
     if (!album) throw new StudioOperationError('Album không tồn tại', 404)
-    if (album.status !== 'DRAFT' || album.published_at) throw new StudioOperationError('Chỉ có thể xóa album nháp chưa xuất bản', 409)
+    const draft = album.status === 'DRAFT' && !album.published_at
+    const expired = album.status === 'EXPIRED' || album.expired
+    if (!draft && !expired) throw new StudioOperationError('Chỉ có thể xóa album nháp chưa xuất bản hoặc album đã hết hạn', 409)
     await client.query('DELETE FROM albums WHERE id = $1', [albumId])
   })
 }

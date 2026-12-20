@@ -35,3 +35,20 @@ export function selectionProgress(album: Pick<StudioAlbum, 'selectedCount' | 'se
   if (!limit) return { text: `${album.selectedCount} đã chọn`, percent: null }
   return { text: `${album.selectedCount}/${limit} đã chọn`, percent: Math.min(100, Math.round(album.selectedCount / limit * 100)) }
 }
+
+/** Drafts and albums whose customer link has expired can be deleted; the server enforces the same rule. */
+export function albumDeleteLabel(status: AlbumStatus): string | null {
+  return status === 'DRAFT' ? 'Xóa bản nháp' : status === 'EXPIRED' ? 'Xóa album' : null
+}
+
+export type AlbumMenuItem = { key: AlbumManageAction; label: string; tone?: 'danger' }
+
+/** Studio management actions for one album, shared by the list and the album page. */
+export function albumManageItems(status: AlbumStatus, archived: boolean): AlbumMenuItem[] {
+  const deleteLabel = albumDeleteLabel(status)
+  return [
+    ...(status !== 'EXPIRED' ? [{ key: 'edit' as const, label: 'Sửa album' }] : []),
+    archived ? { key: 'restore' as const, label: 'Khôi phục' } : { key: 'archive' as const, label: 'Lưu trữ' },
+    ...(deleteLabel ? [{ key: 'delete' as const, label: deleteLabel, tone: 'danger' as const }] : []),
+  ]
+}

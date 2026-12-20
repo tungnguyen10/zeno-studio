@@ -84,7 +84,7 @@ test('guest admin gets the same finalized result and reopen controls on mobile',
   })
   await page.goto(`/guest/albums/${albumId}`)
   await expect(page.getByRole('link', { name: 'Xem kết quả' })).toBeVisible()
-  await page.getByRole('button', { name: 'Thêm' }).click()
+  await page.getByRole('button', { name: 'Thao tác khác' }).click()
   await page.getByRole('button', { name: 'Mở vòng chọn mới' }).click()
   await expect(page.getByRole('button', { name: 'Chốt 1 ảnh' })).toBeVisible()
 })

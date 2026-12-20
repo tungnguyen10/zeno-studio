@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { PGlite } from '@electric-sql/pglite'
 import { readFile } from 'node:fs/promises'
 import { withDatabaseContext } from '../../server/db/context'
-import { archiveStudioAlbum, createAlbum, createAlbumShareLink, deleteDraftAlbum, getStudioAlbums, publishAlbum, restoreStudioAlbum, updateStudioAlbum } from '../../server/albums/album'
+import { archiveStudioAlbum, createAlbum, createAlbumShareLink, deleteStudioAlbum, getStudioAlbums, publishAlbum, restoreStudioAlbum, updateStudioAlbum } from '../../server/albums/album'
 import { getAlbumOverview, joinAlbum, listAlbumPhotos, resolveAlbumAccess } from '../../server/albums/access'
 import { finalizeStudioSelection, setPhotoSelection } from '../../server/albums/selection'
 import { DriveSourceError } from '../../server/photo-sources/google-drive'
@@ -75,12 +75,12 @@ describe('studio album lifecycle', () => {
     expect((await getStudioAlbums(pool, studio.id, 'archive-owner')).find(item => item.id === album.id)?.archivedAt).toBeNull()
   })
 
-  it('deletes only unpublished drafts and enforces studio ownership', async () => {
+  it('deletes unpublished drafts and expired albums only, and enforces studio ownership', async () => {
     const studio = await ensureStudio(pool, 'delete-owner', 'Delete studio')
     const other = await ensureStudio(pool, 'delete-other', 'Other studio')
     const draft = await createAlbum(pool, source, { studioId: studio.id, userId: 'delete-owner', folderUrl: 'https://drive.google.com/drive/folders/folder123', title: 'Discard', expiresInDays: 15, limit: { kind: 'unlimited' } })
-    await expect(deleteDraftAlbum(pool, other.id, 'delete-other', draft.id)).rejects.toMatchObject({ statusCode: 404 })
-    await deleteDraftAlbum(pool, studio.id, 'delete-owner', draft.id)
+    await expect(deleteStudioAlbum(pool, other.id, 'delete-other', draft.id)).rejects.toMatchObject({ statusCode: 404 })
+    await deleteStudioAlbum(pool, studio.id, 'delete-owner', draft.id)
     expect((await getStudioAlbums(pool, studio.id, 'delete-owner')).some(item => item.id === draft.id)).toBe(false)
     await db.exec('RESET ROLE')
     try {
@@ -89,7 +89,14 @@ describe('studio album lifecycle', () => {
     } finally { await db.exec('SET ROLE app_runtime') }
     const published = await createAlbum(pool, source, { studioId: studio.id, userId: 'delete-owner', folderUrl: 'https://drive.google.com/drive/folders/folder123', title: 'Keep', expiresInDays: 15, limit: { kind: 'unlimited' } })
     await publishAlbum(pool, studio.id, 'delete-owner', published.id)
-    await expect(deleteDraftAlbum(pool, studio.id, 'delete-owner', published.id)).rejects.toMatchObject({ statusCode: 409 })
+    await expect(deleteStudioAlbum(pool, studio.id, 'delete-owner', published.id)).rejects.toMatchObject({ statusCode: 409 })
+    // Once the customer link has expired (even before the expiry job flips the status) the studio may delete it early.
+    await db.exec('RESET ROLE')
+    try { await db.query("UPDATE albums SET expires_at = now() - interval '1 day' WHERE id = $1", [published.id]) }
+    finally { await db.exec('SET ROLE app_runtime') }
+    await expect(deleteStudioAlbum(pool, other.id, 'delete-other', published.id)).rejects.toMatchObject({ statusCode: 404 })
+    await deleteStudioAlbum(pool, studio.id, 'delete-owner', published.id)
+    expect((await getStudioAlbums(pool, studio.id, 'delete-owner')).some(item => item.id === published.id)).toBe(false)
   })
 
   it('allows only owners and managers to manage album settings and archive state', async () => {
@@ -102,7 +109,7 @@ describe('studio album lifecycle', () => {
     await updateStudioAlbum(pool, studio.id, 'roles-manager', album.id, { title: 'Manager edit' })
     await expect(updateStudioAlbum(pool, studio.id, 'roles-member', album.id, { title: 'Denied' })).rejects.toMatchObject({ statusCode: 403 })
     await expect(archiveStudioAlbum(pool, studio.id, 'roles-member', album.id)).rejects.toMatchObject({ statusCode: 403 })
-    await expect(deleteDraftAlbum(pool, studio.id, 'roles-member', album.id)).rejects.toMatchObject({ statusCode: 403 })
+    await expect(deleteStudioAlbum(pool, studio.id, 'roles-member', album.id)).rejects.toMatchObject({ statusCode: 403 })
     await archiveStudioAlbum(pool, studio.id, 'roles-manager', album.id)
     expect((await getStudioAlbums(pool, studio.id, 'roles-owner')).find(item => item.id === album.id)?.archivedAt).toBeTruthy()
   })

@@ -580,6 +580,7 @@ for (const surface of ['studio', 'guest_admin'] as const) {
         const prefix = surface === 'studio' ? 'studio' : 'guest'
         await page.goto(`/${prefix}/albums/${workflowAlbumId}?studio=${studioId}&token=${workflowToken}`)
         await expect.poll(async () => (await views(page)).length).toBe(1)
+        if (action === 'reopen') await page.getByRole('button', { name: 'Thao tác khác' }).click()
         await page.getByRole('button', { name: action === 'finalize' ? 'Chốt 1 ảnh' : 'Mở vòng chọn mới', exact: true }).evaluate(button => { (button as HTMLButtonElement).click(); (button as HTMLButtonElement).click() })
         await expect.poll(() => writes).toBe(1)
         releaseWrite!()

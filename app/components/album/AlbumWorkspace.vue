@@ -10,13 +10,16 @@ import type { GalleryLayout } from '~/lib/gallery-layout'
 import { usePagedPhotos, type PhotoFilter, type PhotoPageResponse } from '~/composables/usePagedPhotos'
 import { useGalleryLayout } from '~/composables/useGalleryLayout'
 import GalleryLayoutSwitch from './GalleryLayoutSwitch.vue'
-import AlbumActionBar from './AlbumActionBar.vue'
+import AlbumActionBar, { type AlbumActionItem } from './AlbumActionBar.vue'
+import DownloadSettingsDialog from './DownloadSettingsDialog.vue'
+import { STATUS_BADGE_CLASSES } from '~/lib/studio-album'
 import PhotoGallery from './PhotoGallery.vue'
 import PhotoTile from './PhotoTile.vue'
 
 type Photo = { id: string; sourceFileId: string; filename: string; width: number | null; height: number | null; sortOrder: number; selected: boolean; previouslyFinalized: boolean }
-type Workspace = { analytics?: AnalyticsIdentity; currentCycle: number; id: string; title: string; status: string; expiresAt: string; canFinalize: boolean; hasResults: boolean; previousCount: number; settings: { limitKind: string; limitMin: number | null; limitMax: number | null }; downloadSettings: DownloadSettings; canEditDownloadSettings: boolean; photoCount: number; selectedCount: number }
-const props = withDefaults(defineProps<{ apiRoot: string; backTo: string; backLabel?: string; resultsTo: string; canPublish?: boolean; canShare?: boolean }>(), { backLabel: 'Quay lại', canPublish: false, canShare: false })
+export type Workspace = { analytics?: AnalyticsIdentity; currentCycle: number; id: string; title: string; status: string; expiresAt: string; archivedAt?: string | null; canFinalize: boolean; hasResults: boolean; previousCount: number; settings: { limitKind: string; limitMin: number | null; limitMax: number | null }; downloadSettings: DownloadSettings; canEditDownloadSettings: boolean; photoCount: number; selectedCount: number }
+const props = withDefaults(defineProps<{ apiRoot: string; backTo: string; backLabel?: string; resultsTo: string; canPublish?: boolean; canShare?: boolean; manageItems?: ReadonlyArray<AlbumActionItem> }>(), { backLabel: 'Quay lại', canPublish: false, canShare: false, manageItems: () => [] })
+const emit = defineEmits<{ loaded: [workspace: Workspace]; manage: [key: string] }>()
 const workspace = ref<Workspace | null>(null)
 const actor = computed(() => props.apiRoot.startsWith('/api/guest/') ? 'guest_admin' as const : 'studio' as const)
 // Studio edits are stored as differences from the customer's list so huge albums never ship full id arrays.
@@ -28,6 +31,8 @@ const error = ref('')
 const message = ref('')
 const downloadSettings = ref<DownloadSettings>({ enabled: false, allowSingle: true, allowSelected: true, allowAll: false, availableWhen: 'anytime' })
 const savingDownloadSettings = ref(false)
+const downloadOpen = ref(false)
+const downloadError = ref('')
 const thumbnailFallback = ref<Record<string, 'proxy' | 'failed'>>({})
 const layout = useGalleryLayout('zeno-studio-gallery-layout')
 const paged = usePagedPhotos<Photo>(params => $fetch<PhotoPageResponse<Photo>>(`${props.apiRoot}/photos`, { query: { limit: params.limit, filter: params.filter, ...(params.cursor ? { cursor: params.cursor } : {}) } }))
@@ -46,7 +51,17 @@ const filterTabs = computed(() => {
   if (w.hasResults) tabs.push({ id: 'previous', label: currentStatus.value === 'PUBLISHED' ? 'Bộ chốt trước' : 'Bộ đã chốt', count: w.previousCount })
   return tabs
 })
-const expiresLabel = computed(() => workspace.value ? new Intl.DateTimeFormat('vi-VN').format(new Date(workspace.value.expiresAt)) : '')
+const dateFormat = new Intl.DateTimeFormat('vi-VN')
+const expiresLabel = computed(() => workspace.value ? dateFormat.format(new Date(workspace.value.expiresAt)) : '')
+// The expiry job deletes album data 30 days after the customer link expires (db/migrations/004_expiry.sql).
+const purgeLabel = computed(() => workspace.value ? dateFormat.format(new Date(new Date(workspace.value.expiresAt).getTime() + 30 * 24 * 60 * 60 * 1000)) : '')
+const canDelete = computed(() => props.manageItems.some(item => item.key === 'delete'))
+const canRestore = computed(() => props.manageItems.some(item => item.key === 'restore'))
+const downloadSummary = computed(() => {
+  const d = workspace.value?.downloadSettings
+  if (!d?.enabled) return 'Khách chưa được tải ảnh gốc'
+  return d.availableWhen === 'after_finalize' ? 'Khách tải ảnh gốc sau khi chốt' : 'Khách được tải ảnh gốc'
+})
 const chosenCount = computed(() => (workspace.value?.selectedCount ?? 0) - excluded.value.size + included.value.size)
 const statusLabel = computed(() => currentStatus.value ? ALBUM_STATUS_LABELS[currentStatus.value] : '')
 const limitLabel = computed(() => {
@@ -74,6 +89,7 @@ async function load() {
   error.value = ''
   try {
     workspace.value = await $fetch<Workspace>(props.apiRoot)
+    emit('loaded', workspace.value)
     downloadSettings.value = { ...workspace.value.downloadSettings }
     included.value = new Set()
     excluded.value = new Set()
@@ -90,14 +106,22 @@ function retry() {
 async function saveDownloadSettings() {
   if (!workspace.value?.canEditDownloadSettings || savingDownloadSettings.value) return
   savingDownloadSettings.value = true
-  error.value = ''
+  downloadError.value = ''
   message.value = ''
   try {
     await $fetch(`${props.apiRoot}/download`, { method: 'PATCH', body: downloadSettings.value })
+    downloadOpen.value = false
     await load()
     message.value = 'Đã lưu quyền tải ảnh.'
-  } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Không lưu được quyền tải ảnh' }
+  } catch (cause) { downloadError.value = cause instanceof Error ? cause.message : 'Không lưu được quyền tải ảnh' }
   finally { savingDownloadSettings.value = false }
+}
+
+function openDownloadSettings() {
+  // Start from the saved values: cancelling a previous edit must not leave unsaved changes in the form.
+  if (workspace.value) downloadSettings.value = { ...workspace.value.downloadSettings }
+  downloadError.value = ''
+  downloadOpen.value = true
 }
 
 async function finalize() {
@@ -149,6 +173,7 @@ function handleTileError(photoId: string) {
 }
 
 onMounted(() => { void load() })
+defineExpose({ reload: load })
 </script>
 
 <template>
@@ -189,16 +214,27 @@ onMounted(() => { void load() })
       <template v-else>
         <section aria-labelledby="album-title">
           <UiPageHeader :title="workspace.title" title-id="album-title" />
-          <ul class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted sm:mt-4 sm:text-sm" aria-label="Thông tin album">
-            <li class="rounded-full bg-brand px-3 py-1 font-semibold text-white">{{ statusLabel }}</li>
+          <ul class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted sm:mt-4" aria-label="Thông tin album">
+            <li class="rounded-full px-3 py-1 text-xs font-semibold" :class="currentStatus ? STATUS_BADGE_CLASSES[currentStatus] : 'bg-tint text-brand'">{{ statusLabel }}</li>
             <li class="tabular-nums">{{ workspace.photoCount }} ảnh</li>
             <li class="tabular-nums">{{ currentStatus === 'PUBLISHED' ? 'Đang chọn' : 'Khách đã chọn' }} {{ workspace.selectedCount }}</li>
             <li>Giới hạn: {{ limitLabel }}</li>
-            <li>Hạn <time :datetime="workspace.expiresAt">{{ expiresLabel }}</time></li>
+            <li :class="currentStatus === 'EXPIRED' && 'font-semibold text-danger'">{{ currentStatus === 'EXPIRED' ? 'Hết hạn' : 'Hạn' }} <time :datetime="workspace.expiresAt">{{ expiresLabel }}</time></li>
+            <li v-if="workspace.canEditDownloadSettings">
+              <button type="button" class="focus-ring -mx-1 inline-flex min-h-8 items-center gap-1 rounded-full px-1 font-medium text-brand underline-offset-4 hover:underline" @click="openDownloadSettings">{{ downloadSummary }}<span class="sr-only"> · Chỉnh quyền tải</span></button>
+            </li>
           </ul>
           <AlbumProgress :status="currentStatus ?? workspace.status" />
         </section>
 
+        <div v-if="currentStatus === 'EXPIRED'" class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-danger/20 bg-danger-soft py-3 pl-4 pr-3">
+          <p class="min-w-0 flex-1 basis-64 text-sm text-pretty text-danger">Album đã hết hạn ngày {{ expiresLabel }}, link khách đã bị khóa. Lựa chọn và ghi chú được giữ đến ngày {{ purgeLabel }} rồi tự xóa.</p>
+          <UiButton v-if="canDelete" variant="danger" size="sm" class="shrink-0" @click="emit('manage', 'delete')">Xóa album ngay</UiButton>
+        </div>
+        <div v-else-if="workspace.archivedAt" class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-tint py-3 pl-4 pr-3">
+          <p class="min-w-0 flex-1 basis-64 text-sm text-pretty text-brand">Album đang được lưu trữ: đã ẩn khỏi danh sách đang quản lý, link khách vẫn hoạt động đến hạn.</p>
+          <UiButton v-if="canRestore" variant="secondary" size="sm" class="shrink-0" @click="emit('manage', 'restore')">Khôi phục</UiButton>
+        </div>
         <UiNotice v-if="error" tone="error" class="mt-5">{{ error }}</UiNotice>
         <UiNotice v-if="message" tone="success" class="mt-5 font-medium">{{ message }}</UiNotice>
 
@@ -206,35 +242,19 @@ onMounted(() => { void load() })
           :status="currentStatus ?? workspace.status as AlbumStatus"
           :has-results="workspace.hasResults"
           :can-reopen="currentStatus === 'FINALIZED' && workspace.canFinalize"
+          :can-edit-download-settings="!!workspace.canEditDownloadSettings"
+          :manage-items="manageItems"
           :action-available="actionAvailable"
           :results-to="resultsTo"
           :busy="busy"
           @reopen="reopen"
+          @download="openDownloadSettings"
+          @manage="emit('manage', $event)"
         >
           <template #actions><slot name="actions" :workspace="workspace" :reload="load" /></template>
         </AlbumActionBar>
 
-        <section v-if="workspace.canEditDownloadSettings" class="mt-6 rounded-2xl border border-line bg-white p-4 sm:p-6" aria-labelledby="download-settings-title">
-          <h2 id="download-settings-title" class="text-lg font-semibold">Quyền tải ảnh gốc</h2>
-          <p class="mt-1 text-sm text-muted">Áp dụng cho link khách của album này. Thay đổi có hiệu lực với lần tải tiếp theo.</p>
-          <form class="mt-4 space-y-4" @submit.prevent="saveDownloadSettings">
-            <label class="flex min-h-11 items-center gap-3 text-sm font-medium"><input v-model="downloadSettings.enabled" type="checkbox" class="size-5 accent-brand"> Cho khách tải ảnh gốc</label>
-            <fieldset :disabled="!downloadSettings.enabled" class="space-y-2 disabled:opacity-60">
-              <legend class="mb-2 text-sm font-semibold">Cho phép tải</legend>
-              <label class="flex min-h-11 items-center gap-3 text-sm"><input v-model="downloadSettings.allowSingle" type="checkbox" class="size-5 accent-brand"> Từng ảnh trong trình xem</label>
-              <label class="flex min-h-11 items-center gap-3 text-sm"><input v-model="downloadSettings.allowSelected" type="checkbox" class="size-5 accent-brand"> Bộ ảnh đang chọn hoặc đã chốt và tập ảnh khách tự chọn</label>
-              <label class="flex min-h-11 items-center gap-3 text-sm"><input v-model="downloadSettings.allowAll" type="checkbox" class="size-5 accent-brand"> Toàn album</label>
-            </fieldset>
-            <div>
-              <label for="download-available-when" class="block text-sm font-semibold">Thời điểm cho tải</label>
-              <select id="download-available-when" v-model="downloadSettings.availableWhen" :disabled="!downloadSettings.enabled" class="focus-ring mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-white px-3 text-sm sm:max-w-sm">
-                <option value="anytime">Bất cứ lúc nào sau khi xuất bản</option>
-                <option value="after_finalize">Sau khi Studio chốt vòng hiện tại</option>
-              </select>
-            </div>
-            <UiButton type="submit" :loading="savingDownloadSettings">{{ savingDownloadSettings ? 'Đang lưu…' : 'Lưu quyền tải' }}</UiButton>
-          </form>
-        </section>
+        <DownloadSettingsDialog v-if="workspace.canEditDownloadSettings" v-model:open="downloadOpen" v-model:settings="downloadSettings" :saving="savingDownloadSettings" :error="downloadError" @save="saveDownloadSettings" />
 
         <div class="mt-5 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <UiTabs label="Lọc ảnh" :items="filterTabs" :current="filter" class="min-w-0 flex-1" @select="filter = $event" />

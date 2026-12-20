@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="K extends string">
 import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
-defineProps<{ label: string; items: ReadonlyArray<{ key: K; label: string }>; iconOnly?: boolean }>()
+defineProps<{ label: string; items: ReadonlyArray<{ key: K; label: string; tone?: 'danger' }>; iconOnly?: boolean }>()
 const emit = defineEmits<{ select: [key: K] }>()
 
 const open = ref(false)
@@ -115,7 +115,7 @@ onBeforeUnmount(() => {
       class="fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-40 overscroll-contain rounded-2xl border border-line bg-white p-2 shadow-xl sm:inset-x-auto sm:bottom-auto sm:min-w-48"
     >
       <li v-for="item in items" :key="item.key">
-        <button type="button" data-menu-item class="focus-ring flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm font-medium text-ink hover:bg-tint" @click="choose(item.key)">{{ item.label }}</button>
+        <button type="button" data-menu-item class="focus-ring flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm font-medium" :class="item.tone === 'danger' ? 'text-danger hover:bg-danger-soft' : 'text-ink hover:bg-tint'" @click="choose(item.key)">{{ item.label }}</button>
       </li>
     </ul>
   </div>

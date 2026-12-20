@@ -73,7 +73,7 @@ for (const { name, viewport } of viewports) {
       await expect(page.getByText('Đã chốt trước', { exact: true })).toBeVisible()
       await expect(page.getByRole('link', { name: /Xem kết quả/ })).toBeVisible()
       await expect(page.getByRole('button', { name: prior.filename })).toHaveCount(0)
-      if (viewport.width < 1024) await page.getByRole('button', { name: 'Thêm' }).click()
+      await page.getByRole('button', { name: 'Thao tác khác' }).click()
       await page.getByRole('button', { name: 'Mở vòng chọn mới' }).click()
       await expect(page.getByRole('button', { name: 'Chốt 1 ảnh' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Bộ chốt trước (1)' })).toBeVisible()
@@ -147,24 +147,21 @@ for (const width of [320, 1244]) {
     await expect(page.getByText('Khách đã chọn 4')).toBeVisible()
     await expect(page.getByRole('link', { name: /Xem kết quả/ })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-    if (width < 1024) {
-      await expect(page.getByRole('button', { name: 'Thêm' })).toBeVisible()
-      await page.getByRole('button', { name: 'Thêm' }).click()
-      await expect(page.getByRole('button', { name: 'Mở vòng chọn mới' })).toBeVisible()
-      await page.keyboard.press('Escape')
-      await expect(page.getByRole('button', { name: 'Thêm' })).toBeFocused()
-      await expect(page.getByRole('button', { name: 'Mở vòng chọn mới' })).toBeHidden()
-      await page.getByRole('button', { name: 'Thêm' }).click()
-      await page.mouse.click(2, 100)
-      await expect(page.getByRole('button', { name: 'Thêm' })).toBeFocused()
-    } else {
-      await expect(page.getByRole('button', { name: 'Mở vòng chọn mới' })).toBeVisible()
-    }
+    // Occasional actions live in one menu at every width; Escape returns focus to its trigger.
+    const more = page.getByRole('button', { name: 'Thao tác khác' })
+    await more.click()
+    await expect(page.getByRole('button', { name: 'Mở vòng chọn mới' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(more).toBeFocused()
+    await expect(page.getByRole('button', { name: 'Mở vòng chọn mới' })).toBeHidden()
+    await more.click()
+    await page.mouse.click(2, 100)
+    await expect(page.getByRole('button', { name: 'Mở vòng chọn mới' })).toBeHidden()
     await page.screenshot({ path: `test-results/workspace-finalized-${width}.png` })
   })
 }
 
-test('mobile finalized actions keep sharing feedback in the More panel', async ({ page }) => {
+test('mobile finalized actions keep sharing next to the results link', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const customerToken = 'a'.repeat(43)
   let shareRequests = 0
@@ -185,10 +182,8 @@ test('mobile finalized actions keep sharing feedback in the More panel', async (
     status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], nextCursor: null, total: 12, selectedCount: 4 }),
   }))
   await page.goto(`/studio/albums/${albumId}?studio=${studioId}`)
-  await page.getByRole('button', { name: 'Thêm' }).click()
   await expect(page.getByRole('button', { name: 'Sao chép link khách' })).toBeVisible()
   await page.getByRole('button', { name: 'Sao chép link khách' }).click()
-  await expect(page.getByRole('button', { name: 'Thêm' })).toHaveAttribute('aria-expanded', 'true')
   await page.getByRole('button', { name: 'Link và mã QR' }).click()
   const dialog = page.getByRole('dialog', { name: 'Chia sẻ Album đã chốt' })
   await expect(dialog.getByRole('link', { name: /album\/.*token=/ })).toHaveAttribute('href', `http://127.0.0.1:43627/album/${albumId}?token=${customerToken}`)
@@ -221,7 +216,8 @@ for (const scenario of [
     }))
     await page.goto(`/studio/albums/${albumId}?studio=${studioId}`)
     await expect(page.getByRole('link', { name: 'Xem kết quả' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Thêm' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Mở vòng chọn mới' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Mở vòng chọn mới', includeHidden: true })).toHaveCount(0)
+    // Only the owner of an expired album gets management actions (archive, delete).
+    await expect(page.getByRole('button', { name: 'Thao tác khác' })).toHaveCount(scenario.name === 'expired' ? 1 : 0)
   })
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ALBUM_STATUS_LABELS, EXPIRY_WARNING_DAYS, NEXT_STEP_LABELS, daysLeft, effectiveStatus, nextStep } from '~~/shared/domain/album-status'
-import { STATUS_BADGE_CLASSES, expiryLabel, selectionProgress, type AlbumManageAction, type StudioAlbum } from '~/lib/studio-album'
+import { STATUS_BADGE_CLASSES, albumManageItems, expiryLabel, selectionProgress, type AlbumManageAction, type StudioAlbum } from '~/lib/studio-album'
 
 const props = defineProps<{ albums: StudioAlbum[]; studioId: string; canManage: boolean; canShare: boolean }>()
 const emit = defineEmits<{ published: []; manage: [action: AlbumManageAction, album: StudioAlbum] }>()
@@ -22,11 +22,7 @@ const rows = computed(() => props.albums.map(album => {
     detailTo: `/studio/albums/${album.id}?studio=${props.studioId}`,
     // The title already opens the album; "Chi tiết" is only needed when the row offers no other action.
     showDetail: !!album.archivedAt || step.kind === 'detail',
-    menu: props.canManage ? [
-      ...(status !== 'EXPIRED' ? [{ key: 'edit' as const, label: 'Sửa album' }] : []),
-      album.archivedAt ? { key: 'restore' as const, label: 'Khôi phục' } : { key: 'archive' as const, label: 'Lưu trữ' },
-      ...(status === 'DRAFT' ? [{ key: 'delete' as const, label: 'Xóa bản nháp' }] : []),
-    ] : [],
+    menu: props.canManage ? albumManageItems(status, !!album.archivedAt) : [],
   }
 }))
 </script>

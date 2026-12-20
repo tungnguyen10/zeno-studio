@@ -73,3 +73,48 @@ test('studio album list uses cards on a narrow screen', async ({ page }) => {
   await expect(page.getByRole('article').filter({ hasText: 'Album mobile' })).toBeVisible()
   await expect(page.getByRole('table', { includeHidden: true })).toBeHidden()
 })
+
+test('studio owner deletes an expired album from the list and from its page', async ({ page }) => {
+  const expiredId = '55555555-5555-4555-8555-555555555555'
+  const pastExpiry = '2020-01-01T00:00:00.000Z'
+  let albums = [
+    { id: publishedId, title: 'Hết hạn một', status: 'EXPIRED', photoCount: 2, selectedCount: 1, selectionLimit: 3, latestVersionNumber: 1, expiresAt: pastExpiry, archivedAt: null },
+    // Overdue but not yet flipped by the expiry job: still treated as expired.
+    { id: expiredId, title: 'Hết hạn hai', status: 'PUBLISHED', photoCount: 2, selectedCount: 1, selectionLimit: 3, latestVersionNumber: null, expiresAt: pastExpiry, archivedAt: null },
+  ]
+  const deleted: string[] = []
+  await page.route('**/api/auth/get-session', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: { id: 'studio-user', name: 'Studio Mẫu', email: 'studio@example.com', emailVerified: true }, session: { id: 'session', userId: 'studio-user' } }) }))
+  await page.route('**/api/studio', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ studios: [{ id: studioId, name: 'Studio Mẫu', role: 'owner' }] }) }))
+  await page.route(`**/api/studio/${studioId}/albums`, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ albums }) }))
+  for (const id of [publishedId, expiredId]) {
+    await page.route(`**/api/studio/${studioId}/albums/${id}`, route => {
+      if (route.request().method() === 'DELETE') {
+        deleted.push(id)
+        albums = albums.filter(item => item.id !== id)
+        return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' })
+      }
+      const album = albums.find(item => item.id === id)!
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        id, title: album.title, status: album.status, expiresAt: album.expiresAt, archivedAt: null, canFinalize: false, canEditDownloadSettings: false,
+        hasResults: true, previousCount: 1, settings: { limitKind: 'maximum', limitMin: null, limitMax: 3 }, photoCount: 2, selectedCount: 1,
+      }) })
+    })
+    await page.route(`**/api/studio/${studioId}/albums/${id}/photos?*`, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], nextCursor: null, total: 2, selectedCount: 1 }) }))
+  }
+
+  await page.goto('/studio')
+  await page.getByRole('button', { name: 'Tùy chọn Hết hạn một' }).click()
+  await expect(page.getByRole('button', { name: 'Sửa album' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Xóa album', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Xóa album đã hết hạn?' })
+  await expect(dialog).toContainText('Ảnh gốc trên Google Drive không bị xóa')
+  await dialog.getByRole('button', { name: 'Xóa album' }).click()
+  await expect(page.getByRole('row').filter({ hasText: 'Hết hạn một' })).toHaveCount(0)
+
+  await page.getByRole('link', { name: 'Hết hạn hai' }).click()
+  await expect(page.getByText('link khách đã bị khóa')).toBeVisible()
+  await page.getByRole('button', { name: 'Xóa album ngay' }).click()
+  await page.getByRole('dialog', { name: 'Xóa album đã hết hạn?' }).getByRole('button', { name: 'Xóa album' }).click()
+  await expect(page).toHaveURL(new RegExp(`/studio\\?studio=${studioId}$`))
+  expect(deleted).toEqual([publishedId, expiredId])
+})
