@@ -12,6 +12,14 @@ async function gotoHydrated(page: Page) {
   await expect(demo(page)).toHaveAttribute('data-hydrated', 'true')
 }
 
+// Geometry read mid entry animation (hero-rise/hero-pop translate) comes back off by float error, e.g. 43.99997px.
+async function settleEntryAnimations(page: Page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    await Promise.allSettled(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished))
+  })
+}
+
 async function openManual(page: Page) {
   await gotoHydrated(page)
   await page.getByRole('button', { name: 'Tự chọn ảnh', exact: true }).click()
@@ -57,6 +65,7 @@ test.describe('homepage V4 hero', () => {
     test(`has no horizontal overflow and keeps controls reachable at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 })
       await page.goto('/')
+      await settleEntryAnimations(page)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
       for (const name of ['Tạo album miễn phí']) await expect(page.getByRole('link', { name })).toBeInViewport()
       const headline = await page.getByRole('heading', { level: 1 }).locator('span').evaluateAll(lines => lines.map(line => line.scrollWidth <= (line.parentElement?.clientWidth ?? 0) + 1))
@@ -68,6 +77,18 @@ test.describe('homepage V4 hero', () => {
         expect(box!.x + box!.width).toBeLessThanOrEqual(width)
         expect(box!.height).toBeGreaterThanOrEqual(44)
       }
+    })
+  }
+
+  // No webfont is loaded, so visitors may get a wide system fallback (DejaVu Sans on Linux).
+  for (const width of [320, 768, 1440]) {
+    test(`keeps both headline lines inside the column with a wide fallback font at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/')
+      await page.addStyleTag({ content: '#hero-title { font-family: "DejaVu Sans", Verdana, sans-serif; }' })
+      await settleEntryAnimations(page)
+      const headline = await page.getByRole('heading', { level: 1 }).locator('span').evaluateAll(lines => lines.map(line => line.scrollWidth <= (line.parentElement?.clientWidth ?? 0) + 1))
+      expect(headline).toEqual([true, true])
     })
   }
 })

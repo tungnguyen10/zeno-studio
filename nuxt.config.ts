@@ -33,7 +33,13 @@ export default defineNuxtConfig({
     },
   },
   css: ['~/assets/css/main.css'],
-  vite: { plugins: [tailwindcss()] },
+  vite: {
+    plugins: [tailwindcss()],
+    // Dev only: these deps are reached only from lazily loaded routes, so a cold dev server discovered them
+    // mid-session, re-optimized and answered in-flight imports with 504 "Outdated Optimize Dep" (CI E2E overlay).
+    // Keep this in step with the third-party packages imported under app/.
+    optimizeDeps: { include: ['@vue/devtools-core', '@tanstack/vue-virtual', 'better-auth/vue', 'qrcode'] },
+  },
   runtimeConfig: {
     databaseUrl: '',
     databaseDirectUrl: '',

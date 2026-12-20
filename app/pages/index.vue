@@ -133,7 +133,8 @@ const AUDIENCES = [
               Dành cho photographers
             </p>
             <!-- Underline offsets are em-based so the swoosh tracks "nhẹ việc" at every headline size. -->
-            <h1 id="hero-title" class="mt-5 text-[min(11cqw,5.5rem)] font-semibold leading-[1.04] tracking-[-.04em]">
+            <!-- 9.5cqw keeps the nowrap first line (10.09em in DejaVu Sans Bold, the widest common fallback) inside the column. -->
+            <h1 id="hero-title" class="mt-5 text-[min(9.5cqw,5.5rem)] font-semibold leading-[1.04] tracking-[-.04em]">
               <span class="block whitespace-nowrap motion-safe:animate-hero-rise" style="animation-delay: 60ms">Khách chọn nhanh.</span>
               <span class="relative block w-fit whitespace-nowrap text-brand motion-safe:animate-hero-rise" style="animation-delay: 140ms">Bạn nhẹ việc.<svg aria-hidden="true" viewBox="0 0 200 12" preserveAspectRatio="none" fill="none" class="absolute bottom-[-0.2em] left-[1.84em] h-[.16em] w-[calc(100%-2.2em)] text-gold"><path d="M3 8.5C45 3.5 120 1.5 197 5.5" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="motion-safe:animate-hero-draw" /></svg></span>
             </h1>
