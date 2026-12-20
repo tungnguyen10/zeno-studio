@@ -2,7 +2,7 @@ import type { PhotoMatchResult } from './file-matching'
 
 export type Ambiguous = PhotoMatchResult['ambiguous'][number]
 
-const SKIP = '__skip__'
+export const SKIP_RESOLUTION = '__skip__'
 
 export function resolutionKey(item: { photoId: string; extension: string }): string {
   return `${item.photoId}:${item.extension}`
@@ -47,7 +47,7 @@ export function keepValidResolutions(ambiguous: Ambiguous[], current: Record<str
     const key = resolutionKey(item)
     const value = current[key]
     if (value === undefined) continue
-    if (value === SKIP || item.files.some(file => file.path === value)) kept[key] = value
+    if (value === SKIP_RESOLUTION || item.files.some(file => file.path === value)) kept[key] = value
   }
   return kept
 }
@@ -56,7 +56,7 @@ export function skipRemaining(ambiguous: Ambiguous[], current: Record<string, st
   const next = keepValidResolutions(ambiguous, current)
   for (const item of ambiguous) {
     const key = resolutionKey(item)
-    if (!(key in next)) next[key] = SKIP
+    if (!(key in next)) next[key] = SKIP_RESOLUTION
   }
   return next
 }

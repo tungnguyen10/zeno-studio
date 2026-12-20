@@ -1,7 +1,8 @@
 import type { AnalyticsIdentity } from '~~/shared/domain/analytics'
 import { trackAnalyticsEvent } from '~/lib/analytics-events'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { matchLocalPhotos, type MatchOptions, type PhotoMatchResult } from '~~/shared/domain/file-matching'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
+import { excludeUnderPaths, matchLocalPhotos, unknownExtensionSummary, type MatchOptions, type PhotoMatchResult } from '~~/shared/domain/file-matching'
+import { ambiguousFolderOptions, keepValidResolutions, resolutionKey, resolveAmbiguousByFolder, skipRemaining, SKIP_RESOLUTION } from '~~/shared/domain/ambiguous-resolution'
 import { destinationCollisionKey, parseDestinationPath } from '~~/shared/domain/destination-path'
 import { buildFilterReports, type FilterManifestItem, type FilterReportEntry } from '~~/shared/domain/local-filter-reports'
 import { scanDirectory, type IndexedFile } from '~~/app/services/local-filter/directoryScanner'
@@ -25,7 +26,20 @@ type Selected = { photoId: string; requested: string; file: IndexedFile }
 
 export type FileMatchCounts = { matchedCount: number; missingCount: number; ambiguousCount: number }
 
-export function useLocalPhotoFilter(manifest: FilterManifest, reportMatch?: (counts: FileMatchCounts) => Promise<void>) {
+export interface LocalFilterOptions {
+  mode: 'album' | 'standalone'
+  /** Standalone: { cycle: 0, albumId: '', selectionVersionId: '', versionNumber: 0, finalizedAt: '', items } */
+  manifest: MaybeRefOrGetter<FilterManifest>
+  /** 'album:<albumId>' | 'standalone'; key for the remembered source folder. */
+  storageKey: string
+  reportMatch?: (counts: FileMatchCounts) => Promise<void>
+}
+
+export interface PreviousCopy { copied: number; skipped: number; failed: number; cancelled: number; reports: { notes: string; report: string } }
+
+export function useLocalPhotoFilter(options: LocalFilterOptions) {
+  const { mode, reportMatch } = options
+  const currentManifest = () => toValue(options.manifest)
   const supported = ref(false)
   const source = shallowRef<FileSystemDirectoryHandle | null>(null)
   const externalDestination = shallowRef<FileSystemDirectoryHandle | null>(null)
@@ -47,7 +61,7 @@ export function useLocalPhotoFilter(manifest: FilterManifest, reportMatch?: (cou
   const phase = ref<'setup' | 'scanning' | 'preview' | 'copying' | 'result'>('setup')
   const message = ref('')
   const reportError = ref('')
-  const missingConfirmed = ref(false)
+  const previousCopy: Ref<PreviousCopy | null> = ref(null)
   const outcomes = shallowRef<CopyOutcome[]>([])
   const progressName = ref('')
   const writtenReports = shallowRef<string[]>([])
@@ -55,6 +69,9 @@ export function useLocalPhotoFilter(manifest: FilterManifest, reportMatch?: (cou
   let copyController: AbortController | null = null
   let lastPlan: CopyJobItem[] = []
   let lastDestination: FileSystemDirectoryHandle | null = null
+  let pendingReport = false
+  let matchRun = 0
+  let rematchQueued = false
 
   onMounted(() => { supported.value = window.isSecureContext && typeof (window as PickerWindow).showDirectoryPicker === 'function' })
   const destinationLabel = computed(() => destinationMode.value === 'picker' ? externalDestination.value?.name ?? 'Chưa chọn thư mục' : destinationMode.value === 'auto' ? 'RAW/SELECTED' : `RAW/${relativePath.value.replaceAll('\\', '/')}`)
@@ -72,7 +89,7 @@ export function useLocalPhotoFilter(manifest: FilterManifest, reportMatch?: (cou
       return file ? [{ photoId: item.photoId, requested: item.requested, file }] : []
     })
     const manual = preview.value.ambiguous.flatMap(item => {
-      const chosen = resolutions.value[`${item.photoId}:${item.extension}`]
+      const chosen = resolutions.value[resolutionKey(item)]
       const file = chosen && item.files.some(candidate => candidate.path === chosen) ? byPath.get(chosen) : undefined
       return file ? [{ photoId: item.photoId, requested: item.requested, file }] : []
     })
@@ -93,7 +110,7 @@ export function useLocalPhotoFilter(manifest: FilterManifest, reportMatch?: (cou
     })
     return [...photos, ...extra]
   })
-  const unresolved = computed(() => preview.value?.ambiguous.filter(item => !resolutions.value[`${item.photoId}:${item.extension}`]).length ?? 0)
+  const unresolved = computed(() => preview.value?.ambiguous.filter(item => !resolutions.value[resolutionKey(item)]).length ?? 0)
   const planned = computed<CopyJobItem[]>(() => {
     const byPath = new Map<string, CopyJobItem>()
     for (const item of selected.value) {
@@ -118,6 +135,10 @@ export function useLocalPhotoFilter(manifest: FilterManifest, reportMatch?: (cou
   })
   const blockingConflicts = computed(() => conflicts.value.filter(item => !item.endsWith(': đã có ở đích')))
   const existingConflicts = computed(() => conflicts.value.filter(item => item.endsWith(': đã có ở đích')))
+  const skippedUnknown = computed(() => preview.value?.skippedUnknown ?? [])
+  const unknownSummary = computed(() => preview.value ? unknownExtensionSummary(preview.value) : [])
+  const folderOptions: ComputedRef<Array<{ folder: string; resolves: number }>> = computed(() => preview.value ? ambiguousFolderOptions(preview.value.ambiguous) : [])
+  const indexedCount = computed(() => indexed.value.length)
   const matchedPhotoCount = computed(() => new Set(selected.value.map(item => item.photoId)).size)
   const copyCounts = computed(() => ({
     copied: outcomes.value.filter(item => item.status === 'copied').length,
@@ -126,16 +147,21 @@ export function useLocalPhotoFilter(manifest: FilterManifest, reportMatch?: (cou
     cancelled: outcomes.value.filter(item => item.status === 'cancelled').length,
   }))
 
-  function invalidate() {
-    if (phase.value === 'copying') return
-    scanController?.abort()
-    preview.value = null
-    resolutions.value = {}
-    existingPaths.value = new Set()
-    outcomes.value = []
-    phase.value = 'setup'
+  function resolveByFolder(folder: string) {
+    if (preview.value) resolutions.value = resolveAmbiguousByFolder(preview.value.ambiguous, folder, resolutions.value)
   }
-  watch([destinationMode, relativePath, fileType, matchBy, customExtensions, includeSidecar, preserveFolders], invalidate)
+  function skipRemainingAmbiguous() {
+    if (preview.value) resolutions.value = skipRemaining(preview.value.ambiguous, resolutions.value)
+  }
+
+  // Leaving the result phase: keep a summary of the finished copy, drop the retry plan.
+  function archiveResult() {
+    if (phase.value !== 'result') return
+    previousCopy.value = { ...copyCounts.value, reports: { ...reports.value } }
+    outcomes.value = []
+    writtenReports.value = []
+    lastPlan = []
+  }
 
   async function chooseSource(readOnly = false) {
     const picker = (window as PickerWindow).showDirectoryPicker
@@ -144,7 +170,6 @@ export function useLocalPhotoFilter(manifest: FilterManifest, reportMatch?: (cou
       const chosen = await picker({ mode: readOnly ? 'read' : 'readwrite' })
       source.value = chosen
       sourceReadOnly.value = readOnly
-      invalidate()
       await scan()
     } catch (error) { if (!(error instanceof DOMException && error.name === 'AbortError')) message.value = error instanceof Error ? error.message : 'Không chọn được thư mục RAW' }
   }
@@ -157,62 +182,103 @@ export function useLocalPhotoFilter(manifest: FilterManifest, reportMatch?: (cou
       if (source.value && await chosen.isSameEntry(source.value)) throw new Error('Hãy chọn thư mục đích khác RAW hoặc dùng path con.')
       externalDestination.value = chosen
       destinationMode.value = 'picker'
-      invalidate()
-      if (source.value) await scan()
     } catch (error) { if (!(error instanceof DOMException && error.name === 'AbortError')) message.value = error instanceof Error ? error.message : 'Không chọn được thư mục đích' }
   }
 
+  // Reads the disk only; matching happens in rematch().
   async function scan() {
-    if (!source.value || pathError.value || (destinationMode.value === 'picker' && !externalDestination.value)) return
+    if (!source.value || phase.value === 'copying') return
     scanController?.abort()
     scanController = new AbortController()
     const current = scanController
+    archiveResult()
     phase.value = 'scanning'
     scanCount.value = 0
     message.value = 'Đang quét tên file…'
     try {
-      const excluded = [destinationMode.value === 'auto' ? 'SELECTED' : relativePath.value.replaceAll('\\', '/')]
-      if (externalDestination.value && destinationMode.value === 'picker') {
-        const path = await source.value.resolve(externalDestination.value)
-        if (path?.length) excluded.push(path.join('/'))
-      }
-      const result = await scanDirectory(source.value, { excludedPaths: excluded, signal: current.signal, onProgress: count => { scanCount.value = count } })
-      if (current.signal.aborted) return
+      const result = await scanDirectory(source.value, { signal: current.signal, onProgress: count => { scanCount.value = count } })
+      if (current.signal.aborted) throw new DOMException('Scan stopped', 'AbortError')
       indexed.value = result.files
       scanWarnings.value = result.warnings
-      preview.value = matchLocalPhotos(manifest.items.map(item => ({ photoId: item.photoId, filename: item.originalFilename })), result.files, {
-        matchBy: matchBy.value, fileType: fileType.value,
-        customExtensions: customExtensions.value.split(',').map(value => value.trim()).filter(Boolean),
-      })
-      resolutions.value = {}
       outputNames.value = {}
-      missingConfirmed.value = false
-      existingPaths.value = await inspectExisting()
-      if (current.signal.aborted) return
-      phase.value = 'preview'
-      trackAnalyticsEvent({
-        name: 'file_match_completed', context: 'album', analytics: manifest.analytics, version_number: manifest.versionNumber, cycle: manifest.cycle, screen_name: 'file_filter',
-        matched_count: preview.value.matched.length,
-        missing_count: preview.value.missing.length,
-        ambiguous_count: preview.value.ambiguous.length,
-      })
       reportError.value = ''
-      if (reportMatch) void reportMatch({
-        matchedCount: preview.value.matched.length,
-        missingCount: preview.value.missing.length,
-        ambiguousCount: preview.value.ambiguous.length,
-      }).catch(() => { reportError.value = 'Đối chiếu đã xong nhưng chưa ghi được số liệu thống kê.' })
+      pendingReport = true
       message.value = `Đã quét ${scanCount.value} mục.`
+      rematchQueued = false
+      await runMatch()
+      while (rematchQueued && scanController === current) {
+        rematchQueued = false
+        await runMatch()
+      }
     } catch (error) {
-      if (current.signal.aborted) return
-      phase.value = 'setup'
-      message.value = error instanceof DOMException && error.name === 'AbortError' ? 'Đã dừng quét.' : error instanceof Error ? error.message : 'Không quét được RAW.'
+      if (scanController !== current) return
+      const aborted = error instanceof DOMException && error.name === 'AbortError'
+      phase.value = aborted && preview.value ? 'preview' : 'setup'
+      message.value = aborted ? 'Đã dừng quét.' : error instanceof Error ? error.message : 'Không quét được RAW.'
     }
   }
 
+  async function destinationExclusions(): Promise<string[]> {
+    if (destinationMode.value === 'auto') return ['SELECTED']
+    if (destinationMode.value === 'relative') return [relativePath.value.replaceAll('\\', '/')]
+    if (!source.value || !externalDestination.value) return []
+    const path = await source.value.resolve(externalDestination.value)
+    return path?.length ? [path.join('/')] : []
+  }
+
+  function sendMatchReports(result: PhotoMatchResult) {
+    const counts = { matched_count: result.matched.length, missing_count: result.missing.length, ambiguous_count: result.ambiguous.length }
+    if (mode === 'album') {
+      const manifest = currentManifest()
+      trackAnalyticsEvent({ name: 'file_match_completed', context: 'album', analytics: manifest.analytics, version_number: manifest.versionNumber, cycle: manifest.cycle, screen_name: 'file_filter', ...counts })
+      if (reportMatch) void reportMatch({ matchedCount: counts.matched_count, missingCount: counts.missing_count, ambiguousCount: counts.ambiguous_count })
+        .catch(() => { reportError.value = 'Đối chiếu đã xong nhưng chưa ghi được số liệu thống kê.' })
+    } else {
+      trackAnalyticsEvent({ name: 'file_match_completed', context: 'standalone', screen_name: 'file_filter', ...counts })
+    }
+  }
+
+  const isCopying = () => phase.value === 'copying'
+  // Pure re-match over the already indexed files; never touches the disk listing.
+  async function runMatch() {
+    const run = ++matchRun
+    const items = currentManifest().items
+    if (!source.value) return
+    if (!items.length) {
+      archiveResult()
+      preview.value = null
+      existingPaths.value = new Set()
+      phase.value = 'setup'
+      return
+    }
+    const exclusions = await destinationExclusions()
+    if (run !== matchRun || isCopying()) return
+    const result = matchLocalPhotos(items.map(item => ({ photoId: item.photoId, filename: item.originalFilename })), excludeUnderPaths(indexed.value, exclusions), {
+      matchBy: matchBy.value, fileType: fileType.value,
+      customExtensions: customExtensions.value.split(',').map(value => value.trim()).filter(Boolean),
+    })
+    archiveResult()
+    preview.value = result
+    resolutions.value = keepValidResolutions(result.ambiguous, resolutions.value)
+    phase.value = 'preview'
+    const existing = await inspectExisting()
+    if (run !== matchRun || isCopying()) return
+    existingPaths.value = existing
+    // Once per disk scan, after the first match that fully succeeds (superseded runs leave it pending).
+    if (pendingReport) { pendingReport = false; sendMatchReports(result) }
+  }
+
+  async function rematch() {
+    if (phase.value === 'copying') return
+    if (phase.value === 'scanning') { rematchQueued = true; return }
+    try { await runMatch() }
+    catch (error) { message.value = `Không so khớp được: ${error instanceof Error ? error.message : 'lỗi không xác định'}` }
+  }
+  watch([() => currentManifest().items, fileType, matchBy, customExtensions, destinationMode, relativePath, externalDestination], () => { void rematch() })
+
   async function destinationForPreview(): Promise<FileSystemDirectoryHandle | null> {
     if (destinationMode.value === 'picker') return externalDestination.value
-    if (!source.value) return null
+    if (!source.value || pathError.value) return null
     return openRelativeDestination(source.value, destinationMode.value === 'auto' ? 'SELECTED' : relativePath.value, false)
   }
 
@@ -232,7 +298,7 @@ export function useLocalPhotoFilter(manifest: FilterManifest, reportMatch?: (cou
   async function refreshConflicts() {
     existingPaths.value = await inspectExisting()
   }
-  watch([resolutions, outputNames, preserveFolders], () => {
+  watch([resolutions, outputNames, includeSidecar, preserveFolders], () => {
     if (phase.value === 'preview') void refreshConflicts().catch(error => { message.value = `Không kiểm tra được thư mục đích: ${error instanceof Error ? error.message : 'lỗi không xác định'}` })
   }, { deep: true })
 
@@ -245,20 +311,28 @@ export function useLocalPhotoFilter(manifest: FilterManifest, reportMatch?: (cou
     }
     for (const item of preview.value?.missing ?? []) result.push({ photoId: item.photoId, sourcePath: '', outputPath: '', status: 'missing', reason: '' })
     for (const item of preview.value?.ambiguous ?? []) {
-      if (resolutions.value[`${item.photoId}:${item.extension}`] === '__skip__') result.push({ photoId: item.photoId, sourcePath: '', outputPath: '', status: 'ambiguous', reason: 'Đã bỏ qua file mơ hồ' })
+      if (resolutions.value[resolutionKey(item)] === SKIP_RESOLUTION) result.push({ photoId: item.photoId, sourcePath: '', outputPath: '', status: 'ambiguous', reason: 'Đã bỏ qua file mơ hồ' })
     }
+    for (const item of preview.value?.skippedUnknown ?? []) result.push({ photoId: item.photoId, sourcePath: item.file.path, outputPath: '', status: 'skipped', reason: 'bỏ qua vì đã có RAW' })
     return result
   }
-  const reports = computed(() => buildFilterReports(String(manifest.versionNumber), manifest.items, reportEntries()))
+  const reports = computed(() => {
+    const manifest = currentManifest()
+    return buildFilterReports(String(manifest.versionNumber), manifest.items, reportEntries())
+  })
 
   async function writeReports() {
     if (!lastDestination) return
-    try { writtenReports.value = await writeFilterReports(lastDestination, manifest.versionNumber, reports.value) }
+    try {
+      writtenReports.value = mode === 'standalone'
+        ? await writeFilterReports(lastDestination, 0, reports.value, ['report'])
+        : await writeFilterReports(lastDestination, currentManifest().versionNumber, reports.value)
+    }
     catch (error) { message.value += ` Báo cáo chưa ghi được vào đích: ${error instanceof Error ? error.message : 'lỗi không xác định'}. Có thể tải báo cáo từ trang.` }
   }
 
   async function runCopy(retry = false) {
-    if (!source.value || !preview.value || unresolved.value || blockingConflicts.value.length || (preview.value.missing.length && !missingConfirmed.value) || pathError.value) return
+    if (!source.value || !preview.value || unresolved.value || blockingConflicts.value.length || pathError.value) return
     if (!retry) {
       try { await refreshConflicts() }
       catch (error) { message.value = `Không kiểm tra được thư mục đích: ${error instanceof Error ? error.message : 'lỗi không xác định'}`; return }
@@ -272,7 +346,7 @@ export function useLocalPhotoFilter(manifest: FilterManifest, reportMatch?: (cou
       const destination = retry ? lastDestination : destinationMode.value === 'picker' ? externalDestination.value : await openRelativeDestination(source.value, destinationMode.value === 'auto' ? 'SELECTED' : relativePath.value, true)
       if (!destination) throw new Error('Chưa chọn thư mục đích')
       lastDestination = destination
-      if (!retry) lastPlan = [...candidates]
+      if (!retry) { lastPlan = [...candidates]; previousCopy.value = null }
       if (!retry) await writeOutputMarker(destination)
       const newOutcomes = await copyLocalFiles(candidates, destination, { signal: copyController.signal, onCurrent: item => { progressName.value = item.outputPath }, onProgress: current => { outcomes.value = retry ? [...outcomes.value.filter(old => !current.some(next => next.id === old.id)), ...current] : current } })
       outcomes.value = retry ? [...outcomes.value.filter(old => !newOutcomes.some(next => next.id === old.id)), ...newOutcomes] : newOutcomes
@@ -298,6 +372,9 @@ export function useLocalPhotoFilter(manifest: FilterManifest, reportMatch?: (cou
 
   return { supported, source, sourceReadOnly, externalDestination, destinationMode, relativePath, destinationLabel, pathError,
     fileType, matchBy, customExtensions, includeSidecar, preserveFolders, preview, resolutions, outputNames, conflicts, blockingConflicts, existingConflicts, selected, planned, unresolved,
-    matchedPhotoCount, scanWarnings, scanCount, phase, message, reportError, missingConfirmed, outcomes, copyCounts, progressName, writtenReports,
-    chooseSource, chooseExternalDestination, scan, refreshConflicts, runCopy, stop, downloadReport }
+    matchedPhotoCount, scanWarnings, scanCount, phase, message, reportError, outcomes, copyCounts, progressName, writtenReports,
+    skippedUnknown, unknownSummary, folderOptions, indexedCount, previousCopy,
+    chooseSource, chooseExternalDestination, scan, rematch, resolveByFolder, skipRemainingAmbiguous, refreshConflicts, runCopy, stop, downloadReport }
 }
+
+export type LocalFilterJob = ReturnType<typeof useLocalPhotoFilter>
