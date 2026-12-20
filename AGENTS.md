@@ -2,7 +2,7 @@
 
 ## Stack
 
-Nuxt 4.6.1; Vue 3.5.44; Tailwind CSS 4.3.3; Pinia 4.0.3 with `@pinia/nuxt` 1.0.2; Vitest 5.0.4; npm (`package-lock.json`); single-package repository with no workspace or Turborepo. `@nuxt/ui`, VueUse, and Vue Test Utils are not installed.
+Nuxt 4.6.1; Vue 3.5.44; Tailwind CSS 4.3.3; Pinia 4.0.3 with `@pinia/nuxt` 1.0.2; Vitest 5.0.4 with PGlite for database tests; Playwright 1.64.0; Better Auth 1.7.7; Node.js 24; npm (`package-lock.json`); single-package repository with no workspace or Turborepo. `@nuxt/ui`, VueUse, and Vue Test Utils are not installed.
 
 ## Project overview
 
@@ -14,20 +14,37 @@ Read `README.md`, `docs/photo-workflow-platform-v1-spec.md`, and `docs/implement
 
 ### Current structure
 
-- `app/pages/`: file-based Nuxt routes. Pages currently orchestrate route data/actions and render much of their screen markup directly.
-- `app/assets/css/main.css`: Tailwind CSS v4 import and small global styles; no complete design-token system exists yet.
-- `app/lib/`: app-side integrations; currently includes the Better Auth client.
-- `server/api/`: Nuxt file-based HTTP handlers grouped by studio, album, and auth.
-- `server/`: server-side domain operations, database context/pool, auth/access helpers, photo-source adapters, and utilities.
+- `app/pages/`: file-based Nuxt routes: `/` (homepage), `/create` (quick create), `/album/[albumId]` (customer gallery), `/guest/albums/[albumId]` (quick-create admin), `/studio/**` (studio workspace, members, invite, analytics), `/admin/analytics`, `/tools/file-filter`. Pages orchestrate route data/actions and compose components; some still render much of their markup directly.
+- `app/components/`: `ui/` (accessible primitives such as `Button`, `Field`, `Input`, `Modal`, `Menu`, `Tabs`, `Notice`, `Skeleton`), `album/` (gallery, selection island, download sheet, results), `studio/` (album table/cards, dialogs, share actions, auth form), `analytics/`, `home/`, plus site-wide `SiteHeader`/`SiteFooter`/`BrandLogo`.
+- `app/composables/`: reusable client behavior (paged photos, gallery layout, album download, original cache, local photo filter, site URL).
+- `app/stores/studio.ts`: the only Pinia store; studio session, studio list, selected studio, and role-derived permissions.
+- `app/lib/`: client-side helpers and integrations (Better Auth client, analytics model/events/session, Drive image URLs, gallery layout, homepage demo data, studio album helpers).
+- `app/services/local-filter/`: browser-only RAW/JPEG directory scanning, copying, and report export via the File System Access API.
+- `app/plugins/analytics.client.ts`: GA4 client integration.
+- `app/assets/css/main.css`: Tailwind CSS v4 import and the `@theme` design tokens (`brand`, `canvas`, `ink`, `tint`, `line`, `muted`, `danger`, `heart`, `warn`, `night`, `gold`, homepage animations).
+- `server/api/`: Nuxt file-based HTTP handlers grouped by `studio`, `album` (customer token), `guest` (quick-create admin link), `admin`, and `auth` (Better Auth catch-all).
+- `server/`: domain modules (`albums/`, `studios/`, `downloads/`, `analytics/`, `photo-sources/`, `security/`), database context/pool (`db/`), route helpers (`utils/`), and generated routes (`routes/`: robots, sitemap, llms.txt).
 - `shared/domain/`: pure domain rules shared across runtime boundaries.
-- `tests/domain/`, `tests/db/`, `tests/e2e/`, `tests/live/`: domain, database, browser, and opt-in live integration checks.
+- `db/migrations/`: numbered SQL migrations (schema, roles, RLS) applied by `db/migrate.ts`.
+- `functions/expire/` and `neon.ts`: Neon Function and schedule for album expiry.
+- `tests/domain/`, `tests/db/`, `tests/api/`, `tests/drive/`, `tests/e2e/`, `tests/live/`: domain, database/RLS (PGlite), HTTP handler, Drive adapter, browser, and opt-in live integration checks.
 - `.agents/`: the only source for reusable project instructions, prompts, and skills.
-- There are currently no `app/components/`, `app/composables/`, or `app/stores/` directories. Create them only when a concrete feature needs them.
+
+### Architecture notes
+
+- **Three access modes.** Studio users authenticate with Better Auth sessions (`requireStudioUser`). Customers open `/album/:id?token=...` with a capability token (`requireAlbumAccess`). Quick-create albums are managed through a secret guest-admin link whose fragment token is exchanged for an HTTP-only cookie (`guestManager`). Album management code receives an `AlbumManager` of kind `member` or `guest`. Never treat one mode's credential as another's.
+- **RLS context.** `withDatabaseContext` (`server/db/context.ts`) opens a transaction and sets `app.studio_id`, `app.album_id`, `app.user_id`, `app.participant_id`, `app.scope`, etc. with transaction-local `set_config`. RLS policies key off `app.scope` (for example `member`, `customer`, `guest_admin`, `token_lookup`, `bootstrap`); a new access path usually needs a matching scope in both policy SQL and caller.
+- **Migrations.** `npm run db:migrate` uses the direct owner URL and checksums applied files, so never edit an applied migration; add a new numbered file. Runtime uses only the pooled URL of a `NOBYPASSRLS` login role.
+- **Photos and downloads.** Albums read public Google Drive folders through `server/photo-sources/` with a server-side API key. Original/ZIP downloads stream from Drive through short-lived tickets in `server/downloads/`; Zeno keeps no durable copies.
+- **Local file filter.** RAW/JPEG matching and copying run entirely in the browser; RAW files never reach the server.
+- **Album expiry** runs as a Neon Function scheduled in `neon.ts`, not Vercel Cron; run `npm run neon:build` before `neon config plan/apply`.
+- **Analytics.** GA4 events use an allowlisted model (`docs/analytics-event-tracking.md`); studio/admin dashboards read from `server/analytics/`.
+- README, most docs, and UI copy are in Vietnamese.
 
 ### Organization for new work
 
 - Keep `app/pages/` focused on route-level orchestration and screen composition. Keep one-off UI local; extract components when reuse, independent interaction/state, or complexity makes the boundary useful.
-- When needed, put generic, accessible primitives in `app/components/ui/`; put reusable product-specific components in `app/components/album/` or `app/components/studio/`.
+- Reuse the existing primitives in `app/components/ui/` before writing new markup for buttons, fields, dialogs, menus, tabs, notices, or skeletons. Put new generic primitives there and reusable product-specific components in `app/components/album/` or `app/components/studio/`.
 - Use `app/composables/` for reusable client-side behavior with meaningful state or side effects, not as a default wrapper for every function.
 - Use Pinia stores only for state shared across routes or features. Keep local view state in the page/component.
 - Keep pure, cross-runtime business rules in `shared/domain/`; keep database and server orchestration in `server/`.
@@ -41,7 +58,7 @@ Read `README.md`, `docs/photo-workflow-platform-v1-spec.md`, and `docs/implement
 - Use props down/events up. Use `v-model` only when two-way state is an intentional component contract.
 - Make UI accessible by default: accessible names, keyboard operation, visible focus, correct disabled/busy states, clear validation/errors, and suitable loading/empty/success feedback.
 - Design mobile-first for the customer gallery and studio workflows; check narrow and wide layouts, touch targets, long filenames, and overlays.
-- Preserve the existing muted background, green brand, typography, rounded surfaces, and spacing. Avoid proliferating color literals; add shared CSS/Tailwind tokens in `app/assets/css/main.css` only when repeated use or a concrete UI change justifies them.
+- Preserve the existing muted background, green brand, typography, rounded surfaces, and spacing. Use the `@theme` tokens in `app/assets/css/main.css` (`bg-canvas`, `text-ink`, `bg-brand`, `border-line`, ...) instead of color literals; add a token only when repeated use or a concrete UI change justifies it.
 - Follow the existing Tailwind CSS v4 setup (`@import "tailwindcss"` and `@tailwindcss/vite`). Verify version-specific syntax; do not copy Tailwind v3 instructions blindly.
 - Do not split every multi-section page into a fixed number of components solely because a generic skill recommends it. Follow user scope and extract when reuse or complexity improves clarity; do not bulk-refactor unrelated pages.
 - Preserve established rendering/data-fetching behavior unless the task requires a change. Prefer `useFetch`/`useAsyncData` for SSR-hydrated route reads and `$fetch` for user-triggered writes; do not mechanically rewrite existing client-mounted flows.
@@ -52,7 +69,7 @@ Detailed UI and component instructions: `.agents/instructions/ui.instructions.md
 
 - Use Nuxt file-based handlers under `server/api/` with the matching HTTP method suffix. Keep handlers thin: validate, authenticate/authorize, call domain operations, and shape the response.
 - Validate route params, query values, and request bodies at the boundary. Use explicit HTTP errors/statuses; do not silently default invalid input, return success-shaped fallbacks, or leak internal errors.
-- Reuse established helpers such as `requireStudioUser`, `requireAlbumAccess`, `studioApi`, `studioIdParam`, and `albumIdParam` where applicable.
+- Reuse established helpers such as `requireStudioUser`, `requireAlbumAccess`, `guestManager`, `studioApi`, `studioIdParam`, `albumIdParam`, and `guestAlbumIdParam` where applicable.
 - Use parameterized SQL. Run tenant/participant database work through `withDatabaseContext` with the correct identity and scope in the same transaction as the queries; preserve RLS.
 - Keep credentials, tokens, database URLs, and internal SQL/error details out of responses and logs. Do not publicly cache private album data or capability-token responses.
 - Keep reusable business operations and transactions in the existing server domain modules rather than duplicating them in route handlers.
@@ -62,8 +79,8 @@ Detailed server/API instructions: `.agents/instructions/server-api.instructions.
 ### Errors, tests, and changes
 
 - Surface errors explicitly using repository conventions. Do not broadly catch and hide failures.
-- Add or update tests for changed behavior: domain rules in `tests/domain/`, database/RLS behavior in `tests/db/`, and HTTP/browser behavior in the relevant integration or E2E tests.
-- The regular Vitest suite covers domain/database tests. Playwright is the E2E runner. No Vue component-test setup is installed; do not imply otherwise or add dependencies without approval.
+- Add or update tests for changed behavior: domain rules in `tests/domain/`, database/RLS behavior in `tests/db/`, handler behavior in `tests/api/`, and browser behavior in `tests/e2e/`.
+- The regular Vitest suite (`tests/**/*.test.ts`) covers domain, database, API, and Drive adapter tests. Database tests run on in-process PGlite and load the SQL files from `db/migrations/` themselves, so a migration a test depends on must be loaded in that test file. Playwright is the E2E runner. No Vue component-test setup is installed; do not imply otherwise or add dependencies without approval.
 - Avoid running live Neon checks against production. Use the dedicated test database/branch and review the scripts/docs before any live operation.
 - Preserve secrets in environment configuration; never add secrets, real credentials, or private URLs to code, tests, or docs.
 
@@ -73,8 +90,11 @@ Detailed server/API instructions: `.agents/instructions/server-api.instructions.
 - Development: `npm run dev`
 - Build: `npm run build`
 - Unit/domain/database tests: `npm test`
+- Single test file or test name: `npx vitest run tests/domain/selection.test.ts`, `npx vitest run -t "name fragment"`
 - Typecheck: `npm run typecheck`
-- Browser E2E: `npm run test:e2e -- --project=chromium` (requires Playwright Chromium installation)
+- Browser E2E: `npm run test:e2e -- --project=chromium` (requires `npx playwright install chromium`); single spec: `npm run test:e2e -- --project=chromium tests/e2e/gallery.spec.ts`. Playwright starts its own dev server on port 43627. Analytics E2E uses `npm run test:e2e:analytics`.
+- Database migrations: `npm run db:migrate` (direct owner URL from `.env`).
+- Live checks (`test:neon`, `test:*-neon`, `test:studio-http`, `test:drive-*`, `measure:*`) hit real Neon/Drive and need test-branch variables from `README.md`; run only when asked.
 - Lint: no lint script is defined.
 
 ## Skills
@@ -94,7 +114,7 @@ Version notes:
 
 - The installed `nuxt` skill says it is based on Nuxt 5.x. This repository uses Nuxt 4.6.1; confirm version-specific APIs against `nuxt4-patterns` and the installed package before applying them.
 - `tailwind-4-docs` can download a local snapshot of upstream Tailwind documentation that is source-available but not open-source. Do not run its snapshot initializer/refresh script unless the user explicitly accepts the license and download.
-- `web-design-guidelines` fetches current public Vercel Web Interface Guidelines when conducting a review; use it for relevant UI/a11y review work, not unrelated tasks.
+- `web-design-guidelines` reviews against a bundled, SHA-pinned snapshot of the Vercel Web Interface Guidelines (`references/command.md`); it does not fetch rules from the network. Use it for relevant UI/a11y review work, not unrelated tasks.
 - `@nuxt/ui`, VueUse, and Vue Test Utils are not installed. Do not use skills as evidence that a corresponding package exists or add a UI/runtime dependency without user approval.
 
 ## Do / Don't
