@@ -60,6 +60,23 @@ test.describe('studio dashboard', () => {
     await expect(page.locator('tbody tr')).toHaveCount(5)
   })
 
+  test('keeps the status filter and search in the URL across a reload', async ({ page }) => {
+    await signIn(page)
+    await page.route(`**/api/studio/${studioId}/albums`, route => json(route, { albums }))
+    await page.goto('/studio')
+    const filters = page.getByRole('group', { name: 'Lọc album theo trạng thái' })
+    await filters.getByRole('button', { name: /Đã chốt/ }).click()
+    await page.getByRole('searchbox', { name: 'Tìm album theo tên' }).fill('bin')
+    await expect(page).toHaveURL(/status=FINALIZED/)
+    await expect(page).toHaveURL(/q=bin/)
+
+    await page.reload()
+    await expect(filters.getByRole('button', { name: /Đã chốt/ })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('searchbox', { name: 'Tìm album theo tên' })).toHaveValue('bin')
+    await expect(page.locator('tbody tr')).toHaveCount(1)
+    await expect(page.getByRole('link', { name: 'Sinh nhật Bin' })).toHaveAttribute('href', `/studio/albums/${albums[2]!.id}?studio=${studioId}`)
+  })
+
   test('shows an empty state with a create action', async ({ page }) => {
     await signIn(page)
     await page.route(`**/api/studio/${studioId}/albums`, route => json(route, { albums: [] }))

@@ -18,10 +18,13 @@ let homeViewed = false
 let active = true
 onBeforeUnmount(() => { active = false })
 const albumsError = ref('')
-const filter = ref<AlbumFilter>('all')
-const query = ref('')
+const router = useRouter()
+// List state lives in the URL so reloads and the back button from an album keep the same view.
+const initialFilter = ALBUM_FILTERS.find(item => item.value === route.query.status)?.value ?? 'all'
+const filter = ref<AlbumFilter>(initialFilter)
+const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const createOpen = ref(false)
-const group = ref<'active' | 'archived'>('active')
+const group = ref<'active' | 'archived'>(route.query.archived === '1' ? 'archived' : 'active')
 const sort = ref<AlbumSort>('newest')
 const sortOptions = [{ value: 'newest', label: 'Mới nhất' }, { value: 'name', label: 'Tên A–Z' }, { value: 'expiry', label: 'Hạn gần nhất' }] as const
 const view = ref<'table' | 'cards'>('table')
@@ -63,13 +66,21 @@ async function loadAlbums() {
   } finally { if (store.studio?.id === id) albumsLoading.value = false }
 }
 
-watch(() => store.studio?.id, () => {
+watch([filter, query, group], ([status, q, currentGroup]) => {
+  const { status: _status, q: _q, archived: _archived, ...rest } = route.query
+  void router.replace({ query: { ...rest, ...(status !== 'all' && { status }), ...(q && { q }), ...(currentGroup === 'archived' && { archived: '1' }) } })
+})
+
+watch(() => store.studio?.id, (_id, previous) => {
   homeViewed = false
   albums.value = []
   albumsLoaded.value = false
-  filter.value = 'all'
-  query.value = ''
-  group.value = 'active'
+  // Switching studios starts from a clean list; the first load keeps the state restored from the URL.
+  if (previous) {
+    filter.value = 'all'
+    query.value = ''
+    group.value = 'active'
+  }
   actionError.value = ''
   actionSuccess.value = ''
   void loadAlbums()
@@ -144,15 +155,9 @@ function afterCreate() {
           </UiPageHeader>
 
           <div v-if="albums.length" class="mt-5 space-y-3 sm:mt-6">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div role="group" aria-label="Nhóm album" class="inline-flex gap-1 rounded-full border border-line bg-white p-1">
-                <button type="button" :aria-pressed="group === 'active'" class="focus-ring min-h-10 rounded-full px-4 text-sm font-semibold transition-colors" :class="group === 'active' ? 'bg-brand text-white' : 'text-brand hover:bg-tint'" @click="setGroup('active')">Đang quản lý ({{ albums.length - archivedCount }})</button>
-                <button type="button" :aria-pressed="group === 'archived'" class="focus-ring min-h-10 rounded-full px-4 text-sm font-semibold transition-colors" :class="group === 'archived' ? 'bg-brand text-white' : 'text-brand hover:bg-tint'" @click="setGroup('archived')">Đã lưu trữ ({{ archivedCount }})</button>
-              </div>
-              <div role="group" aria-label="Cách xem album" class="hidden gap-1 rounded-full border border-line bg-white p-1 lg:flex">
-                <button type="button" :aria-pressed="view === 'table'" class="focus-ring min-h-10 rounded-full px-4 text-sm font-semibold transition-colors" :class="view === 'table' ? 'bg-brand text-white' : 'text-brand hover:bg-tint'" @click="setView('table')">Bảng</button>
-                <button type="button" :aria-pressed="view === 'cards'" class="focus-ring min-h-10 rounded-full px-4 text-sm font-semibold transition-colors" :class="view === 'cards' ? 'bg-brand text-white' : 'text-brand hover:bg-tint'" @click="setView('cards')">Thẻ</button>
-              </div>
+            <div v-if="group === 'archived'" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl bg-tint py-1 pl-4 pr-1">
+              <p class="text-sm font-semibold text-brand">Đang xem album đã lưu trữ</p>
+              <UiButton variant="ghost" size="sm" @click="setGroup('active')"><span aria-hidden="true">←</span> Đang quản lý ({{ albums.length - archivedCount }})</UiButton>
             </div>
             <div role="group" aria-label="Lọc album theo trạng thái" class="flex flex-wrap gap-1.5">
               <button v-for="item in filters" :key="item.value" type="button" :aria-pressed="filter === item.value" class="focus-ring inline-flex min-h-10 items-center gap-1.5 rounded-full border pl-3 pr-1.5 text-sm font-semibold transition-colors" :class="filter === item.value ? 'border-brand bg-brand text-white' : 'border-line bg-white hover:bg-tint'" @click="filter = item.value">
@@ -160,12 +165,20 @@ function afterCreate() {
                 <span class="grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs tabular-nums" :class="filter === item.value ? 'bg-white/20' : 'bg-tint text-muted'">{{ counts[item.value] }}</span>
               </button>
             </div>
-            <div class="flex flex-col gap-2 sm:flex-row">
-              <label class="block min-w-0 flex-1 sm:max-w-md">
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="block min-w-0 basis-full sm:basis-auto sm:flex-1 lg:max-w-md">
                 <span class="sr-only">Tìm album theo tên</span>
                 <UiInput v-model="query" type="search" name="album-search" autocomplete="off" enterkeyhint="search" placeholder="Tìm album theo tên…" />
               </label>
-              <UiSelect v-model="sort" label="Sắp xếp album" :options="sortOptions" class="sm:w-auto sm:min-w-44" />
+              <UiSelect v-model="sort" label="Sắp xếp album" :options="sortOptions" class="flex-1 sm:w-44 sm:flex-none" />
+              <UiButton v-if="group === 'active' && archivedCount" variant="secondary" class="shrink-0" @click="setGroup('archived')">
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="size-4"><rect x="2.75" y="3.5" width="14.5" height="4" rx="1" /><path d="M4 7.5v7.25c0 .97.78 1.75 1.75 1.75h8.5c.97 0 1.75-.78 1.75-1.75V7.5M8 11h4" /></svg>
+                Đã lưu trữ ({{ archivedCount }})
+              </UiButton>
+              <div role="group" aria-label="Cách xem album" class="ml-auto hidden gap-1 rounded-full border border-line bg-white p-1 lg:flex">
+                <button type="button" :aria-pressed="view === 'table'" class="focus-ring min-h-9 rounded-full px-4 text-sm font-semibold transition-colors" :class="view === 'table' ? 'bg-brand text-white' : 'text-brand hover:bg-tint'" @click="setView('table')">Bảng</button>
+                <button type="button" :aria-pressed="view === 'cards'" class="focus-ring min-h-9 rounded-full px-4 text-sm font-semibold transition-colors" :class="view === 'cards' ? 'bg-brand text-white' : 'text-brand hover:bg-tint'" @click="setView('cards')">Thẻ</button>
+              </div>
             </div>
           </div>
 
@@ -193,7 +206,7 @@ function afterCreate() {
           <template v-else-if="albums.length">
             <p role="status" class="mt-4 text-sm text-muted tabular-nums sm:mt-5">Hiển thị {{ visible.length }}/{{ scoped.length }} album</p>
             <template v-if="visible.length">
-              <div :class="view === 'cards' ? 'mt-3 grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3' : 'mt-3 grid gap-3 sm:grid-cols-2 lg:hidden'">
+              <div :class="view === 'cards' ? 'mt-3 grid gap-3 sm:gap-4 lg:grid-cols-2' : 'mt-3 grid gap-3 sm:gap-4 lg:hidden'">
                 <StudioAlbumCard v-for="album in visible" :key="album.id" :album="album" :studio-id="store.studio.id" :can-publish="store.canManage" :can-share="store.canShare" :can-manage="store.canManage" @published="loadAlbums" @manage="manage($event, album)" />
               </div>
               <StudioAlbumTable v-if="view === 'table'" class="mt-3 hidden lg:block" :albums="visible" :studio-id="store.studio.id" :can-manage="store.canManage" :can-share="store.canShare" @published="loadAlbums" @manage="manage" />
