@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { parseRequestedNames } from '~~/shared/domain/requested-names'
 import { useLocalPhotoFilter, type FileMatchCounts, type FilterManifest } from '~~/app/composables/useLocalPhotoFilter'
 
 const props = defineProps<{
@@ -11,8 +12,20 @@ const props = defineProps<{
 }>()
 
 const EMPTY_MANIFEST: FilterManifest = { cycle: 0, albumId: '', selectionVersionId: '', versionNumber: 0, finalizedAt: '', items: [] }
-const job = useLocalPhotoFilter({ mode: props.mode, manifest: () => props.manifest ?? EMPTY_MANIFEST, storageKey: props.storageKey, reportMatch: props.reportMatch })
+const standalone = props.mode === 'standalone'
+const requestedText = ref('')
+const debouncedText = ref('')
+let debounceTimer: ReturnType<typeof setTimeout> | undefined
+watch(requestedText, text => {
+  clearTimeout(debounceTimer)
+  debounceTimer = setTimeout(() => { debouncedText.value = text }, 300)
+})
+onBeforeUnmount(() => clearTimeout(debounceTimer))
+const typedNames = computed(() => parseRequestedNames(requestedText.value))
+const standaloneManifest = computed<FilterManifest>(() => ({ ...EMPTY_MANIFEST, items: parseRequestedNames(debouncedText.value).items }))
+const job = useLocalPhotoFilter({ mode: props.mode, manifest: () => standalone ? standaloneManifest.value : props.manifest ?? EMPTY_MANIFEST, storageKey: props.storageKey, reportMatch: props.reportMatch })
 const items = computed(() => props.manifest?.items ?? [])
+const stepOffset = standalone ? 1 : 0
 const notesCount = computed(() => items.value.filter(item => item.notes.length > 0).length)
 const showPreview = computed(() => !!job.preview.value && (job.phase.value === 'preview' || job.phase.value === 'copying' || job.phase.value === 'result'))
 
@@ -37,8 +50,16 @@ function downloadFilenames() {
 
     <div class="mt-6 grid items-start gap-4 sm:mt-8 sm:gap-6" :class="mode === 'album' && 'lg:grid-cols-[minmax(0,1fr)_20rem]'">
       <div class="space-y-4 sm:space-y-6">
-        <LocalFilterSourceStep :job="job" :mode="mode" :step="1" />
-        <LocalFilterPreviewList v-if="showPreview" :job="job" :mode="mode" :step="2" />
+        <UiStepCard v-if="mode === 'standalone'" :step="1" title="Danh sách ảnh" description="Dán tên file khách đã chọn từ album, tin nhắn hoặc bảng tính.">
+          <div class="flex items-end justify-between gap-3">
+            <label for="requested" class="text-sm font-semibold">Tên file cần tìm</label>
+            <UiButton v-if="requestedText" variant="ghost" size="sm" class="-mb-2 -mr-2" @click="requestedText = ''">Xóa</UiButton>
+          </div>
+          <UiTextarea id="requested" v-model="requestedText" rows="8" name="requested" autocomplete="off" spellcheck="false" placeholder="DSC_0123.JPG&#10;DSC_0124.JPG" aria-describedby="requested-hint" class="mt-1.5 resize-y bg-canvas px-4 py-3 font-mono text-sm leading-7" />
+          <p id="requested-hint" class="mt-1.5 text-xs text-muted tabular-nums">{{ typedNames.names.length }} tên<template v-if="typedNames.duplicateCount"> · bỏ {{ typedNames.duplicateCount }} tên lặp</template> · mỗi dòng, dấu phẩy hoặc chấm phẩy</p>
+        </UiStepCard>
+        <LocalFilterSourceStep :job="job" :mode="mode" :step="1 + stepOffset" />
+        <LocalFilterPreviewList v-if="showPreview" :job="job" :mode="mode" :step="2 + stepOffset" />
       </div>
 
       <aside v-if="mode === 'album' && manifest" class="space-y-4">

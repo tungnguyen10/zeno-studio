@@ -4,20 +4,25 @@ test('standalone file filter explains the copy workflow', async ({ page }) => {
   await page.goto('/tools/file-filter')
   await expect(page.getByRole('heading', { name: 'Lọc file theo danh sách ảnh' })).toBeVisible()
   await expect(page.getByLabel('Tên file cần tìm')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Chọn thư mục nguồn' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Chọn thư mục đích' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true })).toBeVisible()
   await expect(page.getByText('Chỉ copy, không xóa file nguồn')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Xem kết quả so khớp' })).toHaveCount(0)
 })
 
-test('previews matches and copies only resolved files', async ({ page }) => {
+test('matches automatically and copies only resolved files', async ({ page }) => {
   await page.addInitScript(() => {
     const makeFile = (name: string) => ({ kind: 'file', name, getFile: async () => new File(['raw bytes'], name) })
     const folder = (name: string, files: string[]) => ({
       kind: 'directory', name,
       async *entries() { for (const filename of files) yield [filename, makeFile(filename)] },
     })
-    const source = {
+    const source: Record<string, unknown> = {
       kind: 'directory', name: 'Source',
+      async isSameEntry() { return false },
+      async getDirectoryHandle(name: string, options?: { create?: boolean }) {
+        if (name === 'SELECTED' && options?.create) return destination
+        throw new DOMException('not found', 'NotFoundError')
+      },
       async *entries() {
         yield ['A.CR3', makeFile('A.CR3')]
         yield ['set-1', folder('set-1', ['B.CR3'])]
@@ -25,8 +30,9 @@ test('previews matches and copies only resolved files', async ({ page }) => {
       },
     }
     const stored = new Map<string, Uint8Array[]>()
-    const destination = {
-      kind: 'directory', name: 'Output',
+    const destination: Record<string, unknown> = {
+      kind: 'directory', name: 'SELECTED',
+      async *entries() { for (const key of stored.keys()) yield [key, { kind: 'file', name: key }] },
       async isSameEntry() { return false },
       async getFileHandle(name: string, options?: { create?: boolean }) {
         if (!options?.create) {
@@ -39,20 +45,43 @@ test('previews matches and copies only resolved files', async ({ page }) => {
     }
     Object.defineProperty(window, 'showDirectoryPicker', {
       configurable: true,
-      value: async (options?: { mode?: string }) => options?.mode === 'readwrite' ? destination : source,
+      value: async () => source,
     })
   })
 
   await page.goto('/tools/file-filter')
   await page.getByLabel('Tên file cần tìm').fill('A.JPG\nB.JPG\nC.JPG')
-  await page.getByRole('button', { name: 'Chọn thư mục nguồn' }).click()
-  await expect(page.getByText('Đã tìm thấy 3 file')).toBeVisible()
-  await page.getByRole('button', { name: 'Chọn thư mục đích' }).click()
-  await page.getByRole('button', { name: 'Xem kết quả so khớp' }).click()
-  await expect(page.getByText('A.JPG')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
   await expect(page.getByText('C.JPG')).toBeVisible()
   await page.getByRole('combobox', { name: 'B.JPG' }).click()
   await page.getByRole('option', { name: 'set-1/B.CR3' }).click()
-  await page.getByRole('button', { name: 'Copy 2 file' }).click()
+  await page.getByRole('button', { name: 'Copy 2 file · bỏ qua 1 ảnh thiếu' }).click()
   await expect(page.getByText('Đã copy 2 file; bỏ qua 0; lỗi 0.')).toBeVisible()
+})
+
+test('names pasted while a scan is held produce one correct match', async ({ page }) => {
+  await page.addInitScript(() => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>(resolve => { release = resolve })
+    Object.assign(window, { __releaseScan: release })
+    const file = (name: string) => ({ kind: 'file', name, getFile: async () => new File(['raw'], name) })
+    const source = {
+      kind: 'directory', name: 'Source',
+      async *entries() { await gate; yield ['A.CR3', file('A.CR3')] },
+      async getDirectoryHandle() { throw new DOMException('Missing', 'NotFoundError') },
+    }
+    Object.defineProperty(window, 'showDirectoryPicker', { configurable: true, value: async () => source })
+  })
+  await page.goto('/tools/file-filter')
+  await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
+  await expect(page.getByText(/Đang quét \d+ mục/)).toBeVisible()
+  await page.getByLabel('Tên file cần tìm').fill('A.JPG\nB.JPG\nC.JPG')
+  await page.waitForTimeout(500)
+  await expect(page.getByText('Không tìm thấy')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Copy / })).toHaveCount(0)
+  await page.evaluate(() => (window as unknown as { __releaseScan: () => void }).__releaseScan())
+  await expect(page.getByText('B.JPG')).toBeVisible()
+  await expect(page.getByText('C.JPG')).toBeVisible()
+  await expect(page.getByText('A.JPG')).toHaveCount(0)
+  await expect(page.getByText('1 ảnh khớp', { exact: false })).toBeVisible()
 })

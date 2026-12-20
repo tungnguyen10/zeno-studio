@@ -636,16 +636,15 @@ for (const entry of ['standalone', 'album'] as const) {
     await expect.poll(async () => (await views(page)).length).toBe(1)
     if (entry === 'standalone') {
       await page.getByLabel('Tên file cần tìm').fill('Private-A.JPG\nPrivate-B.JPG\nPrivate-C.JPG')
-      await page.getByRole('button', { name: 'Chọn thư mục nguồn' }).click()
-      await expect(page.getByText('Đã tìm thấy 3 file')).toBeVisible()
-      expect(await events(page, 'file_match_completed')).toEqual([])
-      await page.getByRole('button', { name: 'Xem kết quả so khớp' }).click()
+      await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
     } else await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
     await expect.poll(async () => await events(page, 'file_match_completed')).toEqual([['event', 'file_match_completed', expect.objectContaining({ matched_count: 1, missing_count: 1, ambiguous_count: 1, page_location: expect.any(String) })]])
     expect(await events(page, 'file_match_completed')).toEqual([['event', 'file_match_completed', expect.objectContaining(entry === 'album' ? { context: 'album', album_id: analytics.albumId, cycle: 1, version_number: 2 } : { context: 'standalone' })]])
     if (entry === 'standalone') {
-      await page.getByRole('button', { name: 'Xem kết quả so khớp' }).click()
-      expect(await events(page, 'file_match_completed')).toHaveLength(2)
+      await page.getByLabel('Tên file cần tìm').fill('Private-A.JPG\nPrivate-B.JPG')
+      await expect(page.getByText('Private-C.JPG')).toHaveCount(0)
+      await page.waitForTimeout(600)
+      expect(await events(page, 'file_match_completed')).toHaveLength(1)
     }
     expect(JSON.stringify(await commands(page))).not.toMatch(/Private|private-|22222222|33333333|\.JPG|\.CR3|set-1/)
   })
