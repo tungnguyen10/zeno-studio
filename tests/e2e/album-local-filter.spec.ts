@@ -85,6 +85,32 @@ test('re-matches without rescanning when the destination changes, then copies in
   expect(await page.evaluate(() => (window as unknown as { __created: string[] }).__created)).toEqual([])
 })
 
+test('drops the previous source preview when a new source scan is stopped', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = (window as unknown as { showDirectoryPicker: () => Promise<unknown> }).showDirectoryPicker
+    let release: () => void = () => {}
+    const gate = new Promise<void>(resolve => { release = resolve })
+    const other = {
+      kind: 'directory', name: 'RAW-B',
+      async *entries() { await gate; yield ['B.CR3', { kind: 'file', name: 'B.CR3', async getFile() { return new File(['b'], 'B.CR3') } }] },
+      async getDirectoryHandle() { throw new DOMException('missing', 'NotFoundError') },
+      async isSameEntry() { return false },
+    }
+    let calls = 0
+    Object.defineProperty(window, 'showDirectoryPicker', { configurable: true, value: async () => ++calls === 1 ? original() : other })
+    Object.assign(window, { __releaseScan: release })
+  })
+  await page.goto(`/studio/albums/${albumId}/filter?studio=${studioId}&version=${versionId}`)
+  await page.getByRole('button', { name: 'Chọn RAW', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Xác nhận copy 1 file' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Chọn RAW', exact: true }).click()
+  await page.getByRole('button', { name: 'Dừng quét', exact: true }).click()
+  await page.evaluate(() => (window as unknown as { __releaseScan(): void }).__releaseScan())
+  await expect(page.getByText('Đã dừng quét.')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Xác nhận copy/ })).toHaveCount(0)
+  await expect(page.getByText('A.CR3')).toHaveCount(0)
+})
+
 test('requires another destination when RAW is read only', async ({ page }) => {
   await page.goto(`/studio/albums/${albumId}/filter?studio=${studioId}&version=${versionId}`)
   await page.getByRole('button', { name: 'Nguồn chỉ đọc' }).click()

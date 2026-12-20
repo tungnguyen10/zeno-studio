@@ -4,7 +4,7 @@ import { useLocalPhotoFilter, type FileMatchCounts, type FilterManifest } from '
 import { SKIP_RESOLUTION } from '~~/shared/domain/ambiguous-resolution'
 
 const props = defineProps<{ manifest: FilterManifest; reportMatch?: (counts: FileMatchCounts) => Promise<void> }>()
-const job = useLocalPhotoFilter({ mode: 'album', manifest: props.manifest, storageKey: `album:${props.manifest.albumId}`, reportMatch: props.reportMatch })
+const job = useLocalPhotoFilter({ mode: 'album', manifest: () => props.manifest, storageKey: `album:${props.manifest.albumId}`, reportMatch: props.reportMatch })
 const previewPage = ref(0)
 const statusFilter = ref<'all' | 'matched' | 'missing' | 'ambiguous'>('all')
 const entries = computed(() => [

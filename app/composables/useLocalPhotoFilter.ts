@@ -59,6 +59,7 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
   const scanWarnings = shallowRef<string[]>([])
   const scanCount = ref(0)
   const phase = ref<'setup' | 'scanning' | 'preview' | 'copying' | 'result'>('setup')
+  const isCopying = () => phase.value === 'copying'
   const message = ref('')
   const reportError = ref('')
   const previousCopy: Ref<PreviousCopy | null> = ref(null)
@@ -163,11 +164,25 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
     lastPlan = []
   }
 
+  // A different source folder: nothing from the previous folder may survive into the new one.
+  function resetSourceState() {
+    archiveResult()
+    matchRun++
+    indexed.value = []
+    preview.value = null
+    resolutions.value = {}
+    outputNames.value = {}
+    existingPaths.value = new Set()
+    scanWarnings.value = []
+    if (phase.value === 'preview') phase.value = 'setup'
+  }
+
   async function chooseSource(readOnly = false) {
     const picker = (window as PickerWindow).showDirectoryPicker
     if (!picker) return
     try {
       const chosen = await picker({ mode: readOnly ? 'read' : 'readwrite' })
+      if (!source.value || !(await chosen.isSameEntry(source.value))) resetSourceState()
       source.value = chosen
       sourceReadOnly.value = readOnly
       await scan()
@@ -191,6 +206,7 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
     scanController?.abort()
     scanController = new AbortController()
     const current = scanController
+    matchRun++
     archiveResult()
     phase.value = 'scanning'
     scanCount.value = 0
@@ -198,6 +214,7 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
     try {
       const result = await scanDirectory(source.value, { signal: current.signal, onProgress: count => { scanCount.value = count } })
       if (current.signal.aborted) throw new DOMException('Scan stopped', 'AbortError')
+      if (isCopying()) return
       indexed.value = result.files
       scanWarnings.value = result.warnings
       outputNames.value = {}
@@ -215,6 +232,8 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
       const aborted = error instanceof DOMException && error.name === 'AbortError'
       phase.value = aborted && preview.value ? 'preview' : 'setup'
       message.value = aborted ? 'Đã dừng quét.' : error instanceof Error ? error.message : 'Không quét được RAW.'
+      // Options changed during the scan: the restored preview was built with the old ones.
+      if (rematchQueued && preview.value) { rematchQueued = false; void rematch() }
     }
   }
 
@@ -238,7 +257,6 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
     }
   }
 
-  const isCopying = () => phase.value === 'copying'
   // Pure re-match over the already indexed files; never touches the disk listing.
   async function runMatch() {
     const run = ++matchRun
