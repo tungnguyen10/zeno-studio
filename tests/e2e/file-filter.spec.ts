@@ -85,3 +85,42 @@ test('names pasted while a scan is held produce one correct match', async ({ pag
   await expect(page.getByText('A.JPG')).toHaveCount(0)
   await expect(page.getByText('1 ảnh khớp', { exact: false })).toBeVisible()
 })
+
+// Drops a synthetic item whose getAsFileSystemHandle resolves to window.__dropped.
+async function dropOnSource(page: import('@playwright/test').Page) {
+  const zone = page.getByTestId('source-drop-zone')
+  await expect(zone).toBeVisible()
+  await zone.evaluate(element => {
+    const item = { kind: 'file', getAsFileSystemHandle: async () => (window as unknown as { __dropped: unknown }).__dropped }
+    for (const type of ['dragover', 'drop']) {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'dataTransfer', { value: { items: [item], dropEffect: 'none' } })
+      element.dispatchEvent(event)
+    }
+  })
+}
+
+test('asks for a folder when a file is dropped', async ({ page }) => {
+  await page.addInitScript(() => Object.assign(window, { __dropped: { kind: 'file', name: 'A.CR3' } }))
+  await page.goto('/tools/file-filter')
+  await dropOnSource(page)
+  await expect(page.getByText('Hãy thả cả thư mục chứa ảnh gốc.')).toBeVisible()
+})
+
+test('uses a dropped folder as source', async ({ page }) => {
+  await page.addInitScript(() => {
+    const file = (name: string) => ({ kind: 'file', name, getFile: async () => new File(['raw'], name) })
+    Object.assign(window, { __dropped: {
+      kind: 'directory', name: 'Dropped',
+      async queryPermission() { return 'prompt' }, async requestPermission() { return 'granted' },
+      async *entries() { yield ['A.CR3', file('A.CR3')] },
+      async getDirectoryHandle() { throw new DOMException('missing', 'NotFoundError') },
+      async isSameEntry(other: unknown) { return other === this },
+    } })
+  })
+  await page.goto('/tools/file-filter')
+  await page.getByLabel('Tên file cần tìm').fill('A.JPG')
+  await dropOnSource(page)
+  await expect(page.getByText('1 ảnh khớp')).toBeVisible()
+  await expect(page.getByText('Dropped', { exact: true })).toBeVisible()
+})

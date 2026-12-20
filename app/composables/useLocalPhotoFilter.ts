@@ -9,6 +9,7 @@ import { scanDirectory, type IndexedFile } from '~~/app/services/local-filter/di
 import { destinationFiles, openRelativeDestination } from '~~/app/services/local-filter/destination'
 import { copyLocalFiles, type CopyJobItem, type CopyOutcome } from '~~/app/services/local-filter/copyEngine'
 import { writeFilterReports, writeOutputMarker } from '~~/app/services/local-filter/reportExporter'
+import { forgetRememberedSource, loadRememberedSource, saveRememberedSource, type RememberedSource } from '~~/app/services/local-filter/rememberedSource'
 
 export interface FilterManifest {
   analytics?: AnalyticsIdentity
@@ -22,6 +23,11 @@ export interface FilterManifest {
 
 type PickerWindow = Window & { showDirectoryPicker?: (options: { mode: 'read' | 'readwrite' }) => Promise<FileSystemDirectoryHandle> }
 type DestinationMode = 'auto' | 'relative' | 'picker'
+type PermissionMode = RememberedSource['mode']
+type PermissionHandle = FileSystemHandle & {
+  queryPermission?: (descriptor: { mode: PermissionMode }) => Promise<PermissionState>
+  requestPermission?: (descriptor: { mode: PermissionMode }) => Promise<PermissionState>
+}
 type Selected = { photoId: string; requested: string; file: IndexedFile }
 
 export type FileMatchCounts = { matchedCount: number; missingCount: number; ambiguousCount: number }
@@ -38,12 +44,14 @@ export interface LocalFilterOptions {
 export interface PreviousCopy { copied: number; skipped: number; failed: number; cancelled: number; reports: { notes: string; report: string } }
 
 export function useLocalPhotoFilter(options: LocalFilterOptions) {
-  const { mode, reportMatch } = options
+  const { mode, reportMatch, storageKey } = options
   const currentManifest = () => toValue(options.manifest)
   const supported = ref(false)
   const source = shallowRef<FileSystemDirectoryHandle | null>(null)
   const externalDestination = shallowRef<FileSystemDirectoryHandle | null>(null)
   const sourceReadOnly = ref(false)
+  /** The folder saved for this page, offered for one-click reuse; null when none or storage is unavailable. */
+  const remembered = shallowRef<RememberedSource | null>(null)
   const destinationMode = ref<DestinationMode>('auto')
   const relativePath = ref('KhachA/DaLoc')
   const fileType = ref<MatchOptions['fileType']>('raw')
@@ -73,8 +81,16 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
   let pendingReport = false
   let matchRun = 0
   let rematchQueued = false
+  let rememberedTouched = false
 
-  onMounted(() => { supported.value = window.isSecureContext && typeof (window as PickerWindow).showDirectoryPicker === 'function' })
+  onMounted(() => {
+    supported.value = window.isSecureContext && typeof (window as PickerWindow).showDirectoryPicker === 'function'
+    if (!supported.value) return
+    void loadRememberedSource(storageKey).then(entry => {
+      // A folder chosen or forgotten while loading wins over the stored one.
+      if (!rememberedTouched) remembered.value = entry
+    })
+  })
   const destinationLabel = computed(() => destinationMode.value === 'picker' ? externalDestination.value?.name ?? 'Chưa chọn thư mục' : destinationMode.value === 'auto' ? 'RAW/SELECTED' : `RAW/${relativePath.value.replaceAll('\\', '/')}`)
   const pathError = computed(() => {
     if (destinationMode.value !== 'relative') return ''
@@ -177,16 +193,67 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
     if (phase.value === 'preview') phase.value = 'setup'
   }
 
+  // Single path for picked, dropped and remembered folders: reset if it is a different folder, remember it, scan.
+  async function useSource(handle: FileSystemDirectoryHandle, readOnly: boolean, fromMemory = false) {
+    if (!source.value || !(await handle.isSameEntry(source.value))) resetSourceState()
+    source.value = handle
+    sourceReadOnly.value = readOnly
+    if (!fromMemory) void remember({ handle, mode: readOnly ? 'read' : 'readwrite' })
+    await scan()
+  }
+
+  async function remember(entry: RememberedSource) {
+    rememberedTouched = true
+    if (await saveRememberedSource(storageKey, entry)) remembered.value = entry
+  }
+
+  async function forgetSource() {
+    rememberedTouched = true
+    remembered.value = null
+    await forgetRememberedSource(storageKey)
+  }
+
+  // The remembered folder cannot be used any more: drop it and fall back to the normal picker.
+  async function cannotReopen(name: string) {
+    message.value = `Không mở lại được thư mục ${name}, hãy chọn lại.`
+    await forgetSource()
+  }
+
   async function chooseSource(readOnly = false) {
     const picker = (window as PickerWindow).showDirectoryPicker
     if (!picker) return
     try {
       const chosen = await picker({ mode: readOnly ? 'read' : 'readwrite' })
-      if (!source.value || !(await chosen.isSameEntry(source.value))) resetSourceState()
-      source.value = chosen
-      sourceReadOnly.value = readOnly
-      await scan()
+      await useSource(chosen, readOnly)
     } catch (error) { if (!(error instanceof DOMException && error.name === 'AbortError')) message.value = error instanceof Error ? error.message : 'Không chọn được thư mục RAW' }
+  }
+
+  async function reuseSource() {
+    const entry = remembered.value
+    if (!entry || phase.value === 'copying' || phase.value === 'scanning') return
+    const handle = entry.handle as PermissionHandle
+    let state: PermissionState | undefined
+    // First await of the click: the browser only shows its prompt inside the user's gesture.
+    // It resolves to 'granted' without prompting when access is already granted.
+    try { state = await handle.requestPermission?.({ mode: entry.mode }) }
+    catch { state = undefined }
+    if (state !== 'granted') { await cannotReopen(entry.handle.name); return }
+    try { await useSource(entry.handle, entry.mode === 'read', true) }
+    catch (error) { message.value = error instanceof Error ? error.message : 'Không mở được thư mục RAW' }
+  }
+
+  async function useDroppedHandle(handle: FileSystemHandle | null) {
+    if (phase.value === 'copying' || phase.value === 'scanning') return
+    if (handle?.kind !== 'directory') { message.value = 'Hãy thả cả thư mục chứa ảnh gốc.'; return }
+    const readOnly = sourceReadOnly.value
+    const descriptor = { mode: readOnly ? 'read' : 'readwrite' } as const
+    const permissionHandle = handle as PermissionHandle
+    try {
+      let state = await permissionHandle.queryPermission?.(descriptor)
+      if (state !== 'granted') state = await permissionHandle.requestPermission?.(descriptor)
+      if (state !== 'granted') { message.value = `Chưa được cấp quyền dùng thư mục ${handle.name}.`; return }
+      await useSource(handle as FileSystemDirectoryHandle, readOnly)
+    } catch (error) { message.value = error instanceof Error ? error.message : 'Không dùng được thư mục vừa thả' }
   }
 
   async function chooseExternalDestination() {
@@ -229,6 +296,16 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
       }
     } catch (error) {
       if (scanController !== current) return
+      if (error instanceof DOMException && error.name === 'NotFoundError') {
+        // The source folder itself is gone; a remembered copy of it is useless too.
+        const gone = source.value
+        resetSourceState()
+        source.value = null
+        phase.value = 'setup'
+        if (gone && remembered.value && await remembered.value.handle.isSameEntry(gone).catch(() => false)) await cannotReopen(gone.name)
+        else message.value = `Không tìm thấy thư mục ${gone?.name ?? 'RAW'}, hãy chọn lại.`
+        return
+      }
       const aborted = error instanceof DOMException && error.name === 'AbortError'
       phase.value = aborted && preview.value ? 'preview' : 'setup'
       message.value = aborted ? 'Đã dừng quét.' : error instanceof Error ? error.message : 'Không quét được RAW.'
@@ -388,11 +465,11 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
   if (import.meta.client) window.addEventListener('beforeunload', beforeUnload)
   onBeforeUnmount(() => { scanController?.abort(); copyController?.abort(); if (import.meta.client) window.removeEventListener('beforeunload', beforeUnload) })
 
-  return { supported, source, sourceReadOnly, externalDestination, destinationMode, relativePath, destinationLabel, pathError,
+  return { supported, source, sourceReadOnly, remembered, externalDestination, destinationMode, relativePath, destinationLabel, pathError,
     fileType, matchBy, customExtensions, includeSidecar, preserveFolders, preview, resolutions, outputNames, conflicts, blockingConflicts, existingConflicts, selected, planned, unresolved,
     matchedPhotoCount, scanWarnings, scanCount, phase, message, reportError, outcomes, copyCounts, progressName, writtenReports,
     skippedUnknown, unknownSummary, folderOptions, indexedCount, previousCopy,
-    chooseSource, chooseExternalDestination, scan, rematch, resolveByFolder, skipRemainingAmbiguous, refreshConflicts, runCopy, stop, downloadReport }
+    chooseSource, reuseSource, forgetSource, useDroppedHandle, chooseExternalDestination, scan, rematch, resolveByFolder, skipRemainingAmbiguous, refreshConflicts, runCopy, stop, downloadReport }
 }
 
 export type LocalFilterJob = ReturnType<typeof useLocalPhotoFilter>

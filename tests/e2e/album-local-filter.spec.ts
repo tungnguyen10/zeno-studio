@@ -271,3 +271,95 @@ test('locks every source control while copying', async ({ page }) => {
   await page.evaluate(() => (window as unknown as { __releaseCopy(): void }).__releaseCopy())
   await expect(page.getByText('Hoàn tất 1')).toBeVisible()
 })
+
+// Real IndexedDB cannot store mocked handles (they carry functions), so a tiny shim keeps { name, mode }
+// in sessionStorage (survives reload) and maps the name back to a handle from window.__handles.
+async function mockRememberedStore(page: Page) {
+  await page.addInitScript(() => {
+    const later = (request: Record<string, unknown>, result: () => unknown) => {
+      setTimeout(() => { request.result = result(); (request.onsuccess as (() => void) | undefined)?.() }, 0)
+      return request
+    }
+    const store = {
+      get(key: string) {
+        return later({}, () => {
+          const saved = sessionStorage.getItem(`idb:${key}`)
+          if (!saved) return undefined
+          const { name, mode } = JSON.parse(saved) as { name: string; mode: string }
+          const handle = (window as unknown as { __handles?: Record<string, unknown> }).__handles?.[name]
+          return handle ? { handle, mode } : undefined
+        })
+      },
+      put(value: { handle: { name: string }; mode: string }, key: string) {
+        return later({}, () => { sessionStorage.setItem(`idb:${key}`, JSON.stringify({ name: value.handle.name, mode: value.mode })); return key })
+      },
+      delete(key: string) { return later({}, () => { sessionStorage.removeItem(`idb:${key}`); return undefined }) },
+    }
+    const db = { objectStoreNames: { contains: () => true }, createObjectStore: () => store, transaction: () => ({ objectStore: () => store }), close() {} }
+    Object.defineProperty(window, 'indexedDB', { configurable: true, value: { open: () => later({}, () => db) } })
+  })
+}
+
+// Root handle from mockSourceTree, granted, registered for the shim; counts picker calls.
+async function grantSourceTree(page: Page) {
+  await page.addInitScript(() => {
+    const picker = (window as unknown as { showDirectoryPicker: () => Promise<Record<string, unknown>> }).showDirectoryPicker
+    let calls = 0
+    Object.assign(window, { __pickerCalls: 0 })
+    Object.defineProperty(window, 'showDirectoryPicker', { configurable: true, value: async () => {
+      Object.assign(window, { __pickerCalls: ++calls })
+      return picker()
+    } })
+    void picker().then(root => {
+      Object.assign(root, { async queryPermission() { return 'granted' }, async requestPermission() { return 'granted' } })
+      Object.assign(window, { __handles: { RAW: root } })
+    })
+  })
+}
+
+test('remembers the folder and reuses it with one click', async ({ page }) => {
+  await mockRememberedStore(page)
+  await mockSourceTree(page, ['A.CR3'])
+  await grantSourceTree(page)
+  await page.goto(filterUrl)
+  await page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true }).click()
+  await expect(page.getByText('1 ảnh khớp')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Quên thư mục này' })).toBeVisible()
+  await page.reload()
+  await page.getByRole('button', { name: 'Dùng lại thư mục RAW' }).click()
+  await expect(page.getByText('1 ảnh khớp')).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { __pickerCalls: number }).__pickerCalls)).toBe(0)
+  await expect(page.getByRole('button', { name: 'Quên thư mục này' })).toBeVisible()
+  await page.getByRole('button', { name: 'Quên thư mục này' }).click()
+  await expect(page.getByRole('button', { name: 'Quên thư mục này' })).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem(`idb:album:11111111-1111-4111-8111-111111111111`))).toBeNull()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Dùng lại thư mục/ })).toHaveCount(0)
+})
+
+test('falls back when the remembered folder is gone', async ({ page }) => {
+  await mockRememberedStore(page)
+  await page.addInitScript(() => {
+    const gone = {
+      kind: 'directory', name: 'RAW',
+      async queryPermission() { return 'granted' }, async requestPermission() { return 'granted' },
+      // eslint-disable-next-line require-yield
+      async *entries() { throw new DOMException('missing', 'NotFoundError') },
+      async getDirectoryHandle() { throw new DOMException('missing', 'NotFoundError') },
+      async isSameEntry(other: unknown) { return other === this },
+      async resolve() { return null },
+    }
+    Object.assign(window, { __handles: { RAW: gone } })
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1')
+      sessionStorage.setItem(`idb:album:${'11111111-1111-4111-8111-111111111111'}`, JSON.stringify({ name: 'RAW', mode: 'readwrite' }))
+    }
+  })
+  await page.goto(filterUrl)
+  await page.getByRole('button', { name: 'Dùng lại thư mục RAW' }).click()
+  await expect(page.getByText('Không mở lại được thư mục RAW, hãy chọn lại.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Chọn thư mục ảnh gốc', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Dùng lại thư mục/ })).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('idb:album:11111111-1111-4111-8111-111111111111'))).toBeNull()
+})

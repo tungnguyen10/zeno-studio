@@ -66,7 +66,7 @@ function downloadFilenames() {
         <section aria-labelledby="filter-guide" class="rounded-3xl border border-line bg-white p-4 sm:p-5">
           <h2 id="filter-guide" class="text-xs font-bold uppercase tracking-[.16em] text-brand-soft">Cách dùng</h2>
           <ol class="mt-3 space-y-3 text-sm">
-            <li class="flex gap-3"><span aria-hidden="true" class="grid size-6 shrink-0 place-items-center rounded-full bg-brand text-xs font-bold text-white">1</span><span>Bấm <strong>Chọn thư mục ảnh gốc</strong>. Hệ thống tự quét và so khớp.</span></li>
+            <li class="flex gap-3"><span aria-hidden="true" class="grid size-6 shrink-0 place-items-center rounded-full bg-brand text-xs font-bold text-white">1</span><span>Bấm <strong>Chọn thư mục ảnh gốc</strong> hoặc kéo thư mục vào. Hệ thống tự quét và so khớp.</span></li>
             <li class="flex gap-3"><span aria-hidden="true" class="grid size-6 shrink-0 place-items-center rounded-full bg-brand text-xs font-bold text-white">2</span><span>Xem mục <strong>Cần xem</strong>: ảnh thiếu, trùng tên, đuôi lạ.</span></li>
             <li class="flex gap-3"><span aria-hidden="true" class="grid size-6 shrink-0 place-items-center rounded-full bg-brand text-xs font-bold text-white">3</span><span>Bấm <strong>Copy</strong> ở cuối màn hình. Ảnh và ghi chú vào <span translate="no">SELECTED</span>.</span></li>
           </ol>

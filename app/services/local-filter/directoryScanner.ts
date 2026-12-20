@@ -37,6 +37,8 @@ export async function scanDirectory(
       }
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') throw error
+      // The chosen folder itself is gone (moved, deleted, unplugged): the caller must ask for another one.
+      if (depth === 0 && error instanceof DOMException && error.name === 'NotFoundError') throw error
       warnings.push(`Không đọc được ${prefix || source.name}.`)
     }
   }

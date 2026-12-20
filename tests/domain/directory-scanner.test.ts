@@ -22,4 +22,12 @@ describe('directory scanner', () => {
     const result = await scanDirectory(root as unknown as FileSystemDirectoryHandle)
     expect(result.files.map(item => item.path)).toEqual(['B.CR3'])
   })
+  it('fails when the root folder is gone but only warns for a missing subfolder', async () => {
+    const gone = { kind: 'directory', name: 'RAW', async *entries() { throw new DOMException('missing', 'NotFoundError') } }
+    await expect(scanDirectory(gone as unknown as FileSystemDirectoryHandle)).rejects.toMatchObject({ name: 'NotFoundError' })
+    const root = dir('RAW', [['Sub', gone], ['B.CR3', file('B.CR3')]])
+    const result = await scanDirectory(root as unknown as FileSystemDirectoryHandle)
+    expect(result.files.map(item => item.path)).toEqual(['B.CR3'])
+    expect(result.warnings).toEqual(['Không đọc được Sub.'])
+  })
 })
