@@ -94,11 +94,11 @@ async function claim() {
         <p v-if="message" role="status" class="mt-4 text-sm text-brand">{{ message }}</p>
         <div v-if="adminLink" class="mt-4 rounded-xl border border-line-strong p-4">
           <p class="font-semibold">Lưu link quản trị</p><p class="mt-1 text-sm">Không thể khôi phục link này trước khi nhận album vào tài khoản.</p>
-          <StudioAlbumShareLink :link="adminLink" label="Link quản trị" copy-label="Sao chép link quản trị" :message="feedback.admin.message" :manual="feedback.admin.manual" class="mt-3" @copy="copy(adminLink, 'admin')" />
+          <StudioAlbumShareLink :link="adminLink" label="Link quản trị" copy-label="Sao chép link quản trị" show-copy-text :message="feedback.admin.message" :manual="feedback.admin.manual" class="mt-3" @copy="copy(adminLink, 'admin')" />
         </div>
         <div v-if="customerLink" class="mt-4 rounded-xl border border-line p-4">
           <p class="font-semibold">Link khách</p>
-          <StudioAlbumShareLink :link="customerLink" copy-label="Sao chép link khách" :message="feedback.customer.message" :manual="feedback.customer.manual" class="mt-3" @copy="copyCustomerLink" />
+          <StudioAlbumShareLink :link="customerLink" copy-label="Sao chép link khách" show-copy-text :message="feedback.customer.message" :manual="feedback.customer.manual" class="mt-3" @copy="copyCustomerLink" />
         </div>
       </div>
     </section>

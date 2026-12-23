@@ -241,6 +241,8 @@ test.describe('studio album detail', () => {
     await page.getByRole('button', { name: 'Sao chép link khách' }).click()
     await page.getByRole('button', { name: 'Link và mã QR' }).click()
     await expect(page.getByRole('dialog', { name: 'Chia sẻ Mai & Quang' }).getByRole('link', { name: /album\/.*token=/ })).toHaveAttribute('href', `http://127.0.0.1:43627/album/${albumId}?token=${customerToken}`)
+    // Studio share actions keep the icon-only copy button.
+    await expect(page.getByRole('button', { name: 'Sao chép lại link' })).toHaveText('')
     await page.keyboard.press('Escape')
     await expect(page.getByRole('link', { name: '← Album' })).toHaveAttribute('href', `/studio?studio=${studioId}`)
   })

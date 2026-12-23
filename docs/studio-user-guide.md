@@ -43,8 +43,8 @@ Trong danh sách `/studio`, dùng ô tìm kiếm, bộ lọc trạng thái và *
 2. Chọn giới hạn ảnh (hoặc không giới hạn) và hạn 15 hoặc 30 ngày.
 3. Chọn **Tạo và xuất bản album**.
 4. Lưu riêng cả hai link:
-   - **Link gửi khách:** dùng để xem, chọn và ghi chú ảnh.
    - **Link quản trị bí mật:** dùng để xem kết quả và quản lý album.
+   - **Link gửi khách:** dùng để xem, chọn và ghi chú ảnh.
 
 **Không gửi link quản trị cho khách.** Hãy lưu link này trong nơi an toàn trước khi rời trang; hiện không thể khôi phục link đã mất. Có thể nhận album vào tài khoản studio để chuyển sang quản lý bằng workspace; thao tác này thu hồi quyền quản trị guest cũ nhưng giữ album, kết quả và link khách. Tạo nhanh được giới hạn 10 lần thử mỗi giờ theo IP.
 

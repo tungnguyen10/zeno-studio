@@ -28,6 +28,9 @@ export function useLinkCopy() {
       return true
     } catch {
       await nextTick()
+      // Only one link can be selected, so the other must stop claiming that it is.
+      const other = kind === 'admin' ? 'customer' : 'admin'
+      if (feedback[other].manual) reset(other)
       Object.assign(feedback[kind], { message: BLOCKED, manual: true })
       return false
     }
