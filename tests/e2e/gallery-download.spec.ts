@@ -124,6 +124,32 @@ test('iOS in-app browser without file sharing shows the original for long-press 
   await expect(preview).toHaveCount(0)
 })
 
+test('Back and Escape close only the original preview', async ({ page }) => {
+  await stubDevice(page, iosUserAgent, undefined, false)
+  await setupFocusAlbum(page, () => {})
+  const viewer = page.getByRole('dialog', { name: 'Ảnh A.jpg' })
+  const preview = page.getByRole('dialog', { name: 'Lưu ảnh gốc' })
+  const openPreview = async () => {
+    await page.getByRole('button', { name: 'Tải ảnh gốc Ảnh A.jpg' }).click()
+    await expect(preview).toBeVisible()
+  }
+
+  await openPreview()
+  await page.goBack()
+  await expect(preview).toHaveCount(0)
+  await expect(viewer).toBeVisible()
+  await expect.poll(() => page.evaluate(() => history.state.zenoViewer)).toBe(true)
+
+  await openPreview()
+  await page.keyboard.press('Escape')
+  await expect(preview).toHaveCount(0)
+  await expect(viewer).toBeVisible()
+
+  await page.goBack()
+  await expect(viewer).toHaveCount(0)
+  await expect(page).toHaveURL(new RegExp(`/album/${albumId}$`))
+})
+
 test('Android Focus saves the original as a file in one tap without prefetch', async ({ page }) => {
   let requests = 0
   await stubDevice(page, androidUserAgent)

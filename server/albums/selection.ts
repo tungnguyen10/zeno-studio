@@ -87,11 +87,13 @@ export async function setPhotoSelection(pool: ConnectionPool, access: AlbumAcces
   })
 }
 
-export async function savePhotoNote(pool: ConnectionPool, access: AlbumAccess, photoId: string, body: string, expectedVersion: number): Promise<{ status: 'saved' | 'conflict'; version: number; body: string; cycle: number; changed: boolean }> {
+export async function savePhotoNote(pool: ConnectionPool, access: AlbumAccess, photoId: string, body: string, expectedVersion: number, expectedCycle?: number): Promise<{ status: 'saved' | 'conflict' | 'stale_cycle'; version: number; body: string; cycle: number; changed: boolean }> {
   const participantId = requireParticipant(access)
   if (!Number.isInteger(expectedVersion) || expectedVersion < 0 || typeof body !== 'string' || body.length > 5000) throw new StudioOperationError('Nội dung hoặc phiên bản ghi chú không hợp lệ', 400)
   return withDatabaseContext(pool, { albumId: access.albumId, scope: access.scope, participantId }, async client => {
     const album = await workingAlbum(client, access.albumId)
+    // A page left open across a reopen must not write its old note into the new cycle.
+    if (expectedCycle !== undefined && expectedCycle !== album.current_cycle) return { cycle: album.current_cycle, changed: false, status: 'stale_cycle', version: 0, body: '' }
     if (album.status !== 'PUBLISHED') throw new StudioOperationError('Album không nhận ghi chú mới', 409)
     await requirePhoto(client, access.albumId, photoId)
     const chosen = await client.query(

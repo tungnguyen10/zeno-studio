@@ -276,7 +276,7 @@ async function mockCustomerGallery(page: Page, options: { failPhotos?: boolean; 
       return json({ status: 'saved', cycle: options.cycle ?? 1, changed: true, version: ++version, selected, count: selected ? 1 : 0 })
     }
     if (path.endsWith(`/notes/${workflowPhotoId}`)) return route.request().method() === 'PUT'
-      ? json({ status: options.noteOutcome === 'conflict' ? 'conflict' : 'saved', cycle: 1, changed: !options.noteOutcome, version: 1, body: 'Private note' }) : json({ body: '', version: 0 })
+      ? json({ status: options.noteOutcome === 'conflict' ? 'conflict' : 'saved', cycle: 1, changed: !options.noteOutcome, version: 1, body: options.noteOutcome === 'conflict' ? 'Other note' : 'Private note' }) : json({ body: '', version: 0 })
     return json({})
   })
 }
@@ -440,7 +440,7 @@ for (const noteOutcome of ['noop', 'conflict'] as const) {
     await expect.poll(async () => (await events(page, 'photo_selected')).length).toBe(1)
     await page.getByRole('button', { name: 'Mở ảnh Private filename.jpg' }).click()
     await page.getByLabel('Ghi chú chỉnh sửa').fill('Private note')
-    await expect(page.getByText(noteOutcome === 'conflict' ? 'Ghi chú đã đổi ở thiết bị khác. Đã tải bản mới.' : 'Đã lưu ghi chú', { exact: true })).toBeVisible()
+    await expect(page.getByText(noteOutcome === 'conflict' ? 'Ghi chú này vừa được sửa ở thiết bị khác' : 'Đã lưu ghi chú', { exact: true })).toBeVisible()
     expect(await events(page, 'photo_note_saved')).toHaveLength(0)
   })
 }

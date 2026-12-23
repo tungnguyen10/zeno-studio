@@ -3,7 +3,7 @@ import type { AnalyticsIdentity } from '~~/shared/domain/analytics'
 import { normalizeAnalyticsError, photoCountBucket } from '~/lib/analytics-model'
 import { newAnalyticsAttemptId, trackAnalyticsEvent } from '~/lib/analytics-events'
 import { reportGalleryOpen } from '~/lib/studio-analytics'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { DownloadCapabilities } from '~~/shared/domain/download-policy'
 import { driveFitSrcset, driveFocusSrc, driveFocusSrcset, driveGridSrc, driveGridSrcset, driveThumbnailUrl, focusWidthCap } from '~/lib/drive-image'
 import type { GalleryLayout } from '~/lib/gallery-layout'
@@ -14,14 +14,18 @@ import PhotoGallery from '~/components/album/PhotoGallery.vue'
 import PhotoTile from '~/components/album/PhotoTile.vue'
 import SelectionIsland from '~/components/album/SelectionIsland.vue'
 import DownloadSheet from '~/components/album/DownloadSheet.vue'
+import PhotoNotePanel from '~/components/album/PhotoNotePanel.vue'
 import InAppBrowserNotice from '~/components/album/InAppBrowserNotice.vue'
 import { buildAndroidIntentUrl, detectInAppBrowser, type InAppBrowser } from '~/lib/in-app-browser'
 import { useAlbumDownload } from '~/composables/useAlbumDownload'
 import { useOriginalCache } from '~/composables/useOriginalCache'
+import { useNoteDraft, type NoteSaveInput, type NoteSaveResult } from '~/composables/useNoteDraft'
 
 type Photo = { id: string; sourceFileId: string; filename: string; width: number | null; height: number | null; status: 'READY' | 'MISSING' | 'BROKEN'; sortOrder: number; selected: boolean }
 type Overview = { analytics?: AnalyticsIdentity; id: string; title: string; status: string; currentCycle: number; expiresAt: string; joined: boolean; canJoin: boolean; settings: { limitKind: string; limitMin: number | null; limitMax: number | null }; download?: DownloadCapabilities }
 type SaveResult = { cycle: number; changed: boolean; status: 'saved' | 'conflict' | 'limit_reached'; version: number; selected: boolean; count: number }
+// For requests a note can wait on: without it a stalled one holds the customer in the photo.
+const NOTE_WAIT_TIMEOUT = 15000
 const route = useRoute()
 const analyticsConfig = useRuntimeConfig().public
 const galleryReady = ref(false)
@@ -46,11 +50,15 @@ const selectedIds = ref<string[]>([])
 const selectionVersion = ref(0)
 const selectionLoaded = ref(false)
 const focusPhoto = ref<Photo | null>(null)
-const noteText = ref('')
-const noteSavedText = ref('')
-const noteVersion = ref(0)
-const noteLoading = ref(false)
-const noteLoadError = ref(false)
+const noteDraft = useNoteDraft({
+  load: photoId => $fetch<{ body: string; version: number }>(`${root}/notes/${photoId}`, { timeout: NOTE_WAIT_TIMEOUT, retry: 0 }),
+  save: saveNoteRequest,
+  onSaved: result => {
+    if (result.changed) trackAnalyticsEvent({ name: 'photo_note_saved', analytics: overview.value?.analytics, cycle: result.cycle, actor_type: 'customer', screen_name: 'guest_album' })
+  },
+  onStale: () => { void refreshAlbumState().catch(() => { status.value = 'Mất kết nối đồng bộ. Đang thử lại…' }) },
+})
+const { text: noteText, state: noteState, conflict: noteConflict, dirty: noteDirty, needsAttention: noteNeedsAttention, restoring: noteRestoring } = noteDraft
 const noteOpen = ref(false)
 const layout = useGalleryLayout('zeno-gallery-layout')
 const paged = usePagedPhotos<Photo>(params => $fetch<PhotoPageResponse<Photo>>(`${root}/photos`, { query: { limit: params.limit, filter: params.filter, ...(params.cursor ? { cursor: params.cursor } : {}) } }))
@@ -68,18 +76,24 @@ const stageEl = ref<HTMLElement | null>(null)
 const stageSize = ref({ width: 0, height: 0 })
 const focusCloseButton = ref<HTMLButtonElement | null>(null)
 let pollTimer: ReturnType<typeof setInterval> | undefined
-let noteReadRequest = 0
 let stageObserver: ResizeObserver | undefined
 let returnFocus: HTMLElement | null = null
 let navigating = false
+// The viewer owns one history entry on top of the album's, so that Back closes the photo.
+let albumPath = ''
+let closePending = false // waiting for the note to be saved
+let photosOutdated = false // the album changed under the open viewer
+let backPending = false // `history.back()` is called and its `popstate` has not arrived
 let touchStart: { x: number; y: number } | null = null
 let lastTap = 0
 let lastTouchEnd = 0
-let noteSaveTimer: ReturnType<typeof setTimeout> | undefined
-let noteSaving: Promise<boolean> | null = null
 let statusTimer: ReturnType<typeof setTimeout> | undefined
 let selectionQueue: Promise<void> = Promise.resolve()
 const pendingSelections = ref(0)
+// Queued select requests by photo: a note cannot be saved before its photo is selected on the server.
+const pendingSelects = new Map<string, Promise<void>>()
+// Photos whose unselect waits for their note; further heart presses are ignored until it ends.
+const heldHearts = reactive(new Set<string>())
 const heartPop = ref(false)
 const preloaded = new Map<string, HTMLImageElement>()
 let navigationDirection: 1 | -1 = 1
@@ -98,7 +112,9 @@ const focusIndex = computed(() => focusPhoto.value ? visiblePhotos.value.findInd
 const focusTotal = computed(() => Math.max(paged.total.value, visiblePhotos.value.length))
 const hasPrev = computed(() => focusIndex.value > 0)
 const hasNext = computed(() => focusIndex.value >= 0 && (focusIndex.value < visiblePhotos.value.length - 1 || paged.hasMore.value))
-const noteDirty = computed(() => focusSelected.value && !noteLoading.value && !noteLoadError.value && noteText.value !== noteSavedText.value)
+// Text that is unsaved or being sent keeps the note on screen, unless an unselect is waiting for it.
+const noteUnsettled = computed(() => noteNeedsAttention.value || (noteDirty.value && noteState.value === 'saving' && !heldHearts.has(noteDraft.photoId.value ?? '')))
+const showNote = computed(() => focusSelected.value || noteUnsettled.value)
 const focusBox = computed(() => focusPhoto.value ? fitBox(focusPhoto.value) : null)
 const notePreview = computed(() => noteText.value.trim().split('\n')[0] ?? '')
 
@@ -130,7 +146,7 @@ const limitHint = computed(() => {
 async function loadSelection() {
   if (!overview.value?.joined || overview.value.status !== 'PUBLISHED') return
   const cycle = overview.value.currentCycle
-  const result = await $fetch<{ version: number; selectedPhotoIds?: string[] }>(`${root}/selection`, { query: selectionLoaded.value ? { since: selectionVersion.value } : {} })
+  const result = await $fetch<{ version: number; selectedPhotoIds?: string[] }>(`${root}/selection`, { query: selectionLoaded.value ? { since: selectionVersion.value } : {}, timeout: NOTE_WAIT_TIMEOUT, retry: 0 })
   if (overview.value?.currentCycle !== cycle) return
   selectionVersion.value = result.version
   if (result.selectedPhotoIds) selectedIds.value = result.selectedPhotoIds
@@ -152,7 +168,9 @@ async function refreshAlbumState() {
     selectionVersion.value = 0
     selectedIds.value = []
     await loadSelection()
-    await loadPhotos()
+    // Reloading would empty the list under the open viewer and lose the customer's place.
+    if (focusPhoto.value) photosOutdated = true
+    else await loadPhotos()
   } else await loadSelection()
 }
 
@@ -231,12 +249,28 @@ function setSelected(photoId: string, selected: boolean) {
 
 // The heart flips instantly; saves run one at a time so each carries the version returned by the previous one.
 function toggle(photo: Photo) {
-  if (!canSelect.value) return
+  if (!canSelect.value || heldHearts.has(photo.id)) return
   const cycle = overview.value?.currentCycle
   const wanted = !selectedSet.value.has(photo.id)
+  const noteFirst = !wanted && noteDraft.photoId.value === photo.id && (noteDirty.value || noteState.value === 'saving' || noteRestoring.value)
   setSelected(photo.id, wanted)
+  if (noteFirst) heldHearts.add(photo.id)
   pendingSelections.value++
-  selectionQueue = selectionQueue.then(() => saveSelection(photo.id, wanted, cycle)).finally(() => { pendingSelections.value-- })
+  const job: Promise<void> = selectionQueue.then(async () => {
+    // Another open photo means this note was already saved on the way there.
+    if (noteFirst && noteDraft.photoId.value === photo.id && !await noteDraft.flush()) {
+      if (overview.value?.currentCycle === cycle) setSelected(photo.id, true)
+      status.value = 'Chưa bỏ chọn được vì ghi chú chưa lưu.'
+      return
+    }
+    await saveSelection(photo.id, wanted, cycle)
+  }).finally(() => {
+    pendingSelections.value--
+    if (noteFirst) heldHearts.delete(photo.id)
+    if (pendingSelects.get(photo.id) === job) pendingSelects.delete(photo.id)
+  })
+  if (wanted) pendingSelects.set(photo.id, job)
+  selectionQueue = job
 }
 
 function showDownloadSheet() {
@@ -255,7 +289,7 @@ async function saveSelection(photoId: string, wanted: boolean, queuedCycle: numb
   const attempt_id = newAnalyticsAttemptId()
   const expectedVersion = selectionVersion.value
   try {
-    const result = await $fetch<SaveResult>(`${root}/selection/${photoId}`, { method: 'PUT', body: { selected: wanted, expectedVersion } })
+    const result = await $fetch<SaveResult>(`${root}/selection/${photoId}`, { method: 'PUT', timeout: NOTE_WAIT_TIMEOUT, body: { selected: wanted, expectedVersion } })
     if (result.status === 'saved') {
       if (result.changed) {
         trackAnalyticsEvent({ name: 'guest_selection_started', ...context, cycle: result.cycle, selection_count: result.count })
@@ -280,7 +314,7 @@ async function saveSelection(photoId: string, wanted: boolean, queuedCycle: numb
 }
 
 function likeFocusPhoto() {
-  if (!focusPhoto.value || !canSelect.value) return
+  if (!focusPhoto.value || !canSelect.value || heldHearts.has(focusPhoto.value.id)) return
   if (!focusSelected.value) toggle(focusPhoto.value)
   heartPop.value = true
   setTimeout(() => { heartPop.value = false }, 650)
@@ -290,49 +324,103 @@ function handleStageDoubleClick() {
   if (Date.now() - lastTouchEnd > 600) likeFocusPhoto()
 }
 
-async function openPhoto(photo: Photo) {
+function openNote(photoId: string) {
+  if (overview.value?.joined) void noteDraft.open(photoId, overview.value.currentCycle)
+  else noteDraft.close()
+}
+
+// Not `async`: with no selection in flight the request has to leave in the same tick as `flush`.
+function saveNoteRequest({ photoId, text, expectedVersion, expectedCycle }: NoteSaveInput): Promise<NoteSaveResult> {
+  const put = () => $fetch<NoteSaveResult>(`${root}/notes/${photoId}`, { method: 'PUT', keepalive: true, timeout: NOTE_WAIT_TIMEOUT, body: { text, expectedVersion, expectedCycle } })
+  const selecting = pendingSelects.get(photoId)
+  return selecting ? selecting.then(put) : put()
+}
+
+function discardNote() {
+  const stale = noteState.value === 'stale'
+  noteDraft.discard()
+  if (stale && overview.value?.status === 'PUBLISHED' && focusPhoto.value) openNote(focusPhoto.value.id)
+}
+
+function openPhoto(photo: Photo) {
   if (focusPhoto.value?.id !== photo.id) noteOpen.value = false
   if (!focusPhoto.value && import.meta.client) {
     navigationDirection = 1
     returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    backPending = false
+    // A reload while the viewer was open leaves its entry behind; reuse it.
+    if (!history.state?.zenoViewer) pushViewerEntry()
     focusPhoto.value = photo
     void nextTick(() => focusCloseButton.value?.focus())
   }
-  const request = ++noteReadRequest
   focusImageFailed.value = false
   focusStage.value = 'drive'
   focusLoaded.value = false
   focusWidthLimit.value = focusWidthCap()
   focusPhoto.value = photo
   cancelPreloads(photo.id)
-  noteText.value = ''
-  noteSavedText.value = ''
-  noteVersion.value = 0
-  noteLoadError.value = false
-  noteLoading.value = !!overview.value?.joined
-  if (!overview.value?.joined) return
-  try {
-    const note = await $fetch<{ body: string; version: number }>(`${root}/notes/${photo.id}`)
-    if (request !== noteReadRequest || focusPhoto.value?.id !== photo.id) return
-    noteText.value = note.body
-    noteSavedText.value = note.body
-    noteVersion.value = note.version
-  } catch {
-    if (request !== noteReadRequest || focusPhoto.value?.id !== photo.id) return
-    noteLoadError.value = true
-    status.value = 'Không tải được ghi chú. Vui lòng thử lại.'
-  } finally {
-    if (request === noteReadRequest) noteLoading.value = false
-  }
+  openNote(photo.id)
 }
 
+// Vue Router keeps its own fields in `history.state`; they are copied so it sees the same album entry.
+function pushViewerEntry() {
+  history.pushState({ ...history.state, zenoViewer: true }, '')
+}
+
+// A restore after `discard` is waited for like a save: leaving now would drop it.
+const notePending = () => noteDirty.value || noteState.value === 'saving' || noteRestoring.value
+
+// The collapsed panel on mobile would hide why the photo has not moved yet.
+function flushNoteBeforeMoving() {
+  if (notePending()) noteOpen.value = true
+  return noteDraft.flush()
+}
+
+// ✕ and Escape end here too: the viewer is only hidden once `popstate` reports that its entry is gone.
 async function closePhoto() {
-  if (noteDirty.value && !await saveNote()) return
-  noteReadRequest++
+  if (!focusPhoto.value || closePending || backPending) return
+  closePending = true
+  let saved = false
+  try { saved = await flushNoteBeforeMoving() }
+  finally { closePending = false }
+  // The page may have been left while the note was being saved.
+  if (!active || location.pathname !== albumPath) return
+  if (!saved) { noteOpen.value = true; return }
+  backPending = true
+  history.back()
+}
+
+function handlePopState() {
+  backPending = false
+  // Leaving the album is for the route leave guard.
+  if (location.pathname !== albumPath) return
+  // Vue Router scrolls next, to the position stored on this entry or else to the top. The gallery has not changed, so store where it is.
+  history.replaceState({ ...history.state, scroll: { left: window.scrollX, top: window.scrollY } }, '')
+  if (!focusPhoto.value || history.state?.zenoViewer) return
+  // The original preview sits above the viewer, so Back closes only that.
+  if (previewUrl.value) {
+    closePreview()
+    pushViewerEntry()
+    return
+  }
+  // A running save can leave more to send even when the text looks saved.
+  if (notePending()) {
+    pushViewerEntry()
+    void closePhoto()
+  } else hideViewer()
+}
+
+// `open` and `close` drop the draft, so this only runs once nothing is left to save.
+function hideViewer() {
+  noteDraft.close()
   focusPhoto.value = null
   cancelPreloads()
   returnFocus?.focus({ preventScroll: true })
   returnFocus = null
+  if (photosOutdated) {
+    photosOutdated = false
+    void loadPhotos()
+  }
 }
 
 // Unsaved notes are saved before moving on so switching photos never drops typed text.
@@ -347,45 +435,12 @@ async function step(delta: 1 | -1) {
       else await paged.loadMore()
       target = visiblePhotos.value[index + 1]
     }
-    if (!target || (noteDirty.value && !await saveNote())) return
+    if (!target) return
+    if (!await flushNoteBeforeMoving()) { noteOpen.value = true; return }
+    if (!focusPhoto.value) return
     navigationDirection = delta
-    void openPhoto(target)
+    openPhoto(target)
   } finally { navigating = false }
-}
-
-async function saveNote(): Promise<boolean> {
-  clearTimeout(noteSaveTimer)
-  if (noteSaving) await noteSaving
-  if (!noteDirty.value) return true
-  if (!focusPhoto.value || overview.value?.status !== 'PUBLISHED') return false
-  noteSaving = persistNote(focusPhoto.value.id, noteText.value)
-  try { return await noteSaving }
-  finally { noteSaving = null }
-}
-
-async function persistNote(photoId: string, text: string): Promise<boolean> {
-  status.value = 'Đang lưu ghi chú…'
-  const context = { analytics: overview.value?.analytics, cycle: overview.value?.currentCycle, actor_type: 'customer' as const, screen_name: 'guest_album' as const }
-  const expectedVersion = noteVersion.value
-  try {
-    const note = await $fetch<{ status: 'saved' | 'conflict'; version: number; body: string; changed: boolean; cycle: number }>(`${root}/notes/${photoId}`, { method: 'PUT', body: { text, expectedVersion } })
-    if (note.status === 'saved' && note.changed) trackAnalyticsEvent({ name: 'photo_note_saved', ...context, cycle: note.cycle })
-    if (overview.value?.currentCycle !== note.cycle) return true
-    if (focusPhoto.value?.id !== photoId) return true
-    noteVersion.value = note.version
-    noteSavedText.value = note.body
-    if (note.status === 'conflict') {
-      noteText.value = note.body
-      status.value = 'Ghi chú đã đổi ở thiết bị khác. Đã tải bản mới.'
-      return false
-    }
-    status.value = 'Đã lưu ghi chú'
-    return true
-  } catch (cause) {
-    if (overview.value?.currentCycle !== context.cycle) return false
-    status.value = cause instanceof Error ? cause.message : 'Lưu ghi chú thất bại'
-    return false
-  }
 }
 
 // Largest box with the photo's own ratio that fits the stage, so there are no letterbox bands.
@@ -459,8 +514,13 @@ function onStageTouchEnd(event: TouchEvent) {
 }
 
 function handleFocusKey(event: KeyboardEvent) {
-  if (!focusPhoto.value || downloadSheetOpen.value) return
-  if (event.key === 'Escape') { void closePhoto(); return }
+  // Safari ends composition before the keydown that closed it; 229 still marks that key as the IME's.
+  if (event.isComposing || event.keyCode === 229 || !focusPhoto.value || downloadSheetOpen.value) return
+  if (event.key === 'Escape') {
+    if (previewUrl.value) closePreview()
+    else void closePhoto()
+    return
+  }
   if (event.target instanceof HTMLElement && event.target.closest('textarea, input')) return
   if (event.key === 'ArrowRight') { event.preventDefault(); void step(1) }
   else if (event.key === 'ArrowLeft') { event.preventDefault(); void step(-1) }
@@ -474,7 +534,9 @@ watch(stageEl, element => {
 })
 
 watch(() => !!focusPhoto.value, open => { if (import.meta.client) document.documentElement.style.overflow = open ? 'hidden' : '' })
-watch(focusSelected, selected => { if (!selected) noteOpen.value = false })
+watch(focusSelected, selected => { if (!selected && !noteNeedsAttention.value) noteOpen.value = false })
+watch(noteNeedsAttention, needed => { if (needed) noteOpen.value = true })
+watch(() => overview.value?.currentCycle, () => { if (focusPhoto.value && !noteDirty.value) openNote(focusPhoto.value.id) })
 watch([selectedIds, selectionLoaded, () => overview.value?.download, () => overview.value?.status], () => {
   const album = overview.value
   if (!album || (album.status === 'PUBLISHED' && !selectionLoaded.value)) return
@@ -489,11 +551,6 @@ watch([selectedIds, selectionLoaded, () => overview.value?.download, () => overv
 watch([() => focusPhoto.value?.id ?? null, () => !!overview.value?.download?.canSingle], ([id, allowed]) => focusSingle(id, allowed))
 
 watch(focusIndex, index => { if (index >= 0 && index >= visiblePhotos.value.length - 3 && paged.hasMore.value && !paged.loading.value) void paged.loadMore() })
-
-watch(noteText, () => {
-  clearTimeout(noteSaveTimer)
-  if (noteDirty.value) noteSaveTimer = setTimeout(() => { void saveNote() }, 800)
-})
 
 watch(status, message => {
   clearTimeout(statusTimer)
@@ -568,8 +625,32 @@ function startInAppGate(): boolean {
   return true
 }
 
+// Sends the request in this tick, so it also works from `pagehide`.
+function flushNote() {
+  void noteDraft.flush()
+}
+
+function flushNoteWhenHidden() {
+  if (document.visibilityState === 'hidden') flushNote()
+}
+
+function warnUnsavedNote(event: BeforeUnloadEvent) {
+  if (noteDirty.value) event.preventDefault()
+}
+
+onBeforeRouteLeave(async () => {
+  if (await noteDraft.flush()) return true
+  return window.confirm('Ghi chú chưa được lưu. Rời trang và bỏ bản nháp?')
+})
+
 onMounted(() => {
+  albumPath = location.pathname
   window.addEventListener('keydown', handleFocusKey)
+  // Capture: runs ahead of Vue Router's own listener, so the entry is updated however soon the router reads it.
+  window.addEventListener('popstate', handlePopState, true)
+  window.addEventListener('pagehide', flushNote)
+  window.addEventListener('beforeunload', warnUnsavedNote)
+  document.addEventListener('visibilitychange', flushNoteWhenHidden)
   if (!startInAppGate()) void enter()
 })
 watch(galleryReady, ready => {
@@ -582,11 +663,15 @@ onBeforeUnmount(() => {
   active = false
   entryGeneration++
   if (pollTimer) clearInterval(pollTimer)
-  clearTimeout(noteSaveTimer)
+  noteDraft.close()
   clearTimeout(statusTimer)
   clearTimeout(intentTimer)
   document.removeEventListener('visibilitychange', revealInAppNotice)
   window.removeEventListener('keydown', handleFocusKey)
+  window.removeEventListener('popstate', handlePopState, true)
+  window.removeEventListener('pagehide', flushNote)
+  window.removeEventListener('beforeunload', warnUnsavedNote)
+  document.removeEventListener('visibilitychange', flushNoteWhenHidden)
   stageObserver?.disconnect()
   cancelPreloads()
   document.documentElement.style.overflow = ''
@@ -714,25 +799,19 @@ onBeforeUnmount(() => {
         </div>
         <p v-if="singleMessage" role="status" class="px-3 pb-3 text-center text-xs text-white/80">{{ singleMessage }}</p>
       </div>
-      <aside v-if="overview?.status === 'PUBLISHED'" class="shrink-0 rounded-t-2xl bg-white px-3 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] text-ink sm:max-h-none sm:w-80 sm:overflow-y-auto sm:rounded-none sm:p-5 lg:w-96" :class="noteOpen ? 'max-h-[45dvh] overflow-y-auto overscroll-contain' : ''">
+      <aside v-if="overview?.status === 'PUBLISHED' || noteUnsettled" class="shrink-0 rounded-t-2xl bg-white px-3 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] text-ink sm:max-h-none sm:w-80 sm:overflow-y-auto sm:rounded-none sm:p-5 lg:w-96" :class="noteOpen ? 'max-h-[45dvh] overflow-y-auto overscroll-contain' : ''">
         <div class="flex items-center gap-2 sm:block">
           <button type="button" class="focus-ring min-h-11 min-w-0 flex-1 rounded-full border text-base font-semibold transition-colors disabled:cursor-wait disabled:opacity-50 sm:min-h-12 sm:w-full" :class="focusSelected ? 'border-heart bg-heart text-white' : 'border-line-strong bg-white text-brand'" :aria-pressed="focusSelected" :disabled="!canSelect" @click="toggle(focusPhoto)">{{ focusSelected ? '♥ Đã chọn' : '♡ Chọn ảnh' }}</button>
-          <button v-if="focusSelected" type="button" class="focus-ring inline-flex min-h-11 max-w-[50%] shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-4 text-sm font-semibold text-brand sm:hidden" :aria-expanded="noteOpen" aria-controls="focus-note-panel" @click="toggleNote">
+          <button v-if="showNote" type="button" class="focus-ring inline-flex min-h-11 max-w-[50%] shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-4 text-sm font-semibold text-brand sm:hidden" :aria-expanded="noteOpen" aria-controls="focus-note-panel" @click="toggleNote">
             <span aria-hidden="true">{{ noteOpen ? '⌄' : '✎' }}</span>
             <span class="truncate"><span class="sr-only">Ghi chú: </span>{{ noteOpen ? 'Thu gọn' : notePreview || 'Ghi chú' }}</span>
-            <span v-if="noteLoadError" class="text-heart"><span aria-hidden="true">!</span><span class="sr-only">(lỗi tải)</span></span>
+            <span v-if="noteState === 'load-error'" class="text-heart"><span aria-hidden="true">!</span><span class="sr-only">(lỗi tải)</span></span>
+            <span v-else-if="noteNeedsAttention && !noteOpen" class="text-heart"><span aria-hidden="true">!</span><span class="sr-only">Ghi chú chưa được lưu</span></span>
           </button>
         </div>
         <div id="focus-note-panel" :class="noteOpen ? 'block' : 'hidden sm:block'">
-          <div v-if="focusSelected && noteLoading" role="status" aria-busy="true" aria-label="Đang tải ghi chú" class="mt-3 sm:mt-4">
-            <UiSkeleton class="h-4 w-32" />
-            <UiSkeleton class="mt-2 h-20 w-full rounded-xl sm:h-32" />
-            <span class="sr-only">Đang tải ghi chú…</span>
-          </div>
-          <label v-else-if="focusSelected" class="mt-3 block text-sm font-semibold sm:mt-4">Ghi chú chỉnh sửa<UiTextarea id="focus-note" v-model="noteText" :disabled="noteLoading || noteLoadError" maxlength="5000" rows="3" name="photo-note" class="mt-2 py-3 sm:min-h-36" placeholder="Bạn muốn chỉnh gì ở ảnh này?" /></label>
-          <p v-else-if="overview.joined" class="mt-3 text-sm text-muted">Chọn ảnh này để ghi chú cần chỉnh sửa.</p>
-          <UiButton v-if="noteLoadError && focusSelected" variant="secondary" size="sm" class="mt-3" @click="openPhoto(focusPhoto)">Thử tải lại ghi chú</UiButton>
-          <p v-if="focusSelected && !noteLoading && !status" class="mt-1 text-xs text-muted">Ghi chú tự lưu khi bạn gõ.</p>
+          <PhotoNotePanel v-if="showNote" :key="focusPhoto.id" v-model:text="noteText" :state="noteState" :conflict="noteConflict" :dirty="noteDirty" @retry="noteDraft.flush()" @reload="openNote(focusPhoto.id)" @discard="discardNote" @keep-mine="noteDraft.keepMine()" @use-theirs="noteDraft.useTheirs()" />
+          <p v-else-if="overview?.joined" class="mt-3 text-sm text-muted">Chọn ảnh này để ghi chú cần chỉnh sửa.</p>
         </div>
         <p role="status" aria-live="polite" :class="status ? 'mt-1 text-xs text-muted' : 'sr-only'">{{ status }}</p>
       </aside>
