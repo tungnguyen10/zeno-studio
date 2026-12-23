@@ -113,12 +113,22 @@ All skills live in the real `.agents/skills/` directory. Use the skill that matc
 | Cross-route shared state and stores | `pinia` |
 | Tailwind CSS v4 utilities, variants, and configuration | `tailwind-4-docs` |
 | Requested UI/accessibility/design review | `web-design-guidelines` |
+| Visual direction for a new page or a requested redesign | `frontend-design` |
+| Interaction and motion polish (press/hover states, popovers, transitions) | `emil-design-eng` |
+| Better Auth configuration, sessions, and email flows | `better-auth-best-practices` |
+| Writing and debugging Vitest tests | `vitest` |
+| Neon connections, branching, roles, query performance, and egress | `neon-postgres` |
+| Neon Functions and `neon.ts` (album expiry) | `neon-functions` |
 
 Version notes:
 
 - The installed `nuxt` skill says it is based on Nuxt 5.x. This repository uses Nuxt 4.6.1; confirm version-specific APIs against `nuxt4-patterns` and the installed package before applying them.
 - `tailwind-4-docs` can download a local snapshot of upstream Tailwind documentation that is source-available but not open-source. Do not run its snapshot initializer/refresh script unless the user explicitly accepts the license and download.
 - `web-design-guidelines` reviews against a bundled, SHA-pinned snapshot of the Vercel Web Interface Guidelines (`references/command.md`); it does not fetch rules from the network. Use it for relevant UI/a11y review work, not unrelated tasks.
+- `frontend-design` and `emil-design-eng` are subordinate to the existing `@theme` tokens and visual language; do not restyle existing screens unless asked. Their React/Motion examples are not a reason to add those packages.
+- `better-auth-best-practices` suggests `npx auth@latest migrate`/`generate`. Do not run them here; schema changes are numbered SQL files in `db/migrations/`.
+- The `vitest` skill is based on Vitest 5.1.0-beta.1; this repository uses 5.0.4, so confirm newer APIs against the installed package.
+- The Neon skills are generic; this repository's setup wins. Keep `pg` with numbered SQL migrations (no Drizzle) and Better Auth (not Neon Auth). Create the runtime database role as `README.md` describes (`LOGIN NOBYPASSRLS NOCREATEROLE` via SQL), not with `neon roles create`. Ask before any command that changes a Neon project (`neon deploy`, `neon config apply`, branch, role, or compute changes) or installs more Neon skills. Confirm newer `neon.ts` options against the installed `@neon/config`.
 - `@nuxt/ui`, VueUse, and Vue Test Utils are not installed. Do not use skills as evidence that a corresponding package exists or add a UI/runtime dependency without user approval.
 
 ## Do / Don't
