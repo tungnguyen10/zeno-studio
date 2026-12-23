@@ -126,3 +126,32 @@ test('moving between languages keeps the page, its input and its scroll position
   await push('/en/create')
   await expect.poll(() => new URL(page.url()).pathname).toBe('/create')
 })
+
+test.describe('when a dictionary has gone missing since the tab was opened', () => {
+  /** Opens the English home page, then blocks the Japanese dictionary until a new document is requested. */
+  async function openWithStaleDictionary(page: Page, baseURL: string) {
+    const stale = { blocked: true }
+    await mockApi(page)
+    await page.context().addCookies([{ name: 'zeno_lang_studio', value: 'ja', url: baseURL }])
+    await page.route(url => url.pathname.includes('/i18n/locales/ja/'), route => stale.blocked ? route.abort() : route.continue())
+    await page.goto('/')
+    await hydrated(page)
+    page.on('request', (request) => { if (request.isNavigationRequest()) stale.blocked = false })
+  }
+
+  test('a link loads the destination afresh in its language', async ({ page, baseURL }) => {
+    await openWithStaleDictionary(page, baseURL!)
+    await page.locator('footer a[href="/studio"]').click()
+    await expect(page).toHaveURL(/\/studio$/)
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ja')
+  })
+
+  test('a link still works when that reload was already tried', async ({ page, baseURL }) => {
+    await openWithStaleDictionary(page, baseURL!)
+    // The marker `reloadNuxtApp` leaves to stop a reload loop.
+    await page.evaluate(() => sessionStorage.setItem('nuxt:reload', JSON.stringify({ path: '/studio', expires: Date.now() + 60_000 })))
+    await page.locator('footer a[href="/studio"]').click()
+    await expect(page).toHaveURL(/\/studio$/)
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  })
+})

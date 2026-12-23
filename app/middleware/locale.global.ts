@@ -25,6 +25,25 @@ export default defineNuxtRouteMiddleware(async (to) => {
     preferred: navigator.languages,
     enabled,
   })
-  await load(next)
+  try {
+    await load(next)
+  } catch {
+    // Usually a tab left open across a deploy. The router would swallow a thrown error and leave the link dead.
+    if (!isLatest()) return
+    const marker = reloadMarker()
+    reloadNuxtApp({ path: to.fullPath })
+    // An unchanged marker means the reload was skipped as a likely loop: move on in the current language instead.
+    if (marker && marker === reloadMarker()) return
+    return abortNavigation()
+  }
   if (isLatest()) activate(next)
 })
+
+/** What `reloadNuxtApp` records about its last reload. */
+function reloadMarker(): string | null {
+  try {
+    return sessionStorage.getItem('nuxt:reload')
+  } catch {
+    return null
+  }
+}
