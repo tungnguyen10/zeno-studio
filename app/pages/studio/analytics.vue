@@ -14,21 +14,21 @@ const error = shallowRef('')
 let requestNumber = 0
 const preferredStudio = computed(() => typeof route.query.studio === 'string' ? route.query.studio : null)
 const requestedStudioAvailable = computed(() => !preferredStudio.value || store.studio?.id === preferredStudio.value)
-const format = new Intl.NumberFormat('vi-VN')
+const format = useLocaleFormat()
 const statusLabels: Record<string, string> = { DRAFT: 'Bản nháp', PUBLISHED: 'Đang chọn ảnh', FINALIZED: 'Đã chốt', DELIVERED: 'Đã bàn giao', EXPIRED: 'Hết hạn' }
 const metrics = computed(() => report.value ? [
   { label: 'Album đã tạo', value: report.value.albumsCreated, hint: 'Toàn bộ thao tác hợp lệ trong kỳ' },
   { label: 'Album xuất bản', value: report.value.albumsPublished },
-  { label: 'Lần chốt lựa chọn', value: report.value.selectionFinalized, hint: `${format.format(report.value.albumsFinalized)} album còn lưu có lần chốt trong kỳ` },
+  { label: 'Lần chốt lựa chọn', value: report.value.selectionFinalized, hint: `${format.number(report.value.albumsFinalized)} album còn lưu có lần chốt trong kỳ` },
   { label: 'Lượt mở gallery', value: report.value.galleryOpens, hint: galleryTrackingEnabled ? 'Lượt mở hợp lệ sau khi gallery tải; không phải số người' : 'Tạm tắt ghi nhận lượt mở; số cũ vẫn hiển thị' },
   { label: 'Lần đối chiếu file', value: report.value.fileMatchRuns, hint: 'Kết quả do công cụ trên máy báo cáo' },
-  { label: 'File khớp / thiếu / mơ hồ', value: report.value.matchedCount, hint: `${format.format(report.value.missingCount)} thiếu · ${format.format(report.value.ambiguousCount)} mơ hồ` },
+  { label: 'File khớp / thiếu / mơ hồ', value: report.value.matchedCount, hint: `${format.number(report.value.missingCount)} thiếu · ${format.number(report.value.ambiguousCount)} mơ hồ` },
 ] : [])
 const opensTrend = computed(() => report.value?.trend.map(item => ({ date: item.date, value: item.galleryOpens })) ?? [])
 const workflowTrend = computed(() => report.value?.trend.map(item => ({ date: item.date, value: item.albumsCreated + item.albumsPublished + item.selectionFinalized })) ?? [])
-const asOfLabel = computed(() => report.value ? new Intl.DateTimeFormat('vi-VN', {
+const asOfLabel = computed(() => report.value ? format.date(report.value.asOf, {
   dateStyle: 'short', timeStyle: 'short', timeZone: report.value.timezone,
-}).format(new Date(report.value.asOf)) : '')
+}) : '')
 
 async function load() {
   const studioId = store.studio?.id
@@ -99,10 +99,10 @@ watch([days, () => store.studio?.id, preferredStudio], () => {
                 <tbody><tr v-for="album in report.albums" :key="album.id" class="border-b border-line/60 last:border-0">
                   <th scope="row" class="max-w-52 truncate py-3 pr-3 font-medium" :title="album.title">{{ album.title }}</th>
                   <td class="py-3 pr-3">{{ statusLabels[album.status] ?? album.status }}</td>
-                  <td class="py-3 pr-3 text-right tabular-nums">{{ format.format(album.photoCount) }}</td>
-                  <td class="py-3 pr-3 text-right tabular-nums">{{ format.format(album.selectedCount) }}</td>
-                  <td class="py-3 pr-3 text-right tabular-nums">{{ format.format(album.noteCount) }}</td>
-                  <td class="py-3 text-right tabular-nums">{{ format.format(album.galleryOpens) }}</td>
+                  <td class="py-3 pr-3 text-right tabular-nums">{{ format.number(album.photoCount) }}</td>
+                  <td class="py-3 pr-3 text-right tabular-nums">{{ format.number(album.selectedCount) }}</td>
+                  <td class="py-3 pr-3 text-right tabular-nums">{{ format.number(album.noteCount) }}</td>
+                  <td class="py-3 text-right tabular-nums">{{ format.number(album.galleryOpens) }}</td>
                 </tr></tbody>
               </table>
             </div>

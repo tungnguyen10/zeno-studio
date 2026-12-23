@@ -1,3 +1,6 @@
+import { compareText } from '../i18n/format'
+import type { Locale } from '../i18n/locale'
+
 export type AlbumStatus = 'DRAFT' | 'PUBLISHED' | 'FINALIZED' | 'EXPIRED' | 'DELIVERED'
 export type AlbumFilter = 'all' | AlbumStatus
 export type AlbumSort = 'newest' | 'name' | 'expiry'
@@ -108,9 +111,9 @@ export function filterAlbums<T extends AlbumTiming & { title: string }>(albums: 
     (filter === 'all' || effectiveStatus(album, now) === filter) && (!needle || fold(album.title).includes(needle)))
 }
 
-export function sortAlbums<T extends AlbumTiming & { title: string }>(albums: ReadonlyArray<T>, sort: AlbumSort): T[] {
+export function sortAlbums<T extends AlbumTiming & { title: string }>(albums: ReadonlyArray<T>, sort: AlbumSort, locale: Locale): T[] {
   if (sort === 'newest') return [...albums]
   return [...albums].sort((a, b) => sort === 'name'
-    ? a.title.localeCompare(b.title, 'vi')
+    ? compareText(locale, a.title, b.title)
     : new Date(a.expiresAt).getTime() - new Date(b.expiresAt).getTime())
 }

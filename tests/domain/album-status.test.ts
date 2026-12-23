@@ -37,10 +37,16 @@ describe('album status', () => {
 
   it('sorts by name or nearest expiry without mutating newest-first order', () => {
     const albums = [album('Zebra', 'DRAFT', 8), album('Ánh', 'PUBLISHED', 2), album('Mai', 'DRAFT', 5)]
-    expect(sortAlbums(albums, 'newest').map(item => item.title)).toEqual(['Zebra', 'Ánh', 'Mai'])
-    expect(sortAlbums(albums, 'name').map(item => item.title)).toEqual(['Ánh', 'Mai', 'Zebra'])
-    expect(sortAlbums(albums, 'expiry').map(item => item.title)).toEqual(['Ánh', 'Mai', 'Zebra'])
+    expect(sortAlbums(albums, 'newest', 'vi').map(item => item.title)).toEqual(['Zebra', 'Ánh', 'Mai'])
+    expect(sortAlbums(albums, 'name', 'vi').map(item => item.title)).toEqual(['Ánh', 'Mai', 'Zebra'])
+    expect(sortAlbums(albums, 'expiry', 'vi').map(item => item.title)).toEqual(['Ánh', 'Mai', 'Zebra'])
     expect(albums[0]?.title).toBe('Zebra')
+  })
+
+  it('sorts names by the rules of the given language', () => {
+    const albums = [album('Đa', 'DRAFT'), album('Dz', 'DRAFT')]
+    expect(sortAlbums(albums, 'name', 'vi').map(item => item.title)).toEqual(['Dz', 'Đa'])
+    expect(sortAlbums(albums, 'name', 'en').map(item => item.title)).toEqual(['Đa', 'Dz'])
   })
 
 })
