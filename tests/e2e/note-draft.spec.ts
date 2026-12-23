@@ -11,7 +11,9 @@ const SAVE_ERROR = 'Chưa lưu được ghi chú. Nội dung bạn gõ vẫn cò
 type NoteBody = { text: string; expectedVersion: number; expectedCycle?: number }
 
 /** A stateful album: two photos, a selection cycle and version-checked notes. Tests mutate it to act as the server. */
-async function mockAlbum(page: Page, selected: string[] = [photoA, photoB]) {
+async function mockAlbum(page: Page, selected: string[] = [photoA, photoB], fillers = 0) {
+  const ids = [photoA, photoB, ...Array.from({ length: fillers }, (_, index) => `44444444-4444-4444-8444-${String(index).padStart(12, '0')}`)]
+  ids.slice(2).forEach((id, index) => { names[id] = `F${index}.jpg` })
   const server = {
     status: 'PUBLISHED',
     cycle: 1,
@@ -21,6 +23,8 @@ async function mockAlbum(page: Page, selected: string[] = [photoA, photoB]) {
     noteReadFails: false,
     notePutStatus: 200,
     noteDelay: 0,
+    /** Holds every note write until it resolves. */
+    noteGate: Promise.resolve(),
     selectDelay: 0,
     /** Writes in the order the server starts and finishes them. */
     log: [] as string[],
@@ -37,7 +41,7 @@ async function mockAlbum(page: Page, selected: string[] = [photoA, photoB]) {
       id: albumId, title: 'Album ghi chú', status: server.status, currentCycle: server.cycle, expiresAt: '2030-01-01T00:00:00Z', joined: true, canJoin: false,
       settings: { limitKind: 'unlimited', limitMin: null, limitMax: null },
     } })
-    if (path.endsWith('/photos')) return json({ items: [photoA, photoB].map((id, index) => ({ id, sourceFileId: `drive-${index}`, filename: names[id], width: 800, height: 1000, status: 'READY', sortOrder: index, selected: server.selected.has(id) })), nextCursor: null, total: 2, selectedCount: server.selected.size })
+    if (path.endsWith('/photos')) return json({ items: ids.map((id, index) => ({ id, sourceFileId: `drive-${index}`, filename: names[id], width: 800, height: 1000, status: 'READY', sortOrder: index, selected: server.selected.has(id) })), nextCursor: null, total: ids.length, selectedCount: server.selected.size })
     if (path.endsWith('/selection')) return json({ version: server.selectionVersion, selectedPhotoIds: [...server.selected] })
     const id = path.split('/').pop()!
     if (path.includes('/selection/')) {
@@ -55,6 +59,7 @@ async function mockAlbum(page: Page, selected: string[] = [photoA, photoB]) {
       server.notePuts.push({ photoId: id, ...body })
       server.log.push('note start')
       await wait(server.noteDelay)
+      await server.noteGate
       const note = server.notes[id]!
       server.log.push('note end')
       if (server.notePutStatus !== 200) return json({ statusMessage: 'Note failed' }, server.notePutStatus)
@@ -208,8 +213,9 @@ test('a note typed right after selecting waits for the selection request', async
   expect(server.notes[photoA]!.body).toBe('Chỉnh sáng')
 })
 
-test('finalizing during typing keeps the draft readable and copyable', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+test('finalizing during typing keeps the draft readable and copyable', async ({ page, context, browserName }) => {
+  // Only Chromium can grant clipboard access, so only there can the copied text be read back.
+  if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const server = await mockAlbum(page)
   await openNote(page)
   server.notePutStatus = 409
@@ -222,7 +228,7 @@ test('finalizing during typing keeps the draft readable and copyable', async ({ 
 
   await page.getByRole('button', { name: 'Sao chép' }).click()
   await expect(page.getByText('Đã sao chép ghi chú.')).toBeVisible()
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Chỉnh sáng')
+  if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Chỉnh sáng')
   await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('blocked')) })
   await page.getByRole('button', { name: 'Sao chép' }).click()
   await expect(page.getByText('Không sao chép được. Hãy giữ vào phần chữ đang được chọn để sao chép.')).toBeVisible()
@@ -274,4 +280,266 @@ test('a long conflict fits a 360 px screen', async ({ page }) => {
   expect(await page.getByRole('complementary').evaluate(element => element.scrollWidth <= element.clientWidth && document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.getByRole('button', { name: 'Dùng bản kia' }).click()
   await expect(noteField(page)).toHaveValue('b'.repeat(5000))
+})
+
+const albumUrl = `/album/${albumId}?token=test-token`
+const previousPage = '/tools/file-filter'
+const onAlbum = (page: Page) => expect(page).toHaveURL(new RegExp(`/album/${albumId}\\?token=test-token$`))
+
+/** A page to go back to, then the album with one photo open and its note ready. */
+async function openFromPreviousPage(page: Page) {
+  await page.goto(previousPage)
+  await page.goto(albumUrl)
+  await page.getByRole('button', { name: 'Mở ảnh A.jpg' }).click()
+  await expect(noteField(page)).toBeEditable()
+}
+
+/** True when a reload or tab close would be held back by the browser's warning. */
+const warnsOnUnload = (page: Page) => page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))
+
+/** Scrolls the 22-photo mobile gallery to its end, where the last tile is below the first screen. */
+async function scrollToLastPhoto(page: Page) {
+  const tile = page.getByRole('button', { name: 'Mở ảnh F19.jpg' })
+  await expect(async () => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await expect(tile).toBeInViewport({ timeout: 500 })
+  }).toPass()
+  await tile.scrollIntoViewIfNeeded()
+  const scrollY = await page.evaluate(() => window.scrollY)
+  expect(scrollY).toBeGreaterThan(640)
+  return { tile, scrollY }
+}
+
+test('Back closes the photo, keeps the album open, URL and scroll position', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await mockAlbum(page, [photoA, photoB], 20)
+  await page.goto(albumUrl)
+  await expect(page.getByRole('button', { name: 'Mở ảnh A.jpg' })).toBeVisible()
+  // Switching apps makes Vue Router store this position on the album entry; it must not be restored later.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  const { tile, scrollY } = await scrollToLastPhoto(page)
+  // From the keyboard: Safari does not focus a clicked button, so only this leaves a focus to restore there.
+  await tile.press('Enter')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  expect(await page.evaluate(() => history.state)).toMatchObject({ zenoViewer: true, current: albumUrl })
+
+  await page.goBack()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await onAlbum(page)
+  await page.waitForTimeout(300)
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY)
+  await expect(tile).toBeFocused()
+})
+
+test('Back within 300 ms of typing saves the note', async ({ page }) => {
+  const server = await mockAlbum(page)
+  await openFromPreviousPage(page)
+  await noteField(page).fill('Chỉnh sáng')
+  await page.goBack()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await onAlbum(page)
+  expect(server.notes[photoA]!.body).toBe('Chỉnh sáng')
+  expect(server.notePuts).toHaveLength(1)
+})
+
+test('Back with a failing save keeps the photo and text, and works again after Thử lại', async ({ page }) => {
+  const server = await mockAlbum(page)
+  server.notePutStatus = 500
+  await openFromPreviousPage(page)
+  await noteField(page).fill('Chỉnh sáng')
+  await page.goBack()
+  await expect(page.getByRole('alert').filter({ hasText: SAVE_ERROR })).toBeVisible()
+  await page.goBack()
+  await expect(dialog(page, photoA)).toBeVisible()
+  await expect(noteField(page)).toHaveValue('Chỉnh sáng')
+  await onAlbum(page)
+
+  server.notePutStatus = 200
+  await page.getByRole('button', { name: 'Thử lại' }).click()
+  await expect(page.getByText('Đã lưu ghi chú')).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await onAlbum(page)
+})
+
+test('one Back leaves the viewer after moving through several photos', async ({ page }) => {
+  await mockAlbum(page)
+  await openFromPreviousPage(page)
+  const length = await page.evaluate(() => history.length)
+  await page.getByRole('button', { name: 'Ảnh tiếp theo' }).click()
+  await expect(dialog(page, photoB)).toBeVisible()
+  await page.getByRole('button', { name: 'Ảnh trước' }).click()
+  await expect(dialog(page, photoA)).toBeVisible()
+  await page.getByRole('button', { name: 'Ảnh tiếp theo' }).click()
+  await expect(dialog(page, photoB)).toBeVisible()
+  expect(await page.evaluate(() => history.length)).toBe(length)
+  await page.goBack()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await onAlbum(page)
+})
+
+test('closing with ✕ leaves no extra history entry', async ({ page }) => {
+  await mockAlbum(page)
+  await openFromPreviousPage(page)
+  await page.getByRole('button', { name: 'Đóng ảnh' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Mở ảnh A.jpg' }).click()
+  await page.getByRole('button', { name: 'Đóng ảnh' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await onAlbum(page)
+  await page.goBack()
+  await expect(page).toHaveURL(new RegExp(`${previousPage}$`))
+})
+
+test('repeated Back, Escape and ✕ during a save close the photo once', async ({ page }) => {
+  await page.addInitScript(() => {
+    const back = history.back.bind(history)
+    const counted = window as unknown as { backCalls: number }
+    counted.backCalls = 0
+    history.back = () => { counted.backCalls++; back() }
+  })
+  const server = await mockAlbum(page)
+  let releaseNote = () => {}
+  server.noteGate = new Promise<void>(resolve => { releaseNote = resolve })
+  await openFromPreviousPage(page)
+  await noteField(page).fill('Chỉnh sáng')
+  const close = page.getByRole('button', { name: 'Đóng ảnh' })
+  await close.click()
+  await close.click()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  // Spaced like quick human presses: the browser must register the re-added entry before it can go back from it.
+  for (let press = 0; press < 3; press++) {
+    await page.goBack()
+    await page.waitForTimeout(100)
+  }
+  await expect(dialog(page, photoA)).toBeVisible()
+  await onAlbum(page)
+  releaseNote()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.waitForTimeout(500)
+  await onAlbum(page)
+  expect(await page.evaluate(() => (window as unknown as { backCalls: number }).backCalls)).toBe(1)
+  expect(server.notePuts).toHaveLength(1)
+  await page.goBack()
+  await expect(page).toHaveURL(new RegExp(`${previousPage}$`))
+})
+
+test('Back still closes a photo opened after a reload of the viewer', async ({ page }) => {
+  await mockAlbum(page)
+  await openFromPreviousPage(page)
+  await page.reload()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Mở ảnh A.jpg' }).click()
+  await expect(dialog(page, photoA)).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await onAlbum(page)
+})
+
+test('closing a photo opened after a reload of the viewer keeps the scroll position', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await mockAlbum(page, [photoA, photoB], 20)
+  await openFromPreviousPage(page)
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Mở ảnh A.jpg' })).toBeVisible()
+  const { tile, scrollY } = await scrollToLastPhoto(page)
+  await tile.click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('button', { name: 'Đóng ảnh' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.waitForTimeout(300)
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY)
+})
+
+for (const exit of ['visibilitychange', 'pagehide']) {
+  test(`${exit} sends the unsaved note without waiting for autosave`, async ({ page }) => {
+    const server = await mockAlbum(page)
+    await openNote(page)
+    await noteField(page).fill('Chỉnh sáng')
+    await page.evaluate(type => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+      ;(type === 'pagehide' ? window : document).dispatchEvent(new Event(type))
+    }, exit)
+    await expect.poll(() => server.notePuts.length, { timeout: 500, intervals: [20] }).toBe(1)
+  })
+}
+
+test('leaving the page sends the unsaved note', async ({ page }) => {
+  // Chromium's Playwright routes never see a `keepalive` request made during unload, so record the call in the page.
+  await page.addInitScript(() => {
+    const send = window.fetch.bind(window)
+    window.fetch = (input, init) => {
+      if (init?.method === 'PUT' && String(input).includes('/notes/')) sessionStorage.setItem('test-note-put', JSON.stringify({ keepalive: init.keepalive, body: JSON.parse(String(init.body)) }))
+      return send(input, init)
+    }
+  })
+  const server = await mockAlbum(page)
+  await openNote(page)
+  const prompts: string[] = []
+  page.on('dialog', prompt => { prompts.push(prompt.type()); void prompt.accept() })
+  await noteField(page).fill('Chỉnh sáng')
+  expect(await page.evaluate(() => sessionStorage.getItem('test-note-put'))).toBeNull()
+  await page.goto(previousPage)
+  expect(prompts).toEqual(['beforeunload'])
+  expect(JSON.parse(await page.evaluate(() => sessionStorage.getItem('test-note-put') ?? 'null'))).toMatchObject({ keepalive: true, body: { text: 'Chỉnh sáng', expectedVersion: 0, expectedCycle: 1 } })
+})
+
+test('warns before unload only while text is unsaved', async ({ page }) => {
+  const server = await mockAlbum(page)
+  server.notePutStatus = 500
+  await openNote(page)
+  expect(await warnsOnUnload(page)).toBe(false)
+  await noteField(page).fill('Chỉnh sáng')
+  expect(await warnsOnUnload(page)).toBe(true)
+  await expect(page.getByText(SAVE_ERROR)).toBeVisible()
+  expect(await warnsOnUnload(page)).toBe(true)
+  server.notePutStatus = 200
+  await page.getByRole('button', { name: 'Thử lại' }).click()
+  await expect(page.getByText('Đã lưu ghi chú')).toBeVisible()
+  expect(await warnsOnUnload(page)).toBe(false)
+})
+
+test('going back past the album with an unsaved note asks first', async ({ page }) => {
+  const server = await mockAlbum(page)
+  server.notePutStatus = 500
+  await page.goto(previousPage)
+  await page.waitForFunction(() => (document.querySelector('#__nuxt') as any)?.__vue_app__ && !(window as any).useNuxtApp?.().isHydrating)
+  await page.waitForLoadState('networkidle')
+  await page.evaluate(url => (document.querySelector('#__nuxt') as any).__vue_app__.config.globalProperties.$router.push(url), albumUrl)
+  await page.getByRole('button', { name: 'Mở ảnh A.jpg' }).click()
+  await noteField(page).fill('Chỉnh sáng')
+  await expect(page.getByText(SAVE_ERROR)).toBeVisible()
+
+  const asked: string[] = []
+  let leave = false
+  page.on('dialog', prompt => { asked.push(prompt.message()); void (leave ? prompt.accept() : prompt.dismiss()) })
+  await page.evaluate(() => history.go(-2))
+  await expect.poll(() => asked).toEqual(['Ghi chú chưa được lưu. Rời trang và bỏ bản nháp?'])
+  await onAlbum(page)
+  await expect(noteField(page)).toHaveValue('Chỉnh sáng')
+  // The viewer entry is back, so a single Back still stays on the photo.
+  await expect.poll(() => page.evaluate(() => history.state.zenoViewer)).toBe(true)
+  await page.goBack()
+  await expect(dialog(page, photoA)).toBeVisible()
+  await onAlbum(page)
+  expect(asked).toHaveLength(1)
+
+  leave = true
+  await page.evaluate(() => history.go(-2))
+  await expect(page).toHaveURL(new RegExp(`${previousPage}$`))
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('Escape during IME composition does not close the photo', async ({ page }) => {
+  await mockAlbum(page)
+  await openNote(page)
+  await noteField(page).evaluate(field => field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true })))
+  await page.waitForTimeout(300)
+  await expect(dialog(page, photoA)).toBeVisible()
+  await noteField(page).press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })

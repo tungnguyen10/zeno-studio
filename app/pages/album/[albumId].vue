@@ -77,6 +77,10 @@ let pollTimer: ReturnType<typeof setInterval> | undefined
 let stageObserver: ResizeObserver | undefined
 let returnFocus: HTMLElement | null = null
 let navigating = false
+// The viewer owns one history entry on top of the album's, so that Back closes the photo.
+let albumPath = ''
+let closePending = false // waiting for the note to be saved
+let backPending = false // `history.back()` is called and its `popstate` has not arrived
 let touchStart: { x: number; y: number } | null = null
 let lastTap = 0
 let lastTouchEnd = 0
@@ -336,6 +340,9 @@ function openPhoto(photo: Photo) {
   if (!focusPhoto.value && import.meta.client) {
     navigationDirection = 1
     returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    backPending = false
+    // A reload while the viewer was open leaves its entry behind; reuse it.
+    if (!history.state?.zenoViewer) pushViewerEntry()
     focusPhoto.value = photo
     void nextTick(() => focusCloseButton.value?.focus())
   }
@@ -348,9 +355,40 @@ function openPhoto(photo: Photo) {
   openNote(photo.id)
 }
 
-// `open` and `close` drop the draft, so leaving the photo waits for `flush` to succeed.
+// Vue Router keeps its own fields in `history.state`; they are copied so it sees the same album entry.
+function pushViewerEntry() {
+  history.pushState({ ...history.state, zenoViewer: true }, '')
+}
+
+// ✕ and Escape end here too: the viewer is only hidden once `popstate` reports that its entry is gone.
 async function closePhoto() {
-  if (!await noteDraft.flush()) { noteOpen.value = true; return }
+  if (!focusPhoto.value || closePending || backPending) return
+  closePending = true
+  const saved = await noteDraft.flush()
+  closePending = false
+  // The page may have been left while the note was being saved.
+  if (!active || location.pathname !== albumPath) return
+  if (!saved) { noteOpen.value = true; return }
+  backPending = true
+  history.back()
+}
+
+function handlePopState() {
+  backPending = false
+  // Leaving the album is for the route leave guard.
+  if (location.pathname !== albumPath) return
+  // Vue Router scrolls next, to the position stored on this entry or else to the top. The gallery has not changed, so store where it is.
+  history.replaceState({ ...history.state, scroll: { left: window.scrollX, top: window.scrollY } }, '')
+  if (!focusPhoto.value || history.state?.zenoViewer) return
+  // A running save can leave more to send even when the text looks saved.
+  if (noteDirty.value || noteState.value === 'saving') {
+    pushViewerEntry()
+    void closePhoto()
+  } else hideViewer()
+}
+
+// `open` and `close` drop the draft, so this only runs once nothing is left to save.
+function hideViewer() {
   noteDraft.close()
   focusPhoto.value = null
   cancelPreloads()
@@ -449,7 +487,7 @@ function onStageTouchEnd(event: TouchEvent) {
 }
 
 function handleFocusKey(event: KeyboardEvent) {
-  if (!focusPhoto.value || downloadSheetOpen.value) return
+  if (event.isComposing || !focusPhoto.value || downloadSheetOpen.value) return
   if (event.key === 'Escape') { void closePhoto(); return }
   if (event.target instanceof HTMLElement && event.target.closest('textarea, input')) return
   if (event.key === 'ArrowRight') { event.preventDefault(); void step(1) }
@@ -555,8 +593,32 @@ function startInAppGate(): boolean {
   return true
 }
 
+// Sends the request in this tick, so it also works from `pagehide`.
+function flushNote() {
+  void noteDraft.flush()
+}
+
+function flushNoteWhenHidden() {
+  if (document.visibilityState === 'hidden') flushNote()
+}
+
+function warnUnsavedNote(event: BeforeUnloadEvent) {
+  if (noteDirty.value) event.preventDefault()
+}
+
+onBeforeRouteLeave(async () => {
+  if (await noteDraft.flush()) return true
+  return window.confirm('Ghi chú chưa được lưu. Rời trang và bỏ bản nháp?')
+})
+
 onMounted(() => {
+  albumPath = location.pathname
   window.addEventListener('keydown', handleFocusKey)
+  // Capture: runs ahead of Vue Router's own listener, so the entry is updated however soon the router reads it.
+  window.addEventListener('popstate', handlePopState, true)
+  window.addEventListener('pagehide', flushNote)
+  window.addEventListener('beforeunload', warnUnsavedNote)
+  document.addEventListener('visibilitychange', flushNoteWhenHidden)
   if (!startInAppGate()) void enter()
 })
 watch(galleryReady, ready => {
@@ -574,6 +636,10 @@ onBeforeUnmount(() => {
   clearTimeout(intentTimer)
   document.removeEventListener('visibilitychange', revealInAppNotice)
   window.removeEventListener('keydown', handleFocusKey)
+  window.removeEventListener('popstate', handlePopState, true)
+  window.removeEventListener('pagehide', flushNote)
+  window.removeEventListener('beforeunload', warnUnsavedNote)
+  document.removeEventListener('visibilitychange', flushNoteWhenHidden)
   stageObserver?.disconnect()
   cancelPreloads()
   document.documentElement.style.overflow = ''
