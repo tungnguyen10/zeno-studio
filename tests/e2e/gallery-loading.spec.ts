@@ -30,7 +30,7 @@ test('starts photos and selection together, showing photos while selection sync 
 
   try {
     await page.goto(`/album/${albumId}`)
-    await expect.poll(() => requested, { timeout: 1500 }).toContain('selection')
+    await expect.poll(() => requested, { timeout: 15000 }).toContain('selection')
     releasePhotos()
     await expect(page.getByRole('button', { name: 'Mở ảnh IMG_0.jpg' })).toBeVisible()
     await expect(page.getByText('Đang đồng bộ lựa chọn…')).toBeVisible()

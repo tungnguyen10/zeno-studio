@@ -170,4 +170,22 @@ describe('selection workflow', () => {
     expect(results.find(item => item.photoId === photos[0]!.id)?.notes).toEqual([])
     expect(results.find(item => item.photoId === photos[1]!.id)?.notes).toEqual([{ text: 'Chỉnh da' }])
   })
+
+  it('rejects a note written for an earlier selection cycle', async () => {
+    const studio = await ensureStudio(pool, 'cycle-owner', 'Cycle Studio')
+    const album = await createAlbum(pool, source, { studioId: studio.id, userId: 'cycle-owner', title: 'Cycles', folderUrl: 'https://drive.google.com/drive/folders/foldercycle', expiresInDays: 15, limit: { kind: 'unlimited' } })
+    const { customerToken } = await publishAlbum(pool, studio.id, 'cycle-owner', album.id)
+    const access = (await resolveAlbumAccess(pool, (await joinAlbum(pool, (await resolveAlbumAccess(pool, customerToken))!)).token))!
+    const photoId = (await listAlbumPhotos(pool, access)).items[0]!.id
+    await setPhotoSelection(pool, access, photoId, true, 0)
+    const bodyBefore = 'Chỉnh sáng'
+    const { version } = await savePhotoNote(pool, access, photoId, bodyBefore, 0, 1)
+    await finalizeStudioSelection(pool, studio.id, 'cycle-owner', album.id)
+    await reopenStudioSelection(pool, studio.id, 'cycle-owner', album.id)
+    expect(await savePhotoNote(pool, access, photoId, 'Nháp vòng cũ', version, 1))
+      .toEqual({ status: 'stale_cycle', cycle: 2, changed: false, version: 0, body: '' })
+    expect(await getPhotoNote(pool, access, photoId)).toEqual({ body: bodyBefore, version })
+    expect(await savePhotoNote(pool, access, photoId, 'Vòng mới', version, 2)).toMatchObject({ status: 'saved', cycle: 2 })
+    expect(await savePhotoNote(pool, access, photoId, 'Trang cũ', version + 1)).toMatchObject({ status: 'saved' })
+  })
 })
