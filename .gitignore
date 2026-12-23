@@ -31,3 +31,6 @@ playwright-report
 # Local agent previews and isolated worktrees
 .superpowers/
 .worktrees/
+
+# graphify knowledge graph output
+graphify-out/
