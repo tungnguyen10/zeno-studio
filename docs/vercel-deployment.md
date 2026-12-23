@@ -42,6 +42,20 @@ Thay đổi ngày 26/10/2026 thêm migration 021–023 cho cài đặt tải, RL
 
 Gate Neon test branch tạm ngày 26/10 đã đạt: migration 021–023, SHA-256 của 6 ảnh JPEG qua tải đơn/ZIP, quyền mặc định/thu hồi, plan 326 ảnh thành 49 phần và smoke HTTP gallery cũ. Branch thử đã xóa. Folder này chưa có PNG/HEIC, resource key, tên Unicode/trùng hay ảnh lớn trên 96 MiB; các fixture đó cần bổ sung trước nghiệm thu toàn bộ.
 
+## Ngôn ngữ (`NUXT_PUBLIC_LOCALES`)
+
+Biến liệt kê ngôn ngữ đang bật; ngôn ngữ đầu tiên là mặc định.
+
+| `NUXT_PUBLIC_LOCALES` | `/` | `/vi` | `/ja` | Bộ chọn ngôn ngữ |
+| --- | --- | --- | --- | --- |
+| Không đặt, hoặc `vi` | Tiếng Việt như trước | 302 về `/` | 404 | Ẩn |
+| `en,vi,ja` | Tiếng Anh | Tiếng Việt | Tiếng Nhật | Hiện |
+| `en,vi` | Tiếng Anh | Tiếng Việt | 404 | Hiện, không có tiếng Nhật |
+
+Production giữ `vi` (hoặc không đặt) đến ngày phát hành V2; Preview dùng `en,vi,ja`. Việc đặt biến trên Vercel là thay đổi riêng, cần chủ dự án duyệt; chưa thực hiện.
+
+**Cảnh báo:** sau khi phát hành, quay lại `vi` làm hỏng các URL `/vi` và `/ja` đã được lập chỉ mục (`/vi` chỉ còn chuyển tạm về `/`, `/ja` trả 404).
+
 ## Đưa repo lên preview
 
 1. Local repo đã được liên kết với project đã có bằng `vercel link --yes --team zenocorp --project prj_eq7G3KN4ClM2zsTG9uDHMqQTvy7T`; `.vercel/project.json` trỏ đúng ID và thư mục này đã được Git bỏ qua. Nếu cần triển khai tự động theo commit, kết nối đúng Git repository trong dashboard; thao tác đó cấp quyền đọc repo cho Vercel.

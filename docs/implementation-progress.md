@@ -63,3 +63,16 @@ Theo [đặc tả homepage V4](./homepage-v4-spec.md). Đã có trên branch `fe
 - **Thay đổi component sản phẩm:** `SelectionIsland` thêm hai prop tùy chọn `compactFilter` và `downloadDisabled`; mặc định giữ nguyên hành vi trang album.
 
 Kiểm chứng tại máy: Vitest 62 file/330 test, `npm run typecheck`, `npm run build` đạt; `tests/e2e/homepage-demo.spec.ts` 16/16 trên Chromium và mobile-chrome (Pixel 7); toàn bộ E2E Chromium 139 đạt, 51 bỏ qua theo cấu hình analytics. Chưa chạy WebKit, Safari iOS/Chrome Android thật, chưa đo Lighthouse/FPS và chưa audit accessibility toàn diện. Nút tim trong khung điện thoại đo được khoảng 37 CSS px ở viewport 390px do scale (đạt mức 24px của WCAG 2.5.8, dưới 44px); cần kiểm lại trên thiết bị thật.
+
+## Nền đa ngôn ngữ (V2, PR 1) — 24/12/2026
+
+Theo [đặc tả V2](./superpowers/specs/2026-12-23-v2-i18n-ui-design.md) và [plan](./superpowers/plans/2026-12-23-i18n-foundation.md). Đã có trên branch `feat/i18n-foundation`, chưa deploy; chưa đặt `NUXT_PUBLIC_LOCALES` trên Vercel.
+
+- **Đã chạy được:** quy tắc chọn ngôn ngữ, từ điển en/vi/ja, đường dẫn `/vi` và `/ja` cho `/`, `/create`, `/tools/file-filter`, bộ chọn và gợi ý ngôn ngữ, cookie studio/khách, `hreflang` và sitemap, định dạng ngày/số theo ngôn ngữ. Không đặt biến thì chạy `vi`.
+- **Chưa dịch:** nội dung trang, tiêu đề/mô tả trang, lỗi API, `llms.txt` và gallery khách. Ở chế độ `en,vi,ja` mới dịch header, footer, bộ chọn và gợi ý; phần còn lại vẫn là tiếng Việt. Tiếng Nhật chưa có người duyệt.
+
+Kiểm chứng tại máy ngày 24/12: `npm ci`, `npm run typecheck`, `npm run build` đạt; Vitest 70 file/418 test đạt; E2E Chromium 216 đạt, 51 bỏ qua; `test:e2e:i18n` Chromium 36/36; `test:e2e:analytics` 51 đạt, 1 bỏ qua. Build `node-server` chạy với biến không đặt, `en,vi,ja` và `en,vi` trả đúng `lang`, chuyển hướng và 404.
+
+- **Còn lỗi:** `test:e2e:i18n` WebKit **35/36** (hai lượt cùng lỗi), bài đổi ngôn ngữ từ menu tài khoản studio. WebKit không đặt focus vào nút khi bấm chuột, nên sau khi mở danh sách ngôn ngữ, phím Esc đóng cả menu thay vì chỉ danh sách. Thao tác bằng bàn phím đúng. Chưa sửa; chưa thử trên Safari thật.
+- **Hiệu năng:** benchmark gallery (dev server, mạng giả lập, median 3 lượt) ảnh đầu mobile 867 → 872 ms, desktop 841 → 843 ms; số request và byte ảnh không đổi. JavaScript tải ban đầu (entry và import tĩnh, gzip) tăng từ 89.920 lên 119.385 byte (+29,5 kB), kể cả khi chỉ bật `vi`; riêng file entry 34.023 → 62.643 byte.
+- Chưa chạy: `mobile-chrome`, kiểm trên thiết bị thật và các bài live Neon/Drive.
