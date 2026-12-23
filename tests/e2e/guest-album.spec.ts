@@ -17,6 +17,7 @@ test('creates a published guest album and shows separate customer and admin link
   await page.goto('/')
   await page.getByRole('link', { name: /Tạo album nhanh/ }).first().click()
   await expect(page.getByRole('button', { name: 'Tạo và xuất bản album' })).toBeEnabled()
+  await expect(page.getByText('Tạo xong bạn nhận 2 link: link quản trị bí mật và link gửi khách. Hãy lưu link quản trị trước, vì mất là không lấy lại được.').filter({ visible: true })).toBeVisible()
   await page.getByLabel('Tên album').fill('Album khách')
   await page.getByLabel('Link folder Drive').fill('https://drive.google.com/drive/folders/folder123')
   await page.getByRole('checkbox', { name: 'Không giới hạn' }).uncheck()

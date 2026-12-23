@@ -24,7 +24,7 @@ const adminLink = ref('')
 const createdTitle = ref('')
 const createdAnalytics = ref<AnalyticsIdentity>()
 const resultSection = ref<HTMLElement>()
-const afterCreate = 'Tạo xong bạn nhận 2 link: link gửi khách và link quản trị bí mật — hãy lưu link quản trị, vì không lấy lại được nếu mất.'
+const afterCreate = 'Tạo xong bạn nhận 2 link: link quản trị bí mật và link gửi khách. Hãy lưu link quản trị trước, vì mất là không lấy lại được.'
 onMounted(() => { hydrated.value = true; trackAnalyticsEvent({ name: 'album_creation_started', creation_flow: 'guest', actor_type: 'guest_admin', screen_name: 'album_create', entry_point: 'quick_create_page' }) })
 
 async function create() {
