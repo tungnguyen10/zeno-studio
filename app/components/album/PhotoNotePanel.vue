@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type { NoteDraftState } from '~/composables/useNoteDraft'
 
 const text = defineModel<string>('text', { required: true })
@@ -23,6 +23,27 @@ const progress = computed(() => {
 })
 
 watch([text, () => props.state], () => { copyMessage.value = '' })
+
+// The conflict view replaces the textarea. Focus follows it there and back, only if it was in the textarea.
+const conflictView = ref<HTMLElement | null>(null)
+let tookFocus = false
+watch(() => props.state, async (state, previous) => {
+  // Runs before the re-render, so the textarea is still there to be asked.
+  if (state === 'conflict') {
+    tookFocus = document.activeElement === root.value?.querySelector('textarea')
+    if (!tookFocus) return
+    await nextTick()
+    conflictView.value?.focus()
+  } else if (previous === 'conflict' && tookFocus) {
+    await nextTick()
+    root.value?.querySelector('textarea')?.focus()
+  }
+})
+
+// `v-model` waits for an IME to finish, but the draft has to hold the word being composed too.
+function takeInput(event: Event) {
+  text.value = (event.target as HTMLTextAreaElement).value
+}
 
 async function copy() {
   try {
@@ -48,7 +69,7 @@ async function copy() {
       <p role="alert" class="text-sm text-danger">Không tải được ghi chú. Vui lòng thử lại.</p>
       <UiButton variant="secondary" size="sm" class="mt-3" @click="$emit('reload')">Thử tải lại ghi chú</UiButton>
     </template>
-    <template v-else-if="state === 'conflict'">
+    <div v-else-if="state === 'conflict'" ref="conflictView" tabindex="-1" class="focus-ring rounded-xl">
       <p role="alert" class="text-sm font-semibold">Ghi chú này vừa được sửa ở thiết bị khác</p>
       <template v-for="version in versions" :key="version.label">
         <p aria-hidden="true" class="mt-3 text-xs font-semibold text-muted">{{ version.label }}</p>
@@ -58,9 +79,9 @@ async function copy() {
         <UiButton size="sm" @click="$emit('keep-mine')">Dùng bản của tôi</UiButton>
         <UiButton variant="secondary" size="sm" @click="$emit('use-theirs')">Dùng bản kia</UiButton>
       </div>
-    </template>
+    </div>
     <template v-else>
-      <label class="block text-sm font-semibold">Ghi chú chỉnh sửa<UiTextarea id="focus-note" v-model="text" :readonly="state === 'stale'" maxlength="5000" rows="3" name="photo-note" class="mt-2 py-3 sm:min-h-36" placeholder="Bạn muốn chỉnh gì ở ảnh này?" /></label>
+      <label class="block text-sm font-semibold">Ghi chú chỉnh sửa<UiTextarea id="focus-note" v-model="text" :readonly="state === 'stale'" maxlength="5000" rows="3" name="photo-note" class="mt-2 py-3 sm:min-h-36" placeholder="Bạn muốn chỉnh gì ở ảnh này?" @input="takeInput" /></label>
       <p role="status" :class="progress ? 'mt-1 text-xs text-muted' : 'sr-only'">{{ progress }}</p>
       <template v-if="state === 'save-error' || state === 'stale'">
         <p role="alert" class="mt-1 text-sm text-danger">{{ state === 'stale' ? 'Ghi chú này chưa được lưu vì album đã chốt, đã mở vòng chọn mới hoặc ảnh không còn được chọn.' : 'Chưa lưu được ghi chú. Nội dung bạn gõ vẫn còn ở đây.' }}</p>
