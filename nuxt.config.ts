@@ -52,6 +52,9 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   vite: {
     plugins: [tailwindcss()],
+    // vue-i18n nests devtools-api 6, which Nuxt leaves unbundled: dev then serves modules from an `api/`
+    // folder, indistinguishable from API calls in request logs and mocks. Use the root copy instead.
+    resolve: { dedupe: ['@vue/devtools-api'] },
     // Dev only: these deps are reached only from lazily loaded routes, so a cold dev server discovered them
     // mid-session, re-optimized and answered in-flight imports with 504 "Outdated Optimize Dep" (CI E2E overlay).
     // Keep this in step with the third-party packages imported under app/.
