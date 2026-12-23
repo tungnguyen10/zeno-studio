@@ -1,6 +1,4 @@
 [
-  "app/components/SiteFooter.vue",
-  "app/components/SiteHeader.vue",
   "app/components/album/AlbumActionBar.vue",
   "app/components/album/AlbumResultRow.vue",
   "app/components/album/AlbumResults.vue",

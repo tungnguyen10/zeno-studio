@@ -7,6 +7,12 @@ export const LOCALE_LABELS: Record<Locale, string> = { en: 'English', vi: 'Tiế
 export const LOCALE_TAGS: Record<Locale, string> = { en: 'en-US', vi: 'vi-VN', ja: 'ja-JP' }
 export const LOCALE_COOKIES: Record<LocaleContext, string> = { studio: 'zeno_lang_studio', client: 'zeno_lang_client' }
 export const LOCALIZED_PATHS = ['/', '/create', '/tools/file-filter'] as const
+/** Asked in the offered language, so it cannot come from the dictionary of the current one. */
+export const LOCALE_SUGGESTIONS: Record<Locale, { text: string; accept: string; dismiss: string }> = {
+  en: { text: 'View this page in English?', accept: 'View in English', dismiss: 'Dismiss' },
+  vi: { text: 'Xem trang này bằng tiếng Việt?', accept: 'Xem tiếng Việt', dismiss: 'Đóng' },
+  ja: { text: '日本語で表示しますか？', accept: '日本語で表示', dismiss: '閉じる' },
+}
 
 function isLocale(value: unknown): value is Locale {
   return (LOCALES as readonly unknown[]).includes(value)

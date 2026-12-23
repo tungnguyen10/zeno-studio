@@ -5,6 +5,7 @@ import { STUDIO_ROLE_LABELS, useStudioStore } from '~/stores/studio'
 const store = useStudioStore()
 const route = useRoute()
 const router = useRouter()
+const { enabled, localePath } = useAppLocale()
 
 const withStudio = computed(() => store.studio ? { studio: store.studio.id } : {})
 const onAlbums = computed(() => route.path === '/studio')
@@ -35,7 +36,8 @@ function onDocumentPointer(event: PointerEvent) {
 }
 
 function onDocumentKey(event: KeyboardEvent) {
-  if (event.key === 'Escape') closeMenu(true)
+  // An open list inside the menu takes Escape for itself first.
+  if (event.key === 'Escape' && !event.defaultPrevented) closeMenu(true)
 }
 
 onMounted(() => {
@@ -79,7 +81,7 @@ const tabActive = 'bg-brand text-white shadow-sm'
   <header class="sticky top-0 z-20 border-b border-line bg-canvas/95 backdrop-blur">
     <div class="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:px-6 lg:flex-nowrap lg:gap-x-6 lg:px-8">
       <div class="flex min-w-0 flex-1 items-center gap-3">
-        <NuxtLink to="/" aria-label="Zeno Studio – Trang chủ" :class="['-ml-1 flex min-h-11 shrink-0 items-center rounded-lg px-1', focusRing]">
+        <NuxtLink :to="localePath('/')" aria-label="Zeno Studio – Trang chủ" :class="['-ml-1 flex min-h-11 shrink-0 items-center rounded-lg px-1', focusRing]">
           <BrandLogo compact />
         </NuxtLink>
 
@@ -107,7 +109,7 @@ const tabActive = 'bg-brand text-white shadow-sm'
             <NuxtLink :to="{ path: '/studio/analytics', query: withStudio }" :class="[tabClass, 'w-full', onAnalytics ? tabActive : tabIdle]" :aria-current="onAnalytics ? 'page' : undefined">Thống kê</NuxtLink>
           </li>
           <li>
-            <NuxtLink to="/tools/file-filter" :class="[tabClass, 'w-full', tabIdle]">
+            <NuxtLink :to="localePath('/tools/file-filter')" :class="[tabClass, 'w-full', tabIdle]">
               <span>Lọc file<span class="hidden sm:inline"> trên máy</span></span>
               <span aria-hidden="true" class="text-xs">↗</span>
             </NuxtLink>
@@ -144,6 +146,9 @@ const tabActive = 'bg-brand text-white shadow-sm'
             <p v-if="store.studio" class="mt-1 truncate text-xs text-muted">{{ store.studio.name }} · {{ STUDIO_ROLE_LABELS[store.studio.role] }}</p>
           </div>
           <NuxtLink v-if="platformAdmin" to="/admin/analytics" :class="['mt-1 flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-ink hover:bg-tint', focusRing]" @click="closeMenu()">Thống kê toàn nền tảng</NuxtLink>
+          <div v-if="enabled.length > 1" class="mt-1 px-1">
+            <LocaleSwitch />
+          </div>
           <button
             type="button"
             :disabled="signingOut"

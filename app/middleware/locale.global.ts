@@ -1,12 +1,11 @@
-import { readLocaleCookie } from '~/lib/locale-cookie'
-import { localeRouteStatus, resolveLocale, splitLocalePath } from '~~/shared/i18n/locale'
+import { localeRouteStatus, splitLocalePath } from '~~/shared/i18n/locale'
 
 export default defineNuxtRouteMiddleware(async (to) => {
   const nuxtApp = useNuxtApp()
   // While an error page is being rendered or hydrated, keep it instead of judging the URL again.
   if ((import.meta.server || nuxtApp.isHydrating) && useError().value) return
 
-  const { enabled, load, activate, claimNavigation } = nuxtApp.$appLocale
+  const { enabled, load, resolve, claimNavigation } = nuxtApp.$appLocale
   // Routes match case-insensitively, so `/JA` reaches the `/ja` alias without being a language prefix.
   const miscased = !splitLocalePath(to.path).prefix && !!splitLocalePath(to.path.toLowerCase()).prefix
   const status = miscased ? 'not-found' : localeRouteStatus(to.path, enabled)
@@ -18,15 +17,9 @@ export default defineNuxtRouteMiddleware(async (to) => {
   // The plugin already chose the language of the first page, on the server and while hydrating.
   if (import.meta.server || nuxtApp.isHydrating) return
 
-  const isLatest = claimNavigation()
-  const next = resolveLocale({
-    path: to.path,
-    cookie: readLocaleCookie(to.path),
-    preferred: navigator.languages,
-    enabled,
-  })
+  const { isLatest, activateOnArrival } = claimNavigation(to)
   try {
-    await load(next)
+    await load(resolve(to.path))
   } catch {
     // Usually a tab left open across a deploy. The router would swallow a thrown error and leave the link dead.
     if (!isLatest()) return
@@ -36,7 +29,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
     if (marker && marker === reloadMarker()) return
     return abortNavigation()
   }
-  if (isLatest()) activate(next)
+  activateOnArrival()
 })
 
 /** What `reloadNuxtApp` records about its last reload. */

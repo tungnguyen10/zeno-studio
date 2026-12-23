@@ -6,6 +6,7 @@ import type { AlbumManageAction, StudioAlbum } from '~/lib/studio-album'
 import { useStudioStore } from '~/stores/studio'
 import { publicPage } from '~~/shared/site'
 
+const { localePath } = useAppLocale()
 const studioPage = publicPage('/studio')
 useSeoMeta({ title: studioPage.title, description: studioPage.description, ogTitle: studioPage.title, ogDescription: studioPage.description })
 
@@ -241,7 +242,7 @@ function afterCreate() {
 
     <template v-else>
       <SiteHeader>
-        <NuxtLink to="/tools/file-filter" class="focus-ring inline-flex min-h-11 items-center rounded-full border border-line-strong px-4 transition-colors hover:border-brand">Lọc file<span class="hidden sm:inline">&nbsp;trên máy</span></NuxtLink>
+        <NuxtLink :to="localePath('/tools/file-filter')" class="focus-ring inline-flex min-h-11 items-center rounded-full border border-line-strong px-4 transition-colors hover:border-brand">Lọc file<span class="hidden sm:inline">&nbsp;trên máy</span></NuxtLink>
       </SiteHeader>
 
       <main class="mx-auto grid max-w-7xl items-start gap-8 px-4 pb-[max(3rem,env(safe-area-inset-bottom))] pt-4 sm:px-8 sm:pt-10 lg:grid-cols-2 lg:gap-12 lg:pt-24">

@@ -1,5 +1,6 @@
 import { createI18n } from 'vue-i18n'
 import { loadMessages } from '~~/i18n/messages'
+import type { RouteLocationNormalized } from 'vue-router'
 import { readLocaleCookie } from '~/lib/locale-cookie'
 import { enabledLocales, isLocalizedPath, parseAcceptLanguage, resolveLocale, type Locale } from '~~/shared/i18n/locale'
 
@@ -17,7 +18,8 @@ export default defineNuxtPlugin({
   name: 'i18n',
   async setup(nuxtApp) {
     const enabled = enabledLocales(useRuntimeConfig().public.locales)
-    const path = useRouter().currentRoute.value.path
+    const router = useRouter()
+    const path = router.currentRoute.value.path
 
     // The server decides once; the client reuses that answer so both render the same language.
     const locale = useState<Locale>('locale', () => resolveLocale({
@@ -49,9 +51,37 @@ export default defineNuxtPlugin({
     await load(locale.value)
     nuxtApp.vueApp.use(i18n)
 
+    function resolve(path: string): Locale {
+      return resolveLocale({ path, cookie: readLocaleCookie(path), preferred: navigator.languages, enabled })
+    }
+
+    // The navigation that is under way, and those whose language is ready to apply once confirmed.
+    let pending: RouteLocationNormalized | null = null
+    const ready = new WeakSet<RouteLocationNormalized>()
+    function claimNavigation(to: RouteLocationNormalized) {
+      pending = to
+      return {
+        isLatest: () => pending === to,
+        activateOnArrival: () => { ready.add(to) },
+      }
+    }
+    if (import.meta.client) {
+      // A cancelled or superseded navigation must leave the page on screen in its own language.
+      router.afterEach((to, _from, failure) => {
+        if (pending === to) pending = null
+        // Resolved again here because the visitor may have chosen a language while the page was loading.
+        if (!failure && ready.has(to)) activate(nuxtApp.runWithContext(() => resolve(to.path)) as Locale)
+      })
+      router.onError((_error, to) => { if (pending === to) pending = null })
+    }
+
     return {
       provide: {
-        appLocale: { enabled, load, activate, claimNavigation: latestOnly(), claimChange: latestOnly() },
+        appLocale: {
+          enabled, load, activate, resolve, claimNavigation,
+          pendingNavigation: () => pending,
+          claimChange: latestOnly(),
+        },
       },
     }
   },
