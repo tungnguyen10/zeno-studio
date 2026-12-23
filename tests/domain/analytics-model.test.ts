@@ -16,6 +16,12 @@ describe('safe GA4 metadata', () => {
     expect(safePage('/studio/analytics?studio=private', origin).location).toBe(`${origin}/studio/analytics`)
   })
 
+  it('reports a localized page as its unprefixed page', () => {
+    expect(safePage('/ja/create', origin)).toEqual(safePage('/create', origin))
+    expect(safePage('/vi', origin).path).toBe('/')
+    expect(safePage('/ja/studio', origin).path).toBe('/other')
+  })
+
   it('allowlists event properties and discards injected fields', () => {
     const analytics = { albumId: `alb_${'a'.repeat(64)}` }
     const event = { name: 'album_shared', share_method: 'clipboard', share_content: 'link', share_channel: 'copy_link', analytics, albumId: 'secret' } as const

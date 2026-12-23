@@ -1,0 +1,128 @@
+import { get } from 'node:http'
+import { expect, test, type APIResponse, type Page } from '@playwright/test'
+
+const albumPath = '/album/11111111-1111-4111-8111-111111111111'
+
+async function lang(response: APIResponse): Promise<string | undefined> {
+  return (await response.text()).match(/<html[^>]*\slang="([^"]*)"/)?.[1]
+}
+
+/** Playwright's request context always adds Accept-Language, so send this one with node. */
+function getWithoutHeaders(url: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    get(url, (response) => {
+      let body = ''
+      response.setEncoding('utf8')
+      response.on('data', chunk => { body += chunk })
+      response.on('end', () => resolve(body))
+    }).on('error', reject)
+  })
+}
+
+async function mockApi(page: Page) {
+  // Matched on the pathname: a `**/api/**` glob would also swallow dev-server modules under an `api/` folder.
+  await page.route(url => url.pathname.startsWith('/api/'), route => route.fulfill({ status: 200, contentType: 'application/json', body: 'null' }))
+}
+
+async function hydrated(page: Page) {
+  await page.waitForFunction(() => (document.querySelector('#__nuxt') as { __vue_app__?: { $nuxt: { isHydrating: boolean } } } | null)?.__vue_app__?.$nuxt.isHydrating === false)
+}
+
+test('public URL decides the language', async ({ request }) => {
+  for (const [prefix, expected] of [['', 'en'], ['/vi', 'vi'], ['/ja', 'ja']] as const) {
+    for (const path of ['/', '/create', '/tools/file-filter']) {
+      const url = prefix && path === '/' ? prefix : `${prefix}${path}`
+      const response = await request.get(url, { headers: { 'accept-language': 'ja', cookie: 'zeno_lang_studio=vi' } })
+      expect(response.status(), url).toBe(200)
+      expect(await lang(response), url).toBe(expected)
+    }
+  }
+})
+
+test('the default prefix redirects', async ({ request }) => {
+  const response = await request.get('/en/create?a=1', { maxRedirects: 0 })
+  expect(response.status()).toBe(302)
+  expect(response.headers().location).toBe('/create?a=1')
+})
+
+test('other pages follow the visitor', async ({ request, baseURL }) => {
+  const studio = async (headers: Record<string, string>) => lang(await request.get('/studio', { headers }))
+  expect(await studio({ 'accept-language': 'ja-JP' })).toBe('ja')
+  expect(await studio({ 'accept-language': 'ja-JP', cookie: 'zeno_lang_studio=vi' })).toBe('vi')
+  expect(await studio({ 'accept-language': 'ja-JP', cookie: 'zeno_lang_studio=xx' })).toBe('ja')
+  expect(await studio({ 'accept-language': 'ja-JP', cookie: 'zeno_lang_studio=%E0%A4%A' })).toBe('ja')
+  expect(await getWithoutHeaders(`${baseURL}/studio`)).toMatch(/<html[^>]*\slang="en"/)
+})
+
+test('customer and studio choices are separate', async ({ request }) => {
+  const headers = { cookie: 'zeno_lang_studio=vi; zeno_lang_client=ja' }
+  expect(await lang(await request.get('/studio', { headers }))).toBe('vi')
+  expect(await lang(await request.get(`${albumPath}?token=x`, { headers }))).toBe('ja')
+})
+
+test('concurrent visitors do not mix', async ({ request }) => {
+  const wanted = Array.from({ length: 20 }, (_, index) => index % 2 ? 'vi' : 'ja')
+  const received = await Promise.all(wanted.map(async locale => lang(await request.get('/studio', { headers: { 'accept-language': locale } }))))
+  expect(received).toEqual(wanted)
+})
+
+test('private pages have no prefix', async ({ request }) => {
+  for (const path of ['/ja/studio', `/ja${albumPath}`]) {
+    expect((await request.get(path)).status(), path).toBe(404)
+  }
+})
+
+test('negotiated pages are not shared by caches', async ({ request }) => {
+  const headers = (await request.get('/studio')).headers()
+  expect(headers.vary).toContain('Cookie')
+  expect(headers.vary).toContain('Accept-Language')
+  expect(headers['cache-control']).toBe('private, no-cache')
+})
+
+test.describe('in a Japanese browser', () => {
+  test.use({ locale: 'ja-JP' })
+
+  test('no hydration mismatch', async ({ page }) => {
+    const mismatches: string[] = []
+    page.on('console', message => { if (/hydration/i.test(message.text())) mismatches.push(message.text()) })
+    await mockApi(page)
+    for (const path of ['/ja', '/studio']) {
+      await page.goto(path)
+      await hydrated(page)
+      await expect(page.locator('html')).toHaveAttribute('lang', 'ja')
+    }
+    expect(mismatches).toEqual([])
+  })
+})
+
+test('moving between languages keeps the page, its input and its scroll position', async ({ page }) => {
+  await mockApi(page)
+  await page.setViewportSize({ width: 390, height: 500 })
+  await page.goto('/create')
+  await hydrated(page)
+  const title = page.locator('input[name="album-title"]')
+  await title.fill('Mai & Quang')
+  await page.evaluate(() => { (window as { sameDocument?: boolean }).sameDocument = true; window.scrollTo(0, 120) })
+  const push = (path: string) => page.evaluate(async (path) => {
+    const root = document.querySelector('#__nuxt') as unknown as { __vue_app__: { $nuxt: { $router: { push(to: { path: string; force: boolean }): Promise<unknown> } } } }
+    // `force`: the router treats a page's prefixed aliases as the location it is already on.
+    await root.__vue_app__.$nuxt.$router.push({ path, force: true })
+  }, path)
+
+  await push('/ja/create')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja')
+  await expect(title).toHaveValue('Mai & Quang')
+  expect(await page.evaluate(() => window.scrollY)).toBe(120)
+  expect(await page.evaluate(() => (window as { sameDocument?: boolean }).sameDocument)).toBe(true)
+
+  await page.goBack()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(title).toHaveValue('Mai & Quang')
+
+  // A private page follows the visitor's choice, not the public URL they came from.
+  await push('/studio')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+
+  await push('/en/create')
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/create')
+})

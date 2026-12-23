@@ -3,6 +3,7 @@ export type SafePage = { path: string; title: string; location: string }
 import { ANALYTICS_EVENT_NAMES } from '~~/shared/domain/analytics'
 import type { AnalyticsEvent, AnalyticsErrorCode, AnalyticsErrorCategory, PhotoCountBucket } from '~~/shared/domain/analytics'
 export type { AnalyticsEvent } from '~~/shared/domain/analytics'
+import { splitLocalePath } from '~~/shared/i18n/locale'
 
 const pages: Array<{ pattern: RegExp; path: string; title: string }> = [
   { pattern: /^\/$/, path: '/', title: 'Trang chủ' },
@@ -40,7 +41,7 @@ function httpOrigin(rawOrigin: string): URL {
 
 export function safePage(rawPath: string, rawOrigin: string): SafePage {
   const origin = httpOrigin(rawOrigin).origin
-  const pathname = new URL(rawPath, origin).pathname.replace(/\/+$/, '') || '/'
+  const pathname = splitLocalePath(new URL(rawPath, origin).pathname.replace(/\/+$/, '') || '/').path
   const found = pages.find(page => page.pattern.test(pathname))
   const path = found?.path ?? '/other'
   return { path, title: found?.title ?? 'Trang khác', location: `${origin}${path}` }
