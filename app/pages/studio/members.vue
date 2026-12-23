@@ -5,6 +5,7 @@ import { STUDIO_ROLE_LABELS, useStudioStore, type StudioRole } from '~/stores/st
 useSeoMeta({ title: 'Thành viên studio — Zeno Studio' })
 const route = useRoute()
 const store = useStudioStore()
+const format = useLocaleFormat()
 type InviteRole = 'manager' | 'member'
 type Member = { userId: string; email: string | null; role: StudioRole }
 type Invitation = { id: string; email: string; role: StudioRole; expiresAt: string; acceptedAt: string | null; revokedAt: string | null }
@@ -109,7 +110,7 @@ function invitationState(invitation: Invitation): string {
   if (invitation.acceptedAt) return 'Đã tham gia'
   if (invitation.revokedAt) return 'Đã thu hồi'
   if (new Date(invitation.expiresAt).getTime() <= Date.now()) return 'Đã hết hạn'
-  return `Hết hạn ${new Date(invitation.expiresAt).toLocaleDateString('vi-VN')}`
+  return `Hết hạn ${format.date(invitation.expiresAt)}`
 }
 
 const isPending = (invitation: Invitation) => !invitation.acceptedAt && !invitation.revokedAt

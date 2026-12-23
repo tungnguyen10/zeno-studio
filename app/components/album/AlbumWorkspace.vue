@@ -51,10 +51,10 @@ const filterTabs = computed(() => {
   if (w.hasResults) tabs.push({ id: 'previous', label: currentStatus.value === 'PUBLISHED' ? 'Bộ chốt trước' : 'Bộ đã chốt', count: w.previousCount })
   return tabs
 })
-const dateFormat = new Intl.DateTimeFormat('vi-VN')
-const expiresLabel = computed(() => workspace.value ? dateFormat.format(new Date(workspace.value.expiresAt)) : '')
+const format = useLocaleFormat()
+const expiresLabel = computed(() => workspace.value ? format.date(workspace.value.expiresAt) : '')
 // The expiry job deletes album data 30 days after the customer link expires (db/migrations/004_expiry.sql).
-const purgeLabel = computed(() => workspace.value ? dateFormat.format(new Date(new Date(workspace.value.expiresAt).getTime() + 30 * 24 * 60 * 60 * 1000)) : '')
+const purgeLabel = computed(() => workspace.value ? format.date(new Date(new Date(workspace.value.expiresAt).getTime() + 30 * 24 * 60 * 60 * 1000)) : '')
 const canDelete = computed(() => props.manageItems.some(item => item.key === 'delete'))
 const canRestore = computed(() => props.manageItems.some(item => item.key === 'restore'))
 const downloadSummary = computed(() => {

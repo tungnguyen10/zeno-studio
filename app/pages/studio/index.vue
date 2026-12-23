@@ -6,7 +6,7 @@ import type { AlbumManageAction, StudioAlbum } from '~/lib/studio-album'
 import { useStudioStore } from '~/stores/studio'
 import { publicPage } from '~~/shared/site'
 
-const { localePath } = useAppLocale()
+const { locale, localePath } = useAppLocale()
 const studioPage = publicPage('/studio')
 useSeoMeta({ title: studioPage.title, description: studioPage.description, ogTitle: studioPage.title, ogDescription: studioPage.description })
 
@@ -45,7 +45,7 @@ const archivedCount = computed(() => albums.value.filter(album => !!album.archiv
 const scoped = computed(() => albums.value.filter(album => group.value === 'archived' ? !!album.archivedAt : !album.archivedAt))
 const counts = computed(() => countByFilter(scoped.value))
 const filters = computed(() => ALBUM_FILTERS.filter(item => item.value !== 'EXPIRED' || counts.value.EXPIRED > 0 || filter.value === 'EXPIRED'))
-const visible = computed(() => sortAlbums(filterAlbums(scoped.value, filter.value, query.value), sort.value))
+const visible = computed(() => sortAlbums(filterAlbums(scoped.value, filter.value, query.value), sort.value, locale.value))
 
 async function loadAlbums() {
   const id = store.studio?.id

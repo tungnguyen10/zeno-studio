@@ -28,9 +28,9 @@ const eventLabels: Record<string, string> = {
   guest_selection_save_failed: 'Lưu lựa chọn thất bại', guest_selection_save_rejected: 'Lựa chọn bị từ chối',
   selection_finalize_submitted: 'Gửi yêu cầu chốt', selection_finalize_failed: 'Chốt bộ ảnh thất bại',
 }
-const format = new Intl.NumberFormat('vi-VN')
+const format = useLocaleFormat()
 const asOfLabel = computed(() => report.value
-  ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: report.value.timezone }).format(new Date(report.value.asOf))
+  ? format.date(report.value.asOf, { dateStyle: 'short', timeStyle: 'short', timeZone: report.value.timezone })
   : '')
 
 async function load() {
@@ -84,7 +84,7 @@ watch(days, () => { if (import.meta.client) void load() })
             <div v-else class="mt-3 max-w-full overflow-x-auto">
               <table class="w-full min-w-64 text-left text-sm">
                 <thead><tr class="border-b border-line text-muted"><th scope="col" class="py-2 pr-3 font-medium">Đường dẫn</th><th scope="col" class="py-2 text-right font-medium">Lượt xem</th></tr></thead>
-                <tbody><tr v-for="page in report.pages" :key="page.path" class="border-b border-line/60 last:border-0"><th scope="row" class="break-all py-2 pr-3 font-medium">{{ page.path }}</th><td class="py-2 text-right tabular-nums">{{ format.format(page.views) }}</td></tr></tbody>
+                <tbody><tr v-for="page in report.pages" :key="page.path" class="border-b border-line/60 last:border-0"><th scope="row" class="break-all py-2 pr-3 font-medium">{{ page.path }}</th><td class="py-2 text-right tabular-nums">{{ format.number(page.views) }}</td></tr></tbody>
               </table>
             </div>
           </section>
@@ -94,7 +94,7 @@ watch(days, () => { if (import.meta.client) void load() })
             <div v-else class="mt-3 max-w-full overflow-x-auto">
               <table class="w-full min-w-64 text-left text-sm">
                 <thead><tr class="border-b border-line text-muted"><th scope="col" class="py-2 pr-3 font-medium">Sự kiện</th><th scope="col" class="py-2 text-right font-medium">Lượt</th></tr></thead>
-                <tbody><tr v-for="event in report.events" :key="event.name" class="border-b border-line/60 last:border-0"><th scope="row" class="py-2 pr-3 font-medium">{{ eventLabels[event.name] ?? event.name }}</th><td class="py-2 text-right tabular-nums">{{ format.format(event.count) }}</td></tr></tbody>
+                <tbody><tr v-for="event in report.events" :key="event.name" class="border-b border-line/60 last:border-0"><th scope="row" class="py-2 pr-3 font-medium">{{ eventLabels[event.name] ?? event.name }}</th><td class="py-2 text-right tabular-nums">{{ format.number(event.count) }}</td></tr></tbody>
               </table>
             </div>
           </section>
