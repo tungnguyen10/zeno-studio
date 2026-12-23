@@ -179,6 +179,20 @@ test('a failed download is harmless', async ({ page }) => {
   expect(await languageCookies(page)).toEqual([])
 })
 
+test('a failed download in the header leaves the switch on screen', async ({ page }) => {
+  await page.route(JA_DICTIONARY, route => route.abort())
+  for (const width of [640, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await open(page, '/')
+    await choose(page, '日本語', 'banner')
+    const alert = page.getByRole('banner').getByRole('alert')
+    await expect(alert).toBeVisible()
+    await expect(languageSwitch(page, 'banner')).toBeInViewport({ ratio: 1 })
+    await expect(alert).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}px`).toBeLessThanOrEqual(width)
+  }
+})
+
 test.describe('navigation and language stay together', () => {
   test('a language is applied only once its page is confirmed', async ({ page }) => {
     await open(page, '/create')

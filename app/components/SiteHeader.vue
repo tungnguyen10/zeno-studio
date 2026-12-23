@@ -17,7 +17,8 @@ const { enabled, localePath } = useAppLocale()
       </NuxtLink>
       <div v-if="$slots.default || enabled.length > 1" class="flex min-w-0 items-center gap-2 text-sm font-medium sm:gap-3">
         <slot />
-        <LocaleSwitch class="hidden sm:block" />
+        <!-- The row has a fixed height, so the error notice floats below the switch instead of pushing it off screen. -->
+        <LocaleSwitch class="relative hidden sm:block [&>[role=alert]]:absolute [&>[role=alert]]:right-0 [&>[role=alert]]:top-full [&>[role=alert]]:w-64 [&>[role=alert]]:shadow-lg" />
       </div>
     </div>
   </header>
