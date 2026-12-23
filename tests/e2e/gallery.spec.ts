@@ -358,7 +358,8 @@ test.describe('focus view on mobile', () => {
     await page.getByRole('button', { name: 'Ảnh tiếp theo' }).click()
     await expect(page.getByRole('dialog', { name: 'Nav 1.JPG' })).toBeVisible()
     await expect(page.getByRole('button', { name: /Ghi chú/ })).toHaveCount(0)
-    await page.getByRole('button', { name: '♡ Chọn ảnh' }).click()
+    // Off centre: the dev server's Nuxt DevTools button floats over the middle of the collapsed panel.
+    await page.getByRole('button', { name: '♡ Chọn ảnh' }).click({ position: { x: 24, y: 22 } })
     await expect(page.getByRole('button', { name: /Ghi chú/ })).toHaveAttribute('aria-expanded', 'false')
   })
 })
