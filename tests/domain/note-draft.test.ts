@@ -345,4 +345,140 @@ describe('note draft', () => {
     expect(draft.state.value).toBe('idle')
     expect(draft.text.value).toBe('note')
   })
+
+  it('sends nothing more while typing during an autosave, until 800 ms after the last change', async () => {
+    const { draft, sent, settle } = harness()
+    await draft.open('p1')
+    draft.text.value = 'A'
+    await vi.advanceTimersByTimeAsync(800)
+    draft.text.value = 'AB'
+    await vi.advanceTimersByTimeAsync(300)
+    draft.text.value = 'ABC'
+
+    await settle(saved('A', 2))
+    await vi.advanceTimersByTimeAsync(799)
+    expect(sent()).toEqual(['A'])
+    expect(draft.dirty.value).toBe(true)
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(sent()).toEqual(['A', 'ABC'])
+  })
+
+  it('saves the newest text when the timer fires during a pending save', async () => {
+    const { draft, calls, sent, settle } = harness()
+    await draft.open('p1')
+    draft.text.value = 'A'
+    await vi.advanceTimersByTimeAsync(800)
+    draft.text.value = 'AB'
+    await vi.advanceTimersByTimeAsync(800)
+    expect(sent()).toEqual(['A'])
+
+    await settle(saved('A', 2))
+
+    expect(sent()).toEqual(['A', 'AB'])
+    expect(calls[1]!.expectedVersion).toBe(2)
+    await settle(saved('AB', 3))
+    expect(draft.state.value).toBe('saved')
+  })
+
+  it('waits for the pause again when typing resumes after the timer fired', async () => {
+    const { draft, sent, settle } = harness()
+    await draft.open('p1')
+    draft.text.value = 'A'
+    await vi.advanceTimersByTimeAsync(800)
+    draft.text.value = 'AB'
+    await vi.advanceTimersByTimeAsync(800)
+    draft.text.value = 'ABC'
+
+    await settle(saved('A', 2))
+    expect(sent()).toEqual(['A'])
+    await vi.advanceTimersByTimeAsync(800)
+
+    expect(sent()).toEqual(['A', 'ABC'])
+  })
+
+  it('drains an autosave joined by flush before resolving', async () => {
+    const { draft, sent, settle } = harness()
+    await draft.open('p1')
+    draft.text.value = 'A'
+    await vi.advanceTimersByTimeAsync(800)
+    draft.text.value = 'AB'
+    let result: boolean | undefined
+    void draft.flush().then(value => { result = value })
+
+    await settle(saved('A', 2))
+    expect(sent()).toEqual(['A', 'AB'])
+    expect(result).toBeUndefined()
+    await settle(saved('AB', 3))
+
+    expect(result).toBe(true)
+  })
+
+  it('leaves save-error when the text returns to the confirmed note', async () => {
+    const { draft, sent, fail } = harness()
+    await draft.open('p1')
+    draft.text.value = 'A'
+    void draft.flush()
+    await fail(new Error('network'))
+
+    draft.text.value = ''
+
+    expect(draft.state.value).toBe('idle')
+    await expect(draft.flush()).resolves.toBe(true)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(sent()).toEqual(['A'])
+  })
+
+  it('adopts the server note on a conflict that arrives after discard', async () => {
+    const { draft, calls, settle } = harness()
+    await draft.open('p1')
+    draft.text.value = 'mine'
+    await vi.advanceTimersByTimeAsync(800)
+    draft.discard()
+
+    await settle(conflicted('theirs', 5))
+
+    expect(draft.state.value).toBe('idle')
+    expect(draft.conflict.value).toBeNull()
+    expect(draft.text.value).toBe('theirs')
+    expect(draft.dirty.value).toBe(false)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(calls).toHaveLength(1)
+    draft.text.value = 'theirs!'
+    void draft.flush()
+    expect(calls[1]).toMatchObject({ expectedVersion: 5 })
+  })
+
+  it('stays idle when a discarded save fails', async () => {
+    const { draft, sent, fail } = harness()
+    await draft.open('p1')
+    draft.text.value = 'mine'
+    await vi.advanceTimersByTimeAsync(800)
+    draft.discard()
+
+    await fail(new Error('network'))
+
+    expect(draft.state.value).toBe('idle')
+    expect(draft.dirty.value).toBe(false)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(sent()).toEqual(['mine'])
+  })
+
+  it('saves the restored note after a discarded save succeeds', async () => {
+    const { draft, calls, sent, load, settle } = harness()
+    load.mockResolvedValueOnce({ body: 'old', version: 1 })
+    await draft.open('p1')
+    draft.text.value = 'mine'
+    await vi.advanceTimersByTimeAsync(800)
+    draft.discard()
+
+    await settle(saved('mine', 2))
+
+    expect(sent()).toEqual(['mine', 'old'])
+    expect(calls[1]!.expectedVersion).toBe(2)
+    await settle(saved('old', 3))
+    expect(draft.text.value).toBe('old')
+    expect(draft.dirty.value).toBe(false)
+    expect(draft.state.value).toBe('saved')
+  })
 })

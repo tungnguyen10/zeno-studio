@@ -23,6 +23,9 @@ export function useNoteDraft(options: NoteDraftOptions) {
   let cycle: number | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let saving: Promise<boolean> | null = null
+  // For the run in `saving`: `draining` sends until nothing is unsaved; `due` sends once more without a new timer.
+  let draining = false
+  let due = false
   // Bumped by `open` and `close` so that responses for an earlier draft land nowhere.
   let generation = 0
 
@@ -36,8 +39,10 @@ export function useNoteDraft(options: NoteDraftOptions) {
     set: value => {
       if (!editable() || value === draft.value) return
       draft.value = value
+      due = false
+      if (state.value === 'save-error' && value === confirmed.value) state.value = 'idle'
       clearTimeout(timer)
-      if (!blocked()) timer = setTimeout(() => void flush(), delay)
+      if (!blocked()) timer = setTimeout(autosave, delay)
     }
   })
 
@@ -77,8 +82,9 @@ export function useNoteDraft(options: NoteDraftOptions) {
   }
 
   // Nothing may be awaited before the first `save` call: `flush` has to send it from `pagehide`.
-  async function saveUntilConfirmed(run: number): Promise<boolean> {
-    while (draft.value !== confirmed.value) {
+  async function send(run: number): Promise<boolean> {
+    do {
+      due = false
       const sent = draft.value
       clearTimeout(timer)
       state.value = 'saving'
@@ -88,13 +94,19 @@ export function useNoteDraft(options: NoteDraftOptions) {
       } catch (cause) {
         if (run !== generation) return false
         if ((cause as { statusCode?: number } | null)?.statusCode === 409) return markStale()
-        state.value = 'save-error'
-        return false
+        const unsaved = draft.value !== confirmed.value
+        state.value = unsaved ? 'save-error' : 'idle'
+        return !unsaved
       }
       if (run !== generation) return false
       if (result.status === 'stale_cycle') return markStale()
       if (result.status === 'conflict' && result.body !== sent) {
         clearTimeout(timer)
+        // Nothing of the customer's is left to choose between, so take the server note.
+        if (draft.value === confirmed.value) {
+          adopt(result)
+          return true
+        }
         conflict.value = { body: result.body, version: result.version }
         state.value = 'conflict'
         return false
@@ -105,19 +117,40 @@ export function useNoteDraft(options: NoteDraftOptions) {
       if (draft.value === sent) state.value = 'saved'
       options.onSaved?.({ ...result, status: 'saved' })
       if (run !== generation) return false
-    }
-    return true
+    } while (draft.value !== confirmed.value && (draining || due))
+    return draft.value === confirmed.value
   }
 
-  function flush(): Promise<boolean> {
-    if (saving) return saving
-    if (!dirty.value) return Promise.resolve(true)
-    if (blocked()) return Promise.resolve(false)
-    const request = saveUntilConfirmed(generation).finally(() => {
+  function start(drain: boolean): Promise<boolean> {
+    draining = drain
+    const request = send(generation).finally(() => {
       if (saving === request) saving = null
     })
     saving = request
     return request
+  }
+
+  function autosave(): void {
+    if (saving) due = true
+    else if (dirty.value && !blocked()) void start(false)
+  }
+
+  function flush(): Promise<boolean> {
+    if (saving) {
+      draining = true
+      return saving
+    }
+    if (!dirty.value) return Promise.resolve(true)
+    if (blocked()) return Promise.resolve(false)
+    return start(true)
+  }
+
+  function adopt(note: { body: string; version: number }): void {
+    draft.value = note.body
+    confirmed.value = note.body
+    version = note.version
+    conflict.value = null
+    state.value = 'idle'
   }
 
   function keepMine(): Promise<boolean> {
@@ -134,11 +167,7 @@ export function useNoteDraft(options: NoteDraftOptions) {
     const theirs = conflict.value
     if (!theirs) return
     clearTimeout(timer)
-    draft.value = theirs.body
-    confirmed.value = theirs.body
-    version = theirs.version
-    conflict.value = null
-    state.value = 'idle'
+    adopt(theirs)
   }
 
   function discard(): void {
@@ -147,6 +176,8 @@ export function useNoteDraft(options: NoteDraftOptions) {
     draft.value = confirmed.value
     conflict.value = null
     state.value = 'idle'
+    // A pending save may still store the discarded text; the restored text then has to follow it.
+    due = saving !== null
   }
 
   function close(): void {
