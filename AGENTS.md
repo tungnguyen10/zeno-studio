@@ -14,7 +14,7 @@ Read `README.md`, `docs/photo-workflow-platform-v1-spec.md`, and `docs/implement
 
 ### Current structure
 
-- `app/pages/`: file-based Nuxt routes: `/` (homepage), `/create` (quick create), `/album/[albumId]` (customer gallery), `/guest/albums/[albumId]` (quick-create admin), `/studio/**` (studio workspace, members, invite, analytics), `/admin/analytics`, `/tools/file-filter`. Pages orchestrate route data/actions and compose components; some still render much of their markup directly.
+- `app/pages/`: file-based Nuxt routes: `/` (homepage), `/create` (quick create), `/album/[albumId]` (customer gallery), `/guest/albums/[albumId]` (quick-create admin, with `/results` and `/filter`), `/studio/**` (studio workspace, `albums/[albumId]` with `/results` and `/filter`, members, invite, reset-password, analytics), `/admin/analytics`, `/tools/file-filter`. Pages orchestrate route data/actions and compose components; some still render much of their markup directly.
 - `app/components/`: `ui/` (accessible primitives such as `Button`, `Field`, `Input`, `Modal`, `Menu`, `Tabs`, `Notice`, `Skeleton`), `album/` (gallery, selection island, download sheet, results), `studio/` (album table/cards, dialogs, share actions, auth form), `analytics/`, `home/`, plus site-wide `SiteHeader`/`SiteFooter`/`BrandLogo`.
 - `app/composables/`: reusable client behavior (paged photos, gallery layout, album download, original cache, local photo filter, site URL).
 - `app/stores/studio.ts`: the only Pinia store; studio session, studio list, selected studio, and role-derived permissions.
@@ -40,6 +40,8 @@ Read `README.md`, `docs/photo-workflow-platform-v1-spec.md`, and `docs/implement
 - **Local file filter.** RAW/JPEG matching and copying run entirely in the browser; RAW files never reach the server. RAW detection accepts any extension except known non-RAW types; unknown extensions are flagged with a warning and skipped when a known RAW exists.
 - **Album expiry** runs as a Neon Function scheduled in `neon.ts`, not Vercel Cron; run `npm run neon:build` before `neon config plan/apply`.
 - **Analytics.** GA4 events use an allowlisted model (`docs/analytics-event-tracking.md`); studio/admin dashboards read from `server/analytics/`.
+- **Env.** Most server modules read `process.env.NUXT_*` directly (DB pool, auth, mail, Drive gate, download tickets), not `useRuntimeConfig`, so the exact variable name matters. `NUXT_DOWNLOAD_TICKET_SECRET` is not declared in `runtimeConfig`; `.env.example` lists it. The expiry function reads `DATABASE_URL`.
+- **Drive gate.** `server/utils/drive-gate.ts` checks `NUXT_DRIVE_VERIFIED` and `NUXT_GOOGLE_API_KEY`.
 - README, most docs, and UI copy are in Vietnamese.
 
 ### Organization for new work
@@ -97,6 +99,7 @@ Detailed server/API instructions: `.agents/instructions/server-api.instructions.
 - Database migrations: `npm run db:migrate` (direct owner URL from `.env`).
 - Live checks (`test:neon`, `test:*-neon`, `test:studio-http`, `test:drive-*`, `measure:*`) hit real Neon/Drive and need test-branch variables from `README.md`; run only when asked.
 - Lint: no lint script is defined.
+- CI order (`.github/workflows/ci.yml`): `typecheck`, `test`, `build`, Chromium E2E; live Neon checks run only when test secrets are set.
 
 ## Skills
 
