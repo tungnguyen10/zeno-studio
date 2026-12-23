@@ -481,4 +481,35 @@ describe('note draft', () => {
     expect(draft.dirty.value).toBe(false)
     expect(draft.state.value).toBe('saved')
   })
+
+  it('is not saving during the pause after an autosave, even if the text is typed back', async () => {
+    const { draft, sent, settle } = harness()
+    await draft.open('p1')
+    draft.text.value = 'A'
+    await vi.advanceTimersByTimeAsync(800)
+    draft.text.value = 'AB'
+
+    await settle(saved('A', 2))
+    expect(draft.state.value).toBe('idle')
+    draft.text.value = 'A'
+    expect(draft.state.value).toBe('idle')
+    await vi.advanceTimersByTimeAsync(5000)
+
+    expect(draft.state.value).toBe('idle')
+    expect(draft.dirty.value).toBe(false)
+    expect(sent()).toEqual(['A'])
+  })
+
+  it('stays saving after discard until the pending request ends', async () => {
+    const { draft, settle } = harness()
+    await draft.open('p1')
+    draft.text.value = 'mine'
+    await vi.advanceTimersByTimeAsync(800)
+
+    draft.discard()
+    expect(draft.state.value).toBe('saving')
+    await settle(conflicted('theirs', 5))
+
+    expect(draft.state.value).toBe('idle')
+  })
 })

@@ -114,7 +114,7 @@ export function useNoteDraft(options: NoteDraftOptions) {
       // The sent text is what is confirmed, even if the server reformatted it.
       confirmed.value = sent
       version = result.version
-      if (draft.value === sent) state.value = 'saved'
+      state.value = draft.value === sent ? 'saved' : 'idle'
       options.onSaved?.({ ...result, status: 'saved' })
       if (run !== generation) return false
     } while (draft.value !== confirmed.value && (draining || due))
@@ -175,7 +175,8 @@ export function useNoteDraft(options: NoteDraftOptions) {
     clearTimeout(timer)
     draft.value = confirmed.value
     conflict.value = null
-    state.value = 'idle'
+    // A pending request still shows as `saving` until it ends.
+    if (state.value !== 'saving') state.value = 'idle'
     // A pending save may still store the discarded text; the restored text then has to follow it.
     due = saving !== null
   }
