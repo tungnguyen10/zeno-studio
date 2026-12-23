@@ -26,6 +26,14 @@ async function mockAlbum(page: Page, selected: string[] = [photoA, photoB], fill
     /** Holds every note write until it resolves. */
     noteGate: Promise.resolve(),
     selectDelay: 0,
+    selectStatus: 'saved',
+    /** Holds every selection write until it resolves. */
+    selectGate: Promise.resolve(),
+    /** Holds every note read until it resolves. */
+    noteReadGate: Promise.resolve(),
+    /** Stores the note but answers 500, as when the reply is lost. */
+    noteReplyLost: false,
+    photoReads: 0,
     /** Writes in the order the server starts and finishes them. */
     log: [] as string[],
     notePuts: [] as (NoteBody & { photoId: string })[],
@@ -41,6 +49,7 @@ async function mockAlbum(page: Page, selected: string[] = [photoA, photoB], fill
       id: albumId, title: 'Album ghi chú', status: server.status, currentCycle: server.cycle, expiresAt: '2030-01-01T00:00:00Z', joined: true, canJoin: false,
       settings: { limitKind: 'unlimited', limitMin: null, limitMax: null },
     } })
+    if (path.endsWith('/photos')) server.photoReads++
     if (path.endsWith('/photos')) return json({ items: ids.map((id, index) => ({ id, sourceFileId: `drive-${index}`, filename: names[id], width: 800, height: 1000, status: 'READY', sortOrder: index, selected: server.selected.has(id) })), nextCursor: null, total: ids.length, selectedCount: server.selected.size })
     if (path.endsWith('/selection')) return json({ version: server.selectionVersion, selectedPhotoIds: [...server.selected] })
     const id = path.split('/').pop()!
@@ -48,12 +57,17 @@ async function mockAlbum(page: Page, selected: string[] = [photoA, photoB], fill
       const wanted = (request.postDataJSON() as { selected: boolean }).selected
       server.log.push(`${wanted ? 'select' : 'unselect'} start`)
       await wait(server.selectDelay)
+      await server.selectGate
+      if (server.selectStatus !== 'saved') return json({ status: server.selectStatus, cycle: server.cycle, changed: false, version: server.selectionVersion, selected: !wanted, count: server.selected.size })
       if (wanted) server.selected.add(id)
       else server.selected.delete(id)
       server.log.push(`${wanted ? 'select' : 'unselect'} end`)
       return json({ status: 'saved', cycle: server.cycle, changed: true, version: ++server.selectionVersion, selected: wanted, count: server.selected.size })
     }
-    if (path.includes('/notes/') && request.method() === 'GET') return server.noteReadFails ? json({ statusMessage: 'Read failed' }, 500) : json(server.notes[id])
+    if (path.includes('/notes/') && request.method() === 'GET') {
+      await server.noteReadGate
+      return server.noteReadFails ? json({ statusMessage: 'Read failed' }, 500) : json(server.notes[id])
+    }
     if (path.includes('/notes/')) {
       const body = request.postDataJSON() as NoteBody
       server.notePuts.push({ photoId: id, ...body })
@@ -66,6 +80,7 @@ async function mockAlbum(page: Page, selected: string[] = [photoA, photoB], fill
       if (body.expectedCycle !== server.cycle) return json({ status: 'stale_cycle', cycle: server.cycle, changed: false, version: 0, body: '' })
       if (body.expectedVersion !== note.version) return json({ status: 'conflict', cycle: server.cycle, changed: false, ...note })
       server.notes[id] = { body: body.text, version: note.version + 1 }
+      if (server.noteReplyLost) return json({ statusMessage: 'Lost' }, 500)
       return json({ status: 'saved', cycle: server.cycle, changed: true, ...server.notes[id] })
     }
     return json({})
@@ -394,7 +409,7 @@ test('closing with ✕ leaves no extra history entry', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`${previousPage}$`))
 })
 
-test('repeated Back, Escape and ✕ during a save close the photo once', async ({ page }) => {
+for (const first of ['✕', 'Back']) test(`repeated Back, Escape and ✕ during a save close the photo once, ${first} first`, async ({ page }) => {
   await page.addInitScript(() => {
     const back = history.back.bind(history)
     const counted = window as unknown as { backCalls: number }
@@ -407,15 +422,20 @@ test('repeated Back, Escape and ✕ during a save close the photo once', async (
   await openFromPreviousPage(page)
   await noteField(page).fill('Chỉnh sáng')
   const close = page.getByRole('button', { name: 'Đóng ảnh' })
-  await close.click()
-  await close.click()
-  await page.keyboard.press('Escape')
-  await page.keyboard.press('Escape')
-  // Spaced like quick human presses: the browser must register the re-added entry before it can go back from it.
-  for (let press = 0; press < 3; press++) {
-    await page.goBack()
-    await page.waitForTimeout(100)
+  const buttonAndKey = async () => {
+    await close.click()
+    await close.click()
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
   }
+  const backs = async () => {
+    // Spaced like quick human presses: the browser must register the re-added entry before it can go back from it.
+    for (let press = 0; press < 3; press++) {
+      await page.goBack()
+      await page.waitForTimeout(100)
+    }
+  }
+  for (const act of first === 'Back' ? [backs, buttonAndKey] : [buttonAndKey, backs]) await act()
   await expect(dialog(page, photoA)).toBeVisible()
   await onAlbum(page)
   releaseNote()
@@ -477,7 +497,7 @@ test('leaving the page sends the unsaved note', async ({ page }) => {
       return send(input, init)
     }
   })
-  const server = await mockAlbum(page)
+  await mockAlbum(page)
   await openNote(page)
   const prompts: string[] = []
   page.on('dialog', prompt => { prompts.push(prompt.type()); void prompt.accept() })
@@ -542,4 +562,225 @@ test('Escape during IME composition does not close the photo', async ({ page }) 
   await expect(dialog(page, photoA)).toBeVisible()
   await noteField(page).press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+/** Text an IME has put in the field but not committed: `input` arrives, `compositionend` does not. */
+const compose = (page: Page, value: string) => noteField(page).evaluate((field: HTMLTextAreaElement, value) => {
+  field.focus()
+  field.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+  field.value = value
+  field.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true, inputType: 'insertCompositionText' }))
+}, value)
+
+test('a word still being composed is saved to the photo it was typed on', async ({ page }) => {
+  const server = await mockAlbum(page)
+  await openNote(page)
+  await noteField(page).fill('Chỉnh')
+  await expect(page.getByText('Đã lưu ghi chú')).toBeVisible()
+  await compose(page, 'Chỉnh sáng')
+  await expect(page.getByText('Đã lưu ghi chú')).toHaveCount(0)
+  expect(await warnsOnUnload(page)).toBe(true)
+  await page.getByRole('button', { name: 'Ảnh tiếp theo' }).click()
+  await expect(dialog(page, photoB)).toBeVisible()
+  expect(server.notes[photoA]!.body).toBe('Chỉnh sáng')
+  expect(server.notes[photoB]!.body).toBe('')
+})
+
+test('a conflict keeps the word still being composed', async ({ page }) => {
+  const server = await mockAlbum(page)
+  await openNote(page)
+  server.notes[photoA] = { body: 'Máy kia', version: 3 }
+  let release = () => {}
+  server.noteGate = new Promise<void>(resolve => { release = resolve })
+  await noteField(page).fill('Bản tôi')
+  await expect.poll(() => server.notePuts.length).toBe(1)
+  await compose(page, 'Bản tôi gõ')
+  release()
+  await expect(page.getByRole('group', { name: 'Bản của bạn' })).toHaveText('Bản tôi gõ')
+})
+
+test('after a lost reply, more typing saves without a conflict', async ({ page }) => {
+  const server = await mockAlbum(page)
+  server.noteReplyLost = true
+  await openNote(page)
+  await noteField(page).fill('Chỉnh sáng')
+  await expect(page.getByText(SAVE_ERROR)).toBeVisible()
+  server.noteReplyLost = false
+  await noteField(page).fill('Chỉnh sáng thêm')
+  await expect(page.getByText('Đã lưu ghi chú')).toBeVisible()
+  await expect(page.getByText(CONFLICT)).toHaveCount(0)
+  expect(server.notes[photoA]!.body).toBe('Chỉnh sáng thêm')
+})
+
+test('Back while a discarded note is being restored waits for it', async ({ page }) => {
+  const server = await mockAlbum(page)
+  server.notes[photoA] = { body: 'Đã có', version: 1 }
+  server.noteReplyLost = true
+  await openFromPreviousPage(page)
+  await noteField(page).fill('Đã có thêm')
+  await expect(page.getByText(SAVE_ERROR)).toBeVisible()
+  server.noteReplyLost = false
+  let release = () => {}
+  server.noteReadGate = new Promise<void>(resolve => { release = resolve })
+  await page.getByRole('button', { name: 'Bỏ thay đổi' }).click()
+  await page.goBack()
+  await page.waitForTimeout(300)
+  await expect(dialog(page, photoA)).toBeVisible()
+  release()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await onAlbum(page)
+  expect(server.notes[photoA]!.body).toBe('Đã có')
+})
+
+test('a note write that never answers times out and can be abandoned', async ({ page }) => {
+  await page.clock.install()
+  await page.setViewportSize({ width: 360, height: 640 })
+  const server = await mockAlbum(page)
+  server.noteGate = new Promise<void>(() => {})
+  await openPhoto(page)
+  await page.getByRole('button', { name: 'Ghi chú: Ghi chú' }).click()
+  await noteField(page).fill('Chỉnh sáng')
+  await page.getByRole('button', { name: 'Ghi chú: Thu gọn' }).click()
+  await expect(noteField(page)).toBeHidden()
+  await page.getByRole('button', { name: 'Đóng ảnh' }).click()
+  await expect(page.getByText('Đang lưu ghi chú…')).toBeVisible()
+  await page.clock.fastForward(15_000)
+  await expect(page.getByText(SAVE_ERROR)).toBeVisible()
+  await expect(dialog(page, photoA)).toBeVisible()
+
+  server.noteReadFails = true
+  await page.getByRole('button', { name: 'Bỏ thay đổi' }).click()
+  await expect(page.getByText('Không tải được ghi chú. Vui lòng thử lại.')).toBeVisible()
+  await page.getByRole('button', { name: 'Đóng ảnh' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('stepping while a save is pending opens the collapsed note', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  const server = await mockAlbum(page)
+  server.noteGate = new Promise<void>(() => {})
+  await openPhoto(page)
+  await page.getByRole('button', { name: 'Ghi chú: Ghi chú' }).click()
+  await noteField(page).fill('Chỉnh sáng')
+  await page.getByRole('button', { name: 'Ghi chú: Thu gọn' }).click()
+  await page.getByRole('button', { name: 'Ảnh tiếp theo' }).click()
+  await expect(page.getByText('Đang lưu ghi chú…')).toBeVisible()
+})
+
+test('a selection write that never answers does not hold the photo open', async ({ page }) => {
+  await page.clock.install()
+  const server = await mockAlbum(page, [])
+  server.selectGate = new Promise<void>(() => {})
+  await openPhoto(page)
+  await heart(page).click()
+  await noteField(page).fill('Chỉnh sáng')
+  await page.getByRole('button', { name: 'Đóng ảnh' }).click()
+  await expect.poll(() => server.log).toContain('select start')
+  await page.clock.fastForward(15_000)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(server.notes[photoA]!.body).toBe('Chỉnh sáng')
+})
+
+test('a selection reload that never answers does not hold the photo open', async ({ page }) => {
+  await page.clock.install()
+  const server = await mockAlbum(page, [])
+  server.selectStatus = 'conflict'
+  let release = () => {}
+  server.selectGate = new Promise<void>(resolve => { release = resolve })
+  await openPhoto(page)
+  await heart(page).click()
+  await noteField(page).fill('Chỉnh sáng')
+  await page.getByRole('button', { name: 'Đóng ảnh' }).click()
+  await expect.poll(() => server.log).toContain('select start')
+  let reloads = 0
+  await page.route(`**/api/album/${albumId}/selection?**`, () => { reloads++ })
+  await page.route(`**/api/album/${albumId}/selection`, () => { reloads++ })
+  release()
+  await expect.poll(() => reloads).toBe(1)
+  expect(server.notePuts).toHaveLength(0)
+  await page.clock.fastForward(15_000)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(server.notes[photoA]!.body).toBe('Chỉnh sáng')
+})
+
+test('a new round keeps the open viewer in place and reloads the photos after it closes', async ({ page }) => {
+  const server = await mockAlbum(page)
+  await openNote(page, photoB)
+  const reads = server.photoReads
+  server.cycle = 2
+  await noteField(page).fill('Vòng cũ')
+  await expect(page.getByText(STALE)).toBeVisible()
+  await page.waitForTimeout(500)
+  expect(server.photoReads).toBe(reads)
+  await expect(page.getByRole('dialog').getByText('2 / 2')).toBeVisible()
+  await page.getByRole('button', { name: 'Bỏ bản nháp' }).click()
+  await expect(noteField(page)).toHaveValue('')
+  await page.getByRole('button', { name: 'Đóng ảnh' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect.poll(() => server.photoReads).toBe(reads + 1)
+})
+
+test('focus follows the note into the conflict view and back', async ({ page }) => {
+  const server = await mockAlbum(page)
+  await openNote(page)
+  server.notes[photoA] = { body: 'Máy kia', version: 3 }
+  await noteField(page).fill('Bản tôi')
+  await expect(page.getByText(CONFLICT)).toBeVisible()
+  const view = page.locator('[tabindex="-1"]').filter({ hasText: CONFLICT })
+  await expect(view).toBeFocused()
+  await page.getByRole('button', { name: 'Dùng bản kia' }).click()
+  await expect(noteField(page)).toBeFocused()
+
+  server.notes[photoA] = { body: 'Máy kia sửa', version: 5 }
+  let release = () => {}
+  server.noteGate = new Promise<void>(resolve => { release = resolve })
+  await noteField(page).fill('Bản tôi nữa')
+  await expect.poll(() => server.notePuts.length).toBe(2)
+  const close = page.getByRole('button', { name: 'Đóng ảnh' })
+  await noteField(page).blur()
+  release()
+  await expect(page.getByText(CONFLICT)).toBeVisible()
+  await expect(view).not.toBeFocused()
+  await page.getByRole('button', { name: 'Dùng bản kia' }).click()
+  await expect(noteField(page)).toBeVisible()
+  await expect(noteField(page)).not.toBeFocused()
+  await close.click()
+})
+
+test('a double tap on a photo whose unselect is held shows no heart', async ({ page }) => {
+  const server = await mockAlbum(page)
+  server.noteGate = new Promise<void>(() => {})
+  await openNote(page)
+  await noteField(page).fill('Chỉnh sáng')
+  await heart(page).click()
+  await expect(heart(page)).toHaveAttribute('aria-pressed', 'false')
+  const pop = page.locator('.photo-placeholder > span')
+  await page.getByRole('dialog').locator('.photo-placeholder').dblclick()
+  expect(await pop.getAttribute('class')).toContain('opacity-0')
+  await expect(heart(page)).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('the note stays on screen while it is saved on a photo that lost its selection', async ({ page }) => {
+  const server = await mockAlbum(page, [])
+  server.selectStatus = 'limit_reached'
+  server.selectDelay = 1500
+  server.noteGate = new Promise<void>(() => {})
+  await openPhoto(page)
+  await heart(page).click()
+  await noteField(page).fill('Chỉnh sáng')
+  await expect.poll(() => server.log).toContain('note start')
+  await expect(heart(page)).toHaveAttribute('aria-pressed', 'false')
+  await expect(noteField(page)).toHaveValue('Chỉnh sáng')
+})
+
+test('the collapsed note flags text that is not saved', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  const server = await mockAlbum(page)
+  server.notePutStatus = 500
+  await openPhoto(page)
+  await page.getByRole('button', { name: 'Ghi chú: Ghi chú' }).click()
+  await noteField(page).fill('Chỉnh sáng')
+  await expect(page.getByText(SAVE_ERROR)).toBeVisible()
+  await page.getByRole('button', { name: 'Ghi chú: Thu gọn' }).click()
+  await expect(page.getByRole('button', { name: /Ghi chú chưa được lưu/ })).toContainText('!')
 })
