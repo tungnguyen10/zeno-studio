@@ -15,6 +15,7 @@ const error = ref('')
 const message = ref('')
 const customerLink = ref('')
 const adminLink = ref('')
+const { feedback, copy, reset } = useLinkCopy()
 useSeoMeta({ title: 'Quản trị album — Zeno Studio' })
 
 onMounted(async () => {
@@ -36,15 +37,16 @@ async function share() {
   error.value = ''
   try {
     const result = await $fetch<{ customerToken: string }>(`${apiRoot}/share`, { method: 'POST' })
+    reset('customer')
     customerLink.value = `${location.origin}/album/${albumId}?token=${result.customerToken}`
     message.value = 'Đã cấp link khách mới. Các link khách trước đó vẫn còn hiệu lực.'
   } catch (cause) { error.value = studioAlbumErrorMessage(cause) }
   finally { busy.value = false }
 }
 
-async function copy(link: string, kind: 'customer' | 'admin') {
-  try { await navigator.clipboard.writeText(link); if (kind === 'customer') trackAnalyticsEvent({ name: 'album_shared', analytics: analytics.value, actor_type: 'guest_admin', screen_name: 'album_manage', share_method: 'clipboard', share_content: 'link', share_channel: 'copy_link' }); message.value = 'Đã sao chép link.' }
-  catch { message.value = 'Không sao chép được. Bạn có thể chọn và sao chép link bên dưới.' }
+async function copyCustomerLink() {
+  if (!await copy(customerLink.value, 'customer')) return
+  trackAnalyticsEvent({ name: 'album_shared', analytics: analytics.value, actor_type: 'guest_admin', screen_name: 'album_manage', share_method: 'clipboard', share_content: 'link', share_channel: 'copy_link' })
 }
 
 async function claim() {
@@ -90,14 +92,13 @@ async function claim() {
           <UiButton variant="secondary" :disabled="busy" @click="claim">Nhận album vào tài khoản</UiButton>
         </div>
         <p v-if="message" role="status" class="mt-4 text-sm text-brand">{{ message }}</p>
-        <div v-if="customerLink" class="mt-4 rounded-xl bg-tint p-4">
-          <p class="font-semibold">Link khách</p><a :href="customerLink" target="_blank" rel="noopener noreferrer" translate="no" class="focus-ring mt-2 block rounded break-all text-sm text-brand underline">{{ customerLink }}</a>
-          <UiButton variant="secondary" size="sm" class="mt-3" @click="copy(customerLink, 'customer')">Sao chép link khách</UiButton>
-        </div>
-        <div v-if="adminLink" class="mt-4 rounded-xl bg-tint p-4">
+        <div v-if="adminLink" class="mt-4 rounded-xl border border-line-strong p-4">
           <p class="font-semibold">Lưu link quản trị</p><p class="mt-1 text-sm">Không thể khôi phục link này trước khi nhận album vào tài khoản.</p>
-          <a :href="adminLink" translate="no" class="focus-ring mt-2 block rounded break-all text-sm text-brand underline">{{ adminLink }}</a>
-          <UiButton variant="secondary" size="sm" class="mt-3" @click="copy(adminLink, 'admin')">Sao chép link quản trị</UiButton>
+          <StudioAlbumShareLink :link="adminLink" label="Link quản trị" copy-label="Sao chép link quản trị" :message="feedback.admin.message" :manual="feedback.admin.manual" class="mt-3" @copy="copy(adminLink, 'admin')" />
+        </div>
+        <div v-if="customerLink" class="mt-4 rounded-xl border border-line p-4">
+          <p class="font-semibold">Link khách</p>
+          <StudioAlbumShareLink :link="customerLink" copy-label="Sao chép link khách" :message="feedback.customer.message" :manual="feedback.customer.manual" class="mt-3" @copy="copyCustomerLink" />
         </div>
       </div>
     </section>

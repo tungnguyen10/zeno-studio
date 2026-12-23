@@ -18,7 +18,7 @@ const maxCount = ref(30)
 const busy = ref(false)
 const hydrated = ref(false)
 const error = ref('')
-const message = ref('')
+const { feedback, copy } = useLinkCopy()
 const customerLink = ref('')
 const adminLink = ref('')
 const createdTitle = ref('')
@@ -30,7 +30,6 @@ async function create() {
   if (busy.value) return
   busy.value = true
   error.value = ''
-  message.value = ''
   const attempt_id = newAnalyticsAttemptId()
   const started = performance.now()
   trackAnalyticsEvent({ name: 'album_creation_submitted', creation_flow: 'guest', actor_type: 'guest_admin', screen_name: 'album_create', attempt_id, source_method: 'google_drive' })
@@ -52,9 +51,9 @@ async function create() {
   finally { busy.value = false }
 }
 
-async function copy(link: string, label: string, kind: 'customer' | 'admin') {
-  try { await navigator.clipboard.writeText(link); if (kind === 'customer') trackAnalyticsEvent({ name: 'album_shared', analytics: createdAnalytics.value, actor_type: 'guest_admin', screen_name: 'album_create', share_method: 'clipboard', share_content: 'link', share_channel: 'copy_link' }); message.value = `Đã sao chép ${label}.` }
-  catch { message.value = `Không sao chép được ${label}. Bạn có thể mở link ở trên và sao chép trực tiếp.` }
+async function copyCustomerLink() {
+  if (!await copy(customerLink.value, 'customer')) return
+  trackAnalyticsEvent({ name: 'album_shared', analytics: createdAnalytics.value, actor_type: 'guest_admin', screen_name: 'album_create', share_method: 'clipboard', share_content: 'link', share_channel: 'copy_link' })
 }
 </script>
 
@@ -97,18 +96,17 @@ async function copy(link: string, label: string, kind: 'customer' | 'admin') {
           </div>
         </div>
         <div class="grid gap-4 lg:grid-cols-2">
-          <div class="rounded-2xl border border-line bg-white p-4 sm:p-5">
-            <h2 class="text-base font-semibold sm:text-lg">Link gửi khách</h2>
-            <p class="mt-1 text-sm text-pretty text-muted">Gửi link này để khách xem, chọn và ghi chú ảnh.</p>
-            <StudioAlbumShareLink :link="customerLink" copy-label="Sao chép link khách" class="mt-3" @copy="copy(customerLink, 'link khách', 'customer')" />
-          </div>
-          <div class="rounded-2xl border border-line-strong bg-white p-4 sm:p-5">
-            <h2 class="text-base font-semibold sm:text-lg">Link quản trị bí mật</h2>
+          <div class="min-w-0 rounded-2xl border border-line-strong bg-white p-4 sm:p-5">
+            <h2 class="text-base font-semibold sm:text-lg">1. Lưu link quản trị bí mật</h2>
             <p class="mt-1 text-sm text-pretty text-muted">Chỉ người có link này mới quản lý album. Hãy lưu lại; hiện chưa thể lấy lại nếu mất.</p>
-            <StudioAlbumShareLink :link="adminLink" label="Link quản trị" copy-label="Sao chép link quản trị" class="mt-3" @copy="copy(adminLink, 'link quản trị', 'admin')" />
+            <StudioAlbumShareLink :link="adminLink" label="Link quản trị" copy-label="Sao chép link quản trị" :message="feedback.admin.message" :manual="feedback.admin.manual" class="mt-3" @copy="copy(adminLink, 'admin')" />
+          </div>
+          <div class="min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-5">
+            <h2 class="text-base font-semibold sm:text-lg">2. Gửi link cho khách</h2>
+            <p class="mt-1 text-sm text-pretty text-muted">Gửi link này để khách xem, chọn và ghi chú ảnh.</p>
+            <StudioAlbumShareLink :link="customerLink" copy-label="Sao chép link khách" :message="feedback.customer.message" :manual="feedback.customer.manual" class="mt-3" @copy="copyCustomerLink" />
           </div>
         </div>
-        <p role="status" class="text-sm text-brand">{{ message }}</p>
         <div class="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
           <UiButton :href="adminLink" variant="secondary">Mở trang quản trị album</UiButton>
         </div>
