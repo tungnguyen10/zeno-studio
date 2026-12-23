@@ -23,6 +23,10 @@ export function useNoteDraft(options: NoteDraftOptions) {
   let cycle: number | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let saving: Promise<boolean> | null = null
+  // Texts sent without an answer (no status, or 5xx): the server may hold any of them.
+  const unanswered = ref<string[]>([])
+  // True while `discard` reads the note back to find out what the server holds.
+  const restoring = ref(false)
   // For the run in `saving`: `draining` sends until nothing is unsaved; `due` sends once more without a new timer.
   let draining = false
   let due = false
@@ -31,7 +35,8 @@ export function useNoteDraft(options: NoteDraftOptions) {
 
   const editable = () => photoId.value !== null && state.value !== 'loading' && state.value !== 'load-error'
   const blocked = () => state.value === 'conflict' || state.value === 'stale'
-  const dirty: ComputedRef<boolean> = computed(() => editable() && draft.value !== confirmed.value)
+  const unsaved = () => draft.value !== confirmed.value || unanswered.value.length > 0
+  const dirty: ComputedRef<boolean> = computed(() => editable() && unsaved())
   const needsAttention = computed(() => dirty.value && (state.value === 'save-error' || blocked()))
 
   const text: Ref<string> = computed({
@@ -40,7 +45,7 @@ export function useNoteDraft(options: NoteDraftOptions) {
       if (!editable() || value === draft.value) return
       draft.value = value
       due = false
-      if (state.value === 'save-error' && value === confirmed.value) state.value = 'idle'
+      if (state.value === 'save-error' && !unsaved()) state.value = 'idle'
       clearTimeout(timer)
       if (!blocked()) timer = setTimeout(autosave, delay)
     }
@@ -49,6 +54,8 @@ export function useNoteDraft(options: NoteDraftOptions) {
   function reset(nextPhotoId: string | null, nextState: NoteDraftState): number {
     clearTimeout(timer)
     saving = null
+    unanswered.value = []
+    restoring.value = false
     photoId.value = nextPhotoId
     state.value = nextState
     draft.value = ''
@@ -93,15 +100,26 @@ export function useNoteDraft(options: NoteDraftOptions) {
         result = await options.save({ photoId: photoId.value!, text: sent, expectedVersion: version, expectedCycle: cycle })
       } catch (cause) {
         if (run !== generation) return false
-        if ((cause as { statusCode?: number } | null)?.statusCode === 409) return markStale()
-        const unsaved = draft.value !== confirmed.value
-        state.value = unsaved ? 'save-error' : 'idle'
-        return !unsaved
+        const status = (cause as { statusCode?: number } | null)?.statusCode
+        if (status === 409) return markStale()
+        if (status === undefined || status >= 500) unanswered.value = [...unanswered.value, sent]
+        const failed = unsaved()
+        state.value = failed ? 'save-error' : 'idle'
+        return !failed
       }
       if (run !== generation) return false
       if (result.status === 'stale_cycle') return markStale()
       if (result.status === 'conflict' && result.body !== sent) {
         clearTimeout(timer)
+        // An earlier send of the customer's did arrive: confirm it and send what they have now.
+        if (unanswered.value.includes(result.body)) {
+          unanswered.value = []
+          confirmed.value = result.body
+          version = result.version
+          state.value = draft.value === result.body ? 'saved' : 'idle'
+          due = true
+          continue
+        }
         // Nothing of the customer's is left to choose between, so take the server note.
         if (draft.value === confirmed.value) {
           adopt(result)
@@ -112,6 +130,7 @@ export function useNoteDraft(options: NoteDraftOptions) {
         return false
       }
       // The sent text is what is confirmed, even if the server reformatted it.
+      unanswered.value = []
       confirmed.value = sent
       version = result.version
       state.value = draft.value === sent ? 'saved' : 'idle'
@@ -121,13 +140,17 @@ export function useNoteDraft(options: NoteDraftOptions) {
     return draft.value === confirmed.value
   }
 
+  function track(request: Promise<boolean>): Promise<boolean> {
+    const tracked = request.finally(() => {
+      if (saving === tracked) saving = null
+    })
+    saving = tracked
+    return tracked
+  }
+
   function start(drain: boolean): Promise<boolean> {
     draining = drain
-    const request = send(generation).finally(() => {
-      if (saving === request) saving = null
-    })
-    saving = request
-    return request
+    return track(send(generation))
   }
 
   function autosave(): void {
@@ -150,6 +173,7 @@ export function useNoteDraft(options: NoteDraftOptions) {
     confirmed.value = note.body
     version = note.version
     conflict.value = null
+    unanswered.value = []
     state.value = 'idle'
   }
 
@@ -159,6 +183,7 @@ export function useNoteDraft(options: NoteDraftOptions) {
     confirmed.value = theirs.body
     version = theirs.version
     conflict.value = null
+    unanswered.value = []
     state.value = 'idle'
     return flush()
   }
@@ -170,11 +195,43 @@ export function useNoteDraft(options: NoteDraftOptions) {
     adopt(theirs)
   }
 
+  // After an unanswered save the server may hold the discarded text, so read it before restoring.
+  async function restore(run: number): Promise<boolean> {
+    state.value = 'loading'
+    restoring.value = true
+    let note: { body: string; version: number }
+    try {
+      note = await options.load(photoId.value!)
+    } catch {
+      if (run === generation) {
+        restoring.value = false
+        state.value = 'load-error'
+      }
+      return true
+    }
+    if (run !== generation) return false
+    restoring.value = false
+    if (note.body === draft.value || !unanswered.value.includes(note.body)) {
+      adopt(note)
+      return true
+    }
+    // The discarded text was stored: write the restored one over it.
+    version = note.version
+    return send(run)
+  }
+
   function discard(): void {
     if (!editable()) return
     clearTimeout(timer)
     draft.value = confirmed.value
     conflict.value = null
+    // A stale draft can no longer be written; a running save settles the question itself.
+    if (state.value === 'stale') unanswered.value = []
+    else if (unanswered.value.length && !saving) {
+      draining = true
+      void track(restore(generation))
+      return
+    }
     // A pending request still shows as `saving` until it ends.
     if (state.value !== 'saving') state.value = 'idle'
     // A pending save may still store the discarded text; the restored text then has to follow it.
@@ -192,6 +249,7 @@ export function useNoteDraft(options: NoteDraftOptions) {
     conflict: readonly(conflict),
     dirty,
     needsAttention,
+    restoring: readonly(restoring),
     open,
     flush,
     keepMine,

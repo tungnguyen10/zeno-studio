@@ -419,7 +419,7 @@ describe('note draft', () => {
     await draft.open('p1')
     draft.text.value = 'A'
     void draft.flush()
-    await fail(new Error('network'))
+    await fail(Object.assign(new Error('Forbidden'), { statusCode: 403 }))
 
     draft.text.value = ''
 
@@ -456,7 +456,7 @@ describe('note draft', () => {
     await vi.advanceTimersByTimeAsync(800)
     draft.discard()
 
-    await fail(new Error('network'))
+    await fail(Object.assign(new Error('Forbidden'), { statusCode: 403 }))
 
     expect(draft.state.value).toBe('idle')
     expect(draft.dirty.value).toBe(false)
@@ -511,5 +511,208 @@ describe('note draft', () => {
     await settle(conflicted('theirs', 5))
 
     expect(draft.state.value).toBe('idle')
+  })
+})
+
+/** Stores one note and checks versions; `next` decides what happens to the reply of each write. */
+function fakeServer(body = 'old') {
+  const server = {
+    note: { body, version: 1 },
+    next: [] as ('lost' | 'refused' | 'never-arrived' | 'gateway')[],
+    loadFails: false,
+    puts: [] as NoteSaveInput[],
+  }
+  const draft = useNoteDraft({
+    load: async () => {
+      if (server.loadFails) throw new Error('offline')
+      return { ...server.note }
+    },
+    save: async input => {
+      server.puts.push(input)
+      const fault = server.next.shift()
+      if (fault === 'refused') throw Object.assign(new Error('Forbidden'), { statusCode: 403 })
+      if (fault === 'never-arrived') throw new Error('network')
+      if (input.expectedVersion !== server.note.version) return conflicted(server.note.body, server.note.version)
+      server.note = { body: input.text, version: server.note.version + 1 }
+      if (fault === 'lost') throw new Error('timeout')
+      if (fault === 'gateway') throw Object.assign(new Error('Bad gateway'), { statusCode: 502 })
+      return saved(server.note.body, server.note.version)
+    },
+  })
+  const run = () => vi.advanceTimersByTimeAsync(800)
+  return { server, draft, run }
+}
+
+describe('note draft when a reply is lost', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  /** 'old' is confirmed, 'A' was sent and stored, and the reply never came. */
+  async function lostReply(fault: 'lost' | 'gateway' = 'lost') {
+    const h = fakeServer()
+    await h.draft.open('p1')
+    h.server.next.push(fault)
+    h.draft.text.value = 'A'
+    await h.run()
+    expect(h.draft.state.value).toBe('save-error')
+    expect(h.server.note.body).toBe('A')
+    return h
+  }
+
+  it('keeps typing without a conflict and ends saved', async () => {
+    for (const fault of ['lost', 'gateway'] as const) {
+      const { server, draft, run } = await lostReply(fault)
+      draft.text.value = 'AB'
+      await run()
+
+      expect(draft.conflict.value).toBeNull()
+      expect(draft.state.value).toBe('saved')
+      expect(draft.dirty.value).toBe(false)
+      expect(server.note).toEqual({ body: 'AB', version: 3 })
+    }
+  })
+
+  it('recognises a text sent before the latest lost one', async () => {
+    const { server, draft, run } = await lostReply()
+    server.next.push('never-arrived')
+    draft.text.value = 'AB'
+    await run()
+    draft.text.value = 'ABC'
+    await run()
+
+    expect(draft.conflict.value).toBeNull()
+    expect(server.note.body).toBe('ABC')
+    expect(draft.state.value).toBe('saved')
+  })
+
+  it('restores the old text on the server after discard', async () => {
+    const { server, draft, run } = await lostReply()
+
+    draft.discard()
+    await run()
+
+    expect(draft.text.value).toBe('old')
+    expect(server.note.body).toBe('old')
+    expect(draft.dirty.value).toBe(false)
+    expect(draft.conflict.value).toBeNull()
+  })
+
+  it('makes flush wait for the restore that discard started', async () => {
+    const { server, draft } = await lostReply()
+
+    draft.discard()
+
+    await expect(draft.flush()).resolves.toBe(true)
+    expect(server.note.body).toBe('old')
+  })
+
+  it('still restores the old text when the restore itself loses its reply', async () => {
+    const { server, draft, run } = await lostReply()
+    server.next.push('never-arrived')
+    draft.discard()
+    await run()
+    expect(draft.state.value).toBe('save-error')
+    expect(draft.text.value).toBe('old')
+    expect(draft.dirty.value).toBe(true)
+
+    draft.discard()
+    await run()
+
+    expect(server.note.body).toBe('old')
+    expect(draft.text.value).toBe('old')
+    expect(draft.dirty.value).toBe(false)
+  })
+
+  it('stays unsaved when the text is typed back, and sends it', async () => {
+    const { server, draft, run } = await lostReply()
+
+    draft.text.value = 'old'
+
+    expect(draft.dirty.value).toBe(true)
+    expect(draft.state.value).toBe('save-error')
+    expect(draft.needsAttention.value).toBe(true)
+    await run()
+    expect(server.note.body).toBe('old')
+    expect(draft.text.value).toBe('old')
+    expect(draft.state.value).toBe('saved')
+    expect(draft.dirty.value).toBe(false)
+  })
+
+  it('is not dirty when the reload after discard fails', async () => {
+    const { server, draft, run } = await lostReply()
+    server.loadFails = true
+
+    draft.discard()
+    await run()
+
+    expect(draft.state.value).toBe('load-error')
+    expect(draft.dirty.value).toBe(false)
+    await expect(draft.flush()).resolves.toBe(true)
+    expect(server.puts).toHaveLength(1)
+  })
+
+  it('adopts the server note after discard when the lost text never arrived', async () => {
+    const { server, draft, run } = fakeServer()
+    await draft.open('p1')
+    server.next.push('never-arrived')
+    draft.text.value = 'A'
+    await run()
+    server.note = { body: 'theirs', version: 4 }
+
+    draft.discard()
+    await run()
+
+    expect(draft.text.value).toBe('theirs')
+    expect(draft.state.value).toBe('idle')
+    expect(draft.dirty.value).toBe(false)
+    expect(server.puts).toHaveLength(1)
+  })
+
+  it('still asks about a real conflict from another device', async () => {
+    const { server, draft, run } = await lostReply()
+    server.note = { body: 'theirs', version: 7 }
+
+    draft.text.value = 'AB'
+    await run()
+
+    expect(draft.state.value).toBe('conflict')
+    expect(draft.conflict.value).toEqual({ body: 'theirs', version: 7 })
+    expect(server.note.body).toBe('theirs')
+  })
+
+  it('discards without any request after a refused save', async () => {
+    const { server, draft, run } = fakeServer()
+    await draft.open('p1')
+    server.next.push('refused')
+    draft.text.value = 'A'
+    await run()
+
+    draft.discard()
+    await run()
+
+    expect(draft.text.value).toBe('old')
+    expect(draft.state.value).toBe('idle')
+    expect(server.puts).toHaveLength(1)
+  })
+
+  it('discards a stale draft without writing to the closed round', async () => {
+    const save = vi.fn<NoteDraftOptions['save']>()
+      .mockRejectedValueOnce(new Error('network'))
+      .mockRejectedValue(Object.assign(new Error('Conflict'), { statusCode: 409 }))
+    const draft = useNoteDraft({ load: async () => ({ body: 'old', version: 1 }), save })
+    await draft.open('p1')
+    draft.text.value = 'A'
+    await vi.advanceTimersByTimeAsync(800)
+    draft.text.value = 'AB'
+    await vi.advanceTimersByTimeAsync(800)
+    expect(draft.state.value).toBe('stale')
+
+    draft.discard()
+    await vi.advanceTimersByTimeAsync(800)
+
+    expect(draft.text.value).toBe('old')
+    expect(draft.state.value).toBe('idle')
+    expect(draft.dirty.value).toBe(false)
+    expect(save).toHaveBeenCalledTimes(2)
   })
 })
