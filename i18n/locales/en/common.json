@@ -1,0 +1,19 @@
+{
+  "language": {
+    "label": "Language",
+    "failed": "Couldn't change the language. Try again."
+  },
+  "header": {
+    "home": "Zeno Studio – Home"
+  },
+  "footer": {
+    "madeBy": "A product of {company}",
+    "nav": "Footer links",
+    "create": "Create album",
+    "studio": "Studio",
+    "filter": "Match files",
+    "taxId": "Tax ID {id}",
+    "privacy": "Privacy",
+    "terms": "Terms"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "language": {
+    "label": "言語",
+    "failed": "言語を変更できませんでした。もう一度お試しください。"
+  },
+  "header": {
+    "home": "Zeno Studio – ホーム"
+  },
+  "footer": {
+    "madeBy": "{company}の製品",
+    "nav": "フッターリンク",
+    "create": "アルバムを作成",
+    "studio": "スタジオ",
+    "filter": "ファイルを照合",
+    "taxId": "税番号 {id}",
+    "privacy": "プライバシー",
+    "terms": "利用規約"
+  }
+}
