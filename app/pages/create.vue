@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { newAnalyticsAttemptId, trackAnalyticsEvent } from '~/lib/analytics-events'
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import type { AnalyticsIdentity } from '~~/shared/domain/analytics'
 import { photoCountBucket, normalizeAnalyticsError } from '~/lib/analytics-model'
 import { studioAlbumErrorMessage } from '~/lib/studio-album-error'
@@ -18,19 +18,19 @@ const maxCount = ref(30)
 const busy = ref(false)
 const hydrated = ref(false)
 const error = ref('')
-const message = ref('')
+const { feedback, copy } = useLinkCopy()
 const customerLink = ref('')
 const adminLink = ref('')
 const createdTitle = ref('')
 const createdAnalytics = ref<AnalyticsIdentity>()
-const afterCreate = 'Tạo xong bạn nhận 2 link: link gửi khách và link quản trị bí mật — hãy lưu link quản trị, vì không lấy lại được nếu mất.'
+const resultSection = ref<HTMLElement>()
+const afterCreate = 'Tạo xong bạn nhận 2 link: link quản trị bí mật và link gửi khách. Hãy lưu link quản trị trước, vì mất là không lấy lại được.'
 onMounted(() => { hydrated.value = true; trackAnalyticsEvent({ name: 'album_creation_started', creation_flow: 'guest', actor_type: 'guest_admin', screen_name: 'album_create', entry_point: 'quick_create_page' }) })
 
 async function create() {
   if (busy.value) return
   busy.value = true
   error.value = ''
-  message.value = ''
   const attempt_id = newAnalyticsAttemptId()
   const started = performance.now()
   trackAnalyticsEvent({ name: 'album_creation_submitted', creation_flow: 'guest', actor_type: 'guest_admin', screen_name: 'album_create', attempt_id, source_method: 'google_drive' })
@@ -48,13 +48,17 @@ async function create() {
     customerLink.value = `${location.origin}/album/${result.id}?token=${result.customerToken}`
     adminLink.value = `${location.origin}/guest/albums/${result.id}#admin-${result.adminToken}`
     createdTitle.value = title.value
+    // The form is replaced in place: bring step 1 into view and keep focus off the removed button.
+    await nextTick()
+    window.scrollTo(0, 0)
+    resultSection.value?.focus({ preventScroll: true })
   } catch (cause) { trackAnalyticsEvent({ name: 'album_creation_failed', creation_flow: 'guest', actor_type: 'guest_admin', screen_name: 'album_create', attempt_id, ...normalizeAnalyticsError(cause) }); error.value = studioAlbumErrorMessage(cause) }
   finally { busy.value = false }
 }
 
-async function copy(link: string, label: string, kind: 'customer' | 'admin') {
-  try { await navigator.clipboard.writeText(link); if (kind === 'customer') trackAnalyticsEvent({ name: 'album_shared', analytics: createdAnalytics.value, actor_type: 'guest_admin', screen_name: 'album_create', share_method: 'clipboard', share_content: 'link', share_channel: 'copy_link' }); message.value = `Đã sao chép ${label}.` }
-  catch { message.value = `Không sao chép được ${label}. Bạn có thể mở link ở trên và sao chép trực tiếp.` }
+async function copyCustomerLink() {
+  if (!await copy(customerLink.value, 'customer')) return
+  trackAnalyticsEvent({ name: 'album_shared', analytics: createdAnalytics.value, actor_type: 'guest_admin', screen_name: 'album_create', share_method: 'clipboard', share_content: 'link', share_channel: 'copy_link' })
 }
 </script>
 
@@ -86,7 +90,7 @@ async function copy(link: string, label: string, kind: 'customer' | 'admin') {
           <AlbumDriveShareGuide open :after-create="afterCreate" />
         </aside>
       </div>
-      <section v-else class="mt-5 space-y-4 sm:mt-6" aria-label="Link album vừa tạo">
+      <section v-else ref="resultSection" tabindex="-1" class="mt-5 space-y-4 focus:outline-none sm:mt-6" aria-label="Link album vừa tạo">
         <div class="flex min-w-0 items-center gap-3 rounded-2xl bg-tint p-4 text-sm">
           <span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-full bg-brand text-white">
             <svg viewBox="0 0 20 20" fill="currentColor" class="size-5"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd" /></svg>
@@ -97,18 +101,17 @@ async function copy(link: string, label: string, kind: 'customer' | 'admin') {
           </div>
         </div>
         <div class="grid gap-4 lg:grid-cols-2">
-          <div class="rounded-2xl border border-line bg-white p-4 sm:p-5">
-            <h2 class="text-base font-semibold sm:text-lg">Link gửi khách</h2>
-            <p class="mt-1 text-sm text-pretty text-muted">Gửi link này để khách xem, chọn và ghi chú ảnh.</p>
-            <StudioAlbumShareLink :link="customerLink" copy-label="Sao chép link khách" class="mt-3" @copy="copy(customerLink, 'link khách', 'customer')" />
-          </div>
-          <div class="rounded-2xl border border-line-strong bg-white p-4 sm:p-5">
-            <h2 class="text-base font-semibold sm:text-lg">Link quản trị bí mật</h2>
+          <div class="min-w-0 rounded-2xl border border-line-strong bg-white p-4 sm:p-5">
+            <h2 class="text-base font-semibold sm:text-lg">1. Lưu link quản trị bí mật</h2>
             <p class="mt-1 text-sm text-pretty text-muted">Chỉ người có link này mới quản lý album. Hãy lưu lại; hiện chưa thể lấy lại nếu mất.</p>
-            <StudioAlbumShareLink :link="adminLink" label="Link quản trị" copy-label="Sao chép link quản trị" class="mt-3" @copy="copy(adminLink, 'link quản trị', 'admin')" />
+            <StudioAlbumShareLink :link="adminLink" label="Link quản trị" copy-label="Sao chép link quản trị" show-copy-text :message="feedback.admin.message" :manual="feedback.admin.manual" class="mt-3" @copy="copy(adminLink, 'admin')" />
+          </div>
+          <div class="min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-5">
+            <h2 class="text-base font-semibold sm:text-lg">2. Gửi link cho khách</h2>
+            <p class="mt-1 text-sm text-pretty text-muted">Gửi link này để khách xem, chọn và ghi chú ảnh.</p>
+            <StudioAlbumShareLink :link="customerLink" copy-label="Sao chép link khách" show-copy-text :message="feedback.customer.message" :manual="feedback.customer.manual" class="mt-3" @copy="copyCustomerLink" />
           </div>
         </div>
-        <p role="status" class="text-sm text-brand">{{ message }}</p>
         <div class="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
           <UiButton :href="adminLink" variant="secondary">Mở trang quản trị album</UiButton>
         </div>

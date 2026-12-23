@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const albumId = '22222222-2222-4222-8222-222222222222'
 const studioId = '11111111-1111-4111-8111-111111111111'
@@ -17,6 +17,7 @@ test('creates a published guest album and shows separate customer and admin link
   await page.goto('/')
   await page.getByRole('link', { name: /Tạo album nhanh/ }).first().click()
   await expect(page.getByRole('button', { name: 'Tạo và xuất bản album' })).toBeEnabled()
+  await expect(page.getByText('Tạo xong bạn nhận 2 link: link quản trị bí mật và link gửi khách. Hãy lưu link quản trị trước, vì mất là không lấy lại được.').filter({ visible: true })).toBeVisible()
   await page.getByLabel('Tên album').fill('Album khách')
   await page.getByLabel('Link folder Drive').fill('https://drive.google.com/drive/folders/folder123')
   await page.getByRole('checkbox', { name: 'Không giới hạn' }).uncheck()
@@ -112,4 +113,188 @@ test('exports guest results and opens Filter Files for the finalized version', a
   await expect(page).toHaveURL(`/guest/albums/${albumId}/filter?version=${versionId}`)
   await page.getByText('Xem tên file').click()
   await expect(page.getByText('01.jpg')).toBeVisible()
+})
+
+const customerHref = `http://127.0.0.1:43627/album/${albumId}?token=${customerToken}`
+const adminHref = `http://127.0.0.1:43627/guest/albums/${albumId}#admin-${adminToken}`
+
+async function createGuestAlbum(page: Page, title = 'Album khách', beforeSubmit?: () => Promise<void>) {
+  await page.route('**/api/guest/albums', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ id: albumId, status: 'PUBLISHED', photoCount: 1, adminToken, customerToken }),
+  }))
+  await page.goto('/create')
+  await expect(page.getByRole('button', { name: 'Tạo và xuất bản album' })).toBeEnabled()
+  await page.getByLabel('Tên album').fill(title)
+  await page.getByLabel('Link folder Drive').fill('https://drive.google.com/drive/folders/folder123')
+  await beforeSubmit?.()
+  await page.getByRole('button', { name: 'Tạo và xuất bản album' }).click()
+  const result = page.getByRole('region', { name: 'Link album vừa tạo' })
+  await expect(result).toBeVisible()
+  return result
+}
+
+// Headless browsers differ on clipboard permissions, so stand in for the clipboard itself.
+async function setClipboard(page: Page, mode: 'allowed' | 'blocked') {
+  await page.evaluate(mode => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: () => mode === 'allowed' ? Promise.resolve() : Promise.reject(new Error('blocked')),
+    } })
+  }, mode)
+}
+
+const pageWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth)
+
+const copyButtonNames = (scope: Locator) => scope.getByRole('button', { name: /^Sao chép link (quản trị|khách)$/ })
+  .evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label') ?? button.textContent?.trim()))
+
+// The innermost block that holds the given copy button and a status message.
+const copyBlock = (scope: Locator, name: string) => scope.locator('div')
+  .filter({ has: scope.page().getByRole('button', { name, exact: true }) })
+  .filter({ has: scope.page().getByRole('status') })
+  .last()
+
+test('shows the management link before the customer link at 360 px', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  const result = await createGuestAlbum(page)
+  await expect(result.getByRole('heading', { level: 2 })).toHaveText(['1. Lưu link quản trị bí mật', '2. Gửi link cho khách'])
+  const admin = await result.getByRole('button', { name: 'Sao chép link quản trị' }).boundingBox()
+  const customer = await result.getByRole('button', { name: 'Sao chép link khách' }).boundingBox()
+  expect(admin!.y).toBeLessThan(customer!.y)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  expect(await copyButtonNames(result)).toEqual(['Sao chép link quản trị', 'Sao chép link khách'])
+})
+
+test('brings the management link into view after creating from a scrolled page', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  let scrolledBefore = 0
+  const result = await createGuestAlbum(page, 'Album khách', async () => {
+    await page.getByText('Hướng dẫn chia sẻ folder Drive').filter({ visible: true }).click()
+    await page.getByRole('button', { name: 'Tạo và xuất bản album' }).scrollIntoViewIfNeeded()
+    scrolledBefore = await page.evaluate(() => window.scrollY)
+  })
+  expect(scrolledBefore).toBeGreaterThan(300)
+  await expect(result).toBeFocused()
+  const header = (await page.getByRole('banner').boundingBox())!
+  const heading = (await result.getByRole('heading', { name: '1. Lưu link quản trị bí mật' }).boundingBox())!
+  expect(heading.y).toBeGreaterThanOrEqual(header.y + header.height)
+  expect(heading.y + heading.height).toBeLessThanOrEqual(740)
+})
+
+test('shows a visible copy label on touch-sized buttons', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  const result = await createGuestAlbum(page)
+  for (const name of ['Sao chép link quản trị', 'Sao chép link khách']) {
+    const button = result.getByRole('button', { name, exact: true })
+    await expect(button).toHaveText('Sao chép')
+    const box = (await button.boundingBox())!
+    expect(box.height).toBeGreaterThanOrEqual(44)
+    expect(box.width).toBeGreaterThanOrEqual(44)
+  }
+  expect(await pageWidth(page)).toBeLessThanOrEqual(320)
+})
+
+test('only the link that is selected stays in the manual-copy state', async ({ page }) => {
+  const result = await createGuestAlbum(page)
+  await setClipboard(page, 'blocked')
+  const admin = copyBlock(result, 'Sao chép link quản trị')
+  const customer = copyBlock(result, 'Sao chép link khách')
+  const blocked = 'Không sao chép được. Link đã được chọn sẵn, hãy sao chép thủ công.'
+  await result.getByRole('button', { name: 'Sao chép link khách' }).click()
+  await expect(customer.getByRole('status')).toHaveText(blocked)
+  await result.getByRole('button', { name: 'Sao chép link quản trị' }).click()
+  await expect(admin.getByRole('status')).toHaveText(blocked)
+  await expect(customer.getByRole('status')).toHaveText('')
+  expect(await customer.getByRole('link').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(adminHref)
+})
+
+test('a blocked copy keeps the other link\'s copied message', async ({ page }) => {
+  const result = await createGuestAlbum(page)
+  await setClipboard(page, 'allowed')
+  await result.getByRole('button', { name: 'Sao chép link quản trị' }).click()
+  await setClipboard(page, 'blocked')
+  await result.getByRole('button', { name: 'Sao chép link khách' }).click()
+  await expect(copyBlock(result, 'Sao chép link khách').getByRole('status')).toContainText('Không sao chép được.')
+  await expect(copyBlock(result, 'Sao chép link quản trị').getByRole('status')).toHaveText('Đã sao chép link quản trị. Hãy dán vào nơi bạn giữ riêng.')
+})
+
+test('each copy button reports its own result', async ({ page }) => {
+  const result = await createGuestAlbum(page)
+  await setClipboard(page, 'allowed')
+  await result.getByRole('button', { name: 'Sao chép link quản trị' }).click()
+  await result.getByRole('button', { name: 'Sao chép link khách' }).click()
+  const admin = copyBlock(result, 'Sao chép link quản trị')
+  const customer = copyBlock(result, 'Sao chép link khách')
+  await expect(admin.getByRole('status')).toHaveText('Đã sao chép link quản trị. Hãy dán vào nơi bạn giữ riêng.')
+  await expect(customer.getByRole('status')).toHaveText('Đã sao chép link khách.')
+})
+
+test('a blocked clipboard shows and selects the full link', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  const result = await createGuestAlbum(page, 'a'.repeat(150))
+  // Truncated links must not widen the page either.
+  expect(await pageWidth(page)).toBeLessThanOrEqual(320)
+  await setClipboard(page, 'blocked')
+  const blocked = 'Không sao chép được. Link đã được chọn sẵn, hãy sao chép thủ công.'
+  for (const [name, href] of [['Sao chép link quản trị', adminHref], ['Sao chép link khách', customerHref]] as const) {
+    const block = copyBlock(result, name)
+    const link = block.getByRole('link')
+    await result.getByRole('button', { name, exact: true }).click()
+    await expect(block.getByRole('status')).toHaveText(blocked)
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(href)
+    // Fully shown: nothing is cut off horizontally.
+    expect(await link.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    // Trying again after losing the selection selects the link again.
+    await page.evaluate(() => window.getSelection()?.removeAllRanges())
+    await result.getByRole('button', { name, exact: true }).click()
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(href)
+  }
+  expect(await pageWidth(page)).toBeLessThanOrEqual(320)
+  await setClipboard(page, 'allowed')
+  await result.getByRole('button', { name: 'Sao chép link quản trị' }).click()
+  const admin = copyBlock(result, 'Sao chép link quản trị')
+  await expect(admin.getByRole('status')).toHaveText('Đã sao chép link quản trị. Hãy dán vào nơi bạn giữ riêng.')
+  expect(await admin.getByRole('link').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
+  expect(await pageWidth(page)).toBeLessThanOrEqual(320)
+})
+
+async function openGuestAdmin(page: Page) {
+  await page.route(`**/api/guest/albums/${albumId}/access`, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ albumId }) }))
+  await page.route(`**/api/guest/albums/${albumId}`, route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ id: albumId, title: 'Guest album', status: 'PUBLISHED', expiresAt: '2030-01-01T00:00:00Z', canFinalize: true, hasResults: false, settings: { limitKind: 'unlimited', limitMin: null, limitMax: null }, photoCount: 0, selectedCount: 0 }),
+  }))
+  await page.route(`**/api/guest/albums/${albumId}/photos?*`, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], nextCursor: null, total: 0, selectedCount: 0 }) }))
+  await page.route(`**/api/guest/albums/${albumId}/share`, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ customerToken }) }))
+  await page.goto(`/guest/albums/${albumId}#admin-${adminToken}`)
+}
+
+test('the guest admin page selects the management link when the clipboard is blocked', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await openGuestAdmin(page)
+  const body = page.locator('body')
+  await expect(page.getByRole('button', { name: 'Sao chép link quản trị' })).toHaveText('Sao chép')
+  await setClipboard(page, 'blocked')
+  await page.getByRole('button', { name: 'Sao chép link quản trị' }).click()
+  const admin = copyBlock(body, 'Sao chép link quản trị')
+  await expect(admin.getByRole('status')).toHaveText('Không sao chép được. Link đã được chọn sẵn, hãy sao chép thủ công.')
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(adminHref)
+  expect(await admin.getByRole('link').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  expect(await pageWidth(page)).toBeLessThanOrEqual(320)
+})
+
+test('the guest admin page shows the management link first', async ({ page }) => {
+  await openGuestAdmin(page)
+  await page.getByRole('button', { name: 'Cấp link khách mới' }).click()
+  await expect(page.getByRole('button', { name: 'Sao chép link khách' })).toBeVisible()
+  const body = page.locator('body')
+  expect(await copyButtonNames(body)).toEqual(['Sao chép link quản trị', 'Sao chép link khách'])
+  await setClipboard(page, 'allowed')
+  await page.getByRole('button', { name: 'Sao chép link quản trị' }).click()
+  await page.getByRole('button', { name: 'Sao chép link khách' }).click()
+  await expect(copyBlock(body, 'Sao chép link quản trị').getByRole('status')).toHaveText('Đã sao chép link quản trị. Hãy dán vào nơi bạn giữ riêng.')
+  await expect(copyBlock(body, 'Sao chép link khách').getByRole('status')).toHaveText('Đã sao chép link khách.')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await expect.poll(() => pageWidth(page)).toBeLessThanOrEqual(320)
 })
