@@ -25,6 +25,15 @@ const text = computed({
   set: value => { edited.value = value },
 })
 
+// The message is editable, so the link may be edited out of it. It then has to stay on screen by itself.
+const linkMissing = computed(() => !text.value.includes(props.link))
+const copiedWithLink = ref(true)
+const status = computed(() => {
+  const { message, manual } = feedback.message
+  if (!message) return feedback.customer.message
+  return !manual && !copiedWithLink.value ? t('share.feedback.messageOnlyCopied') : message
+})
+
 const field = ref<{ $el: HTMLTextAreaElement }>()
 const linkText = ref<HTMLAnchorElement>()
 watch(() => feedback.message.manual, manual => {
@@ -53,6 +62,7 @@ async function share() {
       if (cause instanceof DOMException && cause.name === 'AbortError') return
     } finally { sharing = false }
   }
+  copiedWithLink.value = message.includes(props.link)
   if (await copy(message, 'message')) emit('shared', 'message', 'clipboard')
 }
 
@@ -90,7 +100,7 @@ watch(() => [props.link, props.albumTitle, props.kind], () => {
 <template>
   <div class="min-w-0 space-y-3">
     <label v-if="languageOptions.length > 1" class="block text-sm font-semibold">{{ t('share.composer.language') }}<UiSelect v-model="messageLocale" :label="t('share.composer.language')" :options="languageOptions" class="mt-1.5 font-normal" /></label>
-    <UiTextarea ref="field" v-model="text" :aria-label="t('share.composer.label')" :lang="messageLocale" rows="10" class="field-sizing-content resize-y break-words" />
+    <UiTextarea ref="field" v-model="text" :aria-label="t('share.composer.label')" :lang="messageLocale" spellcheck="false" autocomplete="off" rows="10" class="field-sizing-content resize-y break-words" />
     <UiButton block @click="share">
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4 shrink-0"><path d="M12 15V4M8 8l4-4 4 4M5 13v7h14v-7" /></svg>
       {{ t('share.composer.share') }}
@@ -100,8 +110,8 @@ watch(() => [props.link, props.albumTitle, props.kind], () => {
       <UiButton variant="secondary" size="sm" class="flex-1 whitespace-nowrap" :aria-expanded="qrOpen" :aria-controls="qrId" @click="toggleQr">{{ t('share.composer.qr') }}</UiButton>
     </div>
     <div>
-      <p role="status" class="text-sm text-pretty" :class="feedback.message.manual || feedback.customer.manual ? 'text-danger' : 'text-brand'">{{ feedback.message.message || feedback.customer.message }}</p>
-      <a v-show="feedback.customer.manual" ref="linkText" :href="link" target="_blank" rel="noopener noreferrer" translate="no" class="focus-ring mt-1 block break-all rounded py-2 text-sm text-muted underline underline-offset-4">{{ link }}</a>
+      <p role="status" class="text-sm text-pretty" :class="feedback.message.manual || feedback.customer.manual ? 'text-danger' : 'text-brand'">{{ status }}</p>
+      <a v-show="feedback.customer.manual || linkMissing" ref="linkText" :href="link" target="_blank" rel="noopener noreferrer" translate="no" class="focus-ring mt-1 block break-all rounded py-2 text-sm text-muted underline underline-offset-4">{{ link }}</a>
     </div>
     <div v-show="qrOpen" :id="qrId" class="flex justify-center rounded-2xl border border-line bg-canvas p-4">
       <img v-if="qrImage" :src="qrImage" :alt="t('share.composer.qrAlt')" width="200" height="200" class="rounded-lg">

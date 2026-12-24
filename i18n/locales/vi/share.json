@@ -14,7 +14,8 @@
     "customerCopied": "Đã sao chép link khách.",
     "messageCopied": "Đã sao chép lời nhắn kèm link.",
     "linkBlocked": "Không sao chép được. Link đã được chọn sẵn, hãy sao chép thủ công.",
-    "messageBlocked": "Không sao chép được. Lời nhắn đã được chọn sẵn, hãy sao chép thủ công."
+    "messageBlocked": "Không sao chép được. Lời nhắn đã được chọn sẵn, hãy sao chép thủ công.",
+    "messageOnlyCopied": "Đã sao chép lời nhắn."
   },
   "link": {
     "label": "Link khách hàng",

@@ -14,7 +14,8 @@
     "customerCopied": "Client link copied.",
     "messageCopied": "Message and link copied.",
     "linkBlocked": "Couldn’t copy. The link is selected, so copy it by hand.",
-    "messageBlocked": "Couldn’t copy. The message is selected, so copy it by hand."
+    "messageBlocked": "Couldn’t copy. The message is selected, so copy it by hand.",
+    "messageOnlyCopied": "Message copied."
   },
   "link": {
     "label": "Client link",

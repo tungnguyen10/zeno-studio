@@ -160,10 +160,18 @@ for (const clipboardOk of [true, false]) {
     await page.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: undefined }))
     await page.getByRole('button', { name: 'Gửi cho khách', exact: true }).click()
     expect((await events(page, 'album_shared')).map(call => (call[2] as { share_content: string }).share_content)).toEqual(clipboardOk ? ['link', 'message'] : [])
-    // The system sheet is neither the clipboard nor a copied link, so the allowlist has no honest value for it.
+    const before = (await events(page, 'album_shared')).length
+    // Closing the sheet shares nothing.
+    await page.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: async () => { throw new DOMException('closed', 'AbortError') } }))
+    await page.getByRole('button', { name: 'Gửi cho khách', exact: true }).click()
+    expect(await events(page, 'album_shared')).toHaveLength(before)
+    // Handing the message to the system sheet counts, without guessing the app it went to.
     await page.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {} }))
     await page.getByRole('button', { name: 'Gửi cho khách', exact: true }).click()
-    expect(await events(page, 'album_shared')).toHaveLength(clipboardOk ? 2 : 0)
+    await expect.poll(async () => (await events(page, 'album_shared')).length).toBe(before + 1)
+    const shares = await events(page, 'album_shared')
+    expect(shares.at(-1)).toEqual(['event', 'album_shared', expect.objectContaining({ album_id: analytics.albumId, screen_name: 'album_create', share_method: 'native', share_content: 'message', share_channel: 'system_sheet' })])
+    expect(JSON.stringify(shares)).not.toMatch(/token|Private title|\/album\/|\/guest\/|đã sẵn sàng/)
     expect(JSON.stringify(await commands(page))).not.toContain(workflowToken)
     const names = (await commands(page)).filter(call => call[0] === 'event').map(call => call[1])
     expect(names.indexOf('album_created')).toBeLessThan(names.indexOf('album_published'))
@@ -262,6 +270,10 @@ test('guest admin token issuance and admin copy do not count as customer shares'
   expect(await events(page, 'album_shared')).toHaveLength(0)
   await page.getByRole('button', { name: 'Chỉ sao chép link', exact: true }).click()
   expect(await events(page, 'album_shared')).toEqual([['event', 'album_shared', expect.objectContaining({ actor_type: 'guest_admin', album_id: analytics.albumId })]])
+  await page.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {} }))
+  await page.getByRole('button', { name: 'Gửi cho khách', exact: true }).click()
+  await expect.poll(async () => (await events(page, 'album_shared')).length).toBe(2)
+  expect((await events(page, 'album_shared'))[1]).toEqual(['event', 'album_shared', expect.objectContaining({ screen_name: 'album_manage', share_method: 'native', share_content: 'message', share_channel: 'system_sheet' })])
 })
 
 async function mockCustomerGallery(page: Page, options: { failPhotos?: boolean; failAccess?: boolean; failSelection?: boolean; selectionOutcome?: 'noop' | 'conflict' | 'limit_reached'; noteOutcome?: 'noop' | 'conflict'; cycle?: number } = {}) {

@@ -35,7 +35,7 @@
     "ready": "{title} is ready",
     "summary": "{count} photo, open until {date} | {count} photos, open until {date}",
     "adminHeading": "Keep this link for yourself",
-    "adminHint": "It’s the only way back to manage this album. Nobody can recover it, not even us.",
+    "adminHint": "Until you add this album to an account, this link is the only sure way back. If you lose it, nobody can recover it, not even us.",
     "adminLabel": "Private admin link",
     "adminCopy": "Copy private link",
     "customerHeading": "Send this to your client",
@@ -51,6 +51,6 @@
     "claim": "Add album to my account",
     "issued": "New client link created. Earlier client links still work.",
     "saveHeading": "Save the admin link",
-    "saveHint": "This link can’t be recovered until you add the album to an account."
+    "saveHint": "If you lose this link, it can’t be recovered. Once you add the album to an account, you manage it from that account and the old private link stops working."
   }
 }

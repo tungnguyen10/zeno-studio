@@ -51,9 +51,10 @@ async function share() {
 }
 
 function reportShare(content: 'link' | 'message', via: 'clipboard' | 'system') {
-  // The event means a copied link or message, so the system share sheet is not counted as one.
-  if (via !== 'clipboard') return
-  trackAnalyticsEvent({ name: 'album_shared', analytics: analytics.value, actor_type: 'guest_admin', screen_name: 'album_manage', share_method: 'clipboard', share_content: content, share_channel: 'copy_link' })
+  const how = via === 'system'
+    ? { share_method: 'native', share_channel: 'system_sheet' } as const
+    : { share_method: 'clipboard', share_channel: 'copy_link' } as const
+  trackAnalyticsEvent({ name: 'album_shared', analytics: analytics.value, actor_type: 'guest_admin', screen_name: 'album_manage', share_content: content, ...how })
 }
 
 async function claim() {

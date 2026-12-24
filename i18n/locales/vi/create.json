@@ -35,7 +35,7 @@
     "ready": "{title} đã sẵn sàng",
     "summary": "{count} ảnh, mở đến {date}",
     "adminHeading": "Giữ link này cho riêng bạn",
-    "adminHint": "Đây là cách duy nhất để quay lại quản lý album. Nếu mất thì không ai lấy lại được, kể cả chúng tôi.",
+    "adminHint": "Cho đến khi bạn nhận album vào tài khoản, link này là cách chắc chắn duy nhất để quay lại. Nếu mất link, không ai lấy lại được, kể cả chúng tôi.",
     "adminLabel": "Link quản trị",
     "adminCopy": "Sao chép link quản trị",
     "customerHeading": "Gửi cho khách",
@@ -51,6 +51,6 @@
     "claim": "Nhận album vào tài khoản",
     "issued": "Đã cấp link khách mới. Các link khách trước đó vẫn còn hiệu lực.",
     "saveHeading": "Lưu link quản trị",
-    "saveHint": "Không thể khôi phục link này trước khi nhận album vào tài khoản."
+    "saveHint": "Link này không lấy lại được nếu mất. Sau khi nhận album vào tài khoản, bạn quản lý album trong tài khoản và link quản trị cũ sẽ ngừng hoạt động."
   }
 }

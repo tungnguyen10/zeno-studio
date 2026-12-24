@@ -26,7 +26,7 @@ test('creates a published guest album and shows separate customer and admin link
   expect(submittedLimit).toEqual({ kind: 'maximum', count: 12 })
   await expect(page.getByRole('textbox', { name: 'Lời nhắn gửi khách' })).toHaveValue(new RegExp(`http://127\\.0\\.0\\.1:43627/album/${albumId}\\?token=${customerToken}$`))
   await expect(page.getByRole('link', { name: /guest\/albums\/.*admin-/ })).toHaveAttribute('href', `http://127.0.0.1:43627/guest/albums/${albumId}#admin-${adminToken}`)
-  await expect(page.getByText('Đây là cách duy nhất để quay lại quản lý album. Nếu mất thì không ai lấy lại được, kể cả chúng tôi.')).toBeVisible()
+  await expect(page.getByText('Cho đến khi bạn nhận album vào tài khoản, link này là cách chắc chắn duy nhất để quay lại. Nếu mất link, không ai lấy lại được, kể cả chúng tôi.')).toBeVisible()
 })
 
 test('exchanges a guest admin link, shares a new customer link, and claims into an owned studio', async ({ page }) => {

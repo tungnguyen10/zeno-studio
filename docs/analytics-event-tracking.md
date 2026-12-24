@@ -16,7 +16,7 @@ Giữ mười tên event hiện có, bổ sung context và các bước còn thi
 | album_created | Tạo và nhập catalog thành công | Có |
 | album_creation_failed | Request tạo thất bại | Không |
 | album_published | Server xác nhận publish; Tạo nhanh sau create PUBLISHED | Có |
-| album_shared | Copy link khách/lời nhắn chứa link thành công. Gửi qua bảng chia sẻ của hệ thống chưa được tính | Có |
+| album_shared | Copy link khách/lời nhắn chứa link thành công (`share_method=clipboard`, `share_channel=copy_link`), hoặc lời nhắn đã được giao cho bảng chia sẻ của hệ thống (`native`, `system_sheet`; không có nghĩa là đã gửi tới nơi, không biết ứng dụng nào). Huỷ bảng chia sẻ không tính | Có |
 | album_opened | Khách có quyền, trang ảnh đầu đã render | Không |
 | guest_selection_started | Lần đầu đổi lựa chọn thành công trong tab session/album/cycle | Không |
 | photo_selected / photo_unselected | Autosave đã thực sự thay đổi lựa chọn | Không |

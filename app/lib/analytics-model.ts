@@ -69,8 +69,8 @@ const enums: Record<string, readonly string[]> = {
   actor_type: ['studio', 'guest_admin', 'customer'],
   screen_name: ['studio_home', 'album_create', 'album_manage', 'guest_album', 'album_results', 'file_filter'],
   creation_flow: ['studio', 'guest'], entry_point: ['quick_create_page', 'studio_create_dialog'],
-  source_method: ['google_drive'], photo_count_bucket: buckets, share_method: ['clipboard'],
-  share_content: ['link', 'message'], share_channel: ['copy_link'], guest_auth_type: ['token'],
+  source_method: ['google_drive'], photo_count_bucket: buckets, share_method: ['clipboard', 'native'],
+  share_content: ['link', 'message'], share_channel: ['copy_link', 'system_sheet'], guest_auth_type: ['token'],
   outcome: ['conflict', 'limit_reached'], error_code: errors, error_category: categories,
   layout: ['justified', 'grid', 'masonry', 'list'], context: ['album', 'standalone'],
 }

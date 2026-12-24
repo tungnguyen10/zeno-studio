@@ -102,9 +102,12 @@ test('names the finished album and puts the private link before the client messa
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mai & Quang đã sẵn sàng')
   await expect(page.getByText('240 ảnh, mở đến 26 tháng 12')).toBeVisible()
   await expect(result.getByRole('heading', { level: 2 })).toHaveText(['Giữ link này cho riêng bạn', 'Gửi cho khách'])
-  await expect(result).toContainText('Nếu mất thì không ai lấy lại được')
+  await expect(result).toContainText('Cho đến khi bạn nhận album vào tài khoản, link này là cách chắc chắn duy nhất để quay lại. Nếu mất link, không ai lấy lại được, kể cả chúng tôi.')
   await expect(result.getByRole('link', { name: adminLink })).toHaveAttribute('href', adminLink)
   await expect(field).toHaveValue(message)
+  // The message holds a private token, so no spell checker or autofill may read it.
+  await expect(field).toHaveAttribute('spellcheck', 'false')
+  await expect(field).toHaveAttribute('autocomplete', 'off')
   // Side by side on a wide screen; stacked on a phone, the private link is above.
   await page.setViewportSize({ width: 390, height: 844 })
   const admin = (await result.getByRole('button', { name: 'Sao chép link quản trị' }).boundingBox())!
@@ -156,6 +159,27 @@ test('selects the message when it can be neither shared nor copied', async ({ pa
   await expect.poll(() => selectedText(field)).toBe(message)
 })
 
+test('keeps the link on screen once it is deleted from the message', async ({ page }) => {
+  const { result, field, share } = await createAlbum(page)
+  const link = result.getByRole('link', { name: customerLink })
+  await expect(link).toHaveCount(0)
+  await field.fill('Chào bạn!')
+  await expect(link).toBeVisible()
+  await stubSharing(page, 'cancelled', 'allowed')
+  await share.click()
+  await expect.poll(async () => (await sharingLog(page)).shared.length).toBe(1)
+  await expect(link).toBeVisible()
+  await stubSharing(page, 'missing', 'allowed')
+  await share.click()
+  await expect(result.getByText('Đã sao chép lời nhắn.', { exact: true })).toBeVisible()
+  await expect(result.getByText('Đã sao chép lời nhắn kèm link.')).toHaveCount(0)
+  expect((await sharingLog(page)).copied).toEqual(['Chào bạn!'])
+  await field.fill(`Chào bạn! ${customerLink}`)
+  await expect(link).toHaveCount(0)
+  await share.click()
+  await expect(result.getByText('Đã sao chép lời nhắn kèm link.')).toBeVisible()
+})
+
 test('copies the link alone, and shows it selected when the clipboard is blocked', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   const { result, copyLink } = await createAlbum(page)
@@ -192,6 +216,7 @@ test('the guest admin page offers the same message for a new client link', async
   await page.route(`**/api/guest/albums/${albumId}/photos?*`, route => route.fulfill({ json: { items: [], nextCursor: null, total: 0, selectedCount: 0 } }))
   await page.route(`**/api/guest/albums/${albumId}/share`, route => route.fulfill({ json: { customerToken: token } }))
   await page.goto(`/guest/albums/${albumId}#admin-${adminToken}`)
+  await expect(page.getByText('Link này không lấy lại được nếu mất. Sau khi nhận album vào tài khoản, bạn quản lý album trong tài khoản và link quản trị cũ sẽ ngừng hoạt động.')).toBeVisible()
   await page.getByRole('button', { name: 'Cấp link khách mới' }).click()
   await expect(page.getByRole('textbox', { name: 'Lời nhắn gửi khách' })).toHaveValue(message)
   await stubSharing(page, 'missing', 'allowed')

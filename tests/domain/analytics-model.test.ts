@@ -27,5 +27,7 @@ describe('safe GA4 metadata', () => {
     const event = { name: 'album_shared', share_method: 'clipboard', share_content: 'link', share_channel: 'copy_link', analytics, albumId: 'secret' } as const
     expect(buildAnalyticsEvent(event)?.params).toEqual({ album_id: analytics.albumId, share_method: 'clipboard', share_content: 'link', share_channel: 'copy_link' })
     expect(buildAnalyticsEvent({ name: 'photo_selected', analytics, selected_count: -1 })).toBeNull()
+    const native = { ...event, share_method: 'native', share_content: 'message', share_channel: 'system_sheet' } as const
+    expect(buildAnalyticsEvent(native)?.params).toEqual({ album_id: analytics.albumId, share_method: 'native', share_content: 'message', share_channel: 'system_sheet' })
   })
 })
