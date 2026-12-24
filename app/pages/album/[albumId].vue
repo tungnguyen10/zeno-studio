@@ -123,6 +123,8 @@ const selectedSet = computed(() => new Set(selectedIds.value))
 const focusSelected = computed(() => !!focusPhoto.value && selectedSet.value.has(focusPhoto.value.id))
 const canSelect = computed(() => !!overview.value?.joined && overview.value.status === 'PUBLISHED' && selectionLoaded.value)
 const canBasket = computed(() => !!overview.value?.download?.canSelected)
+// While the customer is still choosing, the hearts on screen are ahead of the polled download rights.
+const downloadSelectedCount = computed(() => overview.value?.status === 'PUBLISHED' && selectionLoaded.value ? selectedIds.value.length : overview.value?.download?.selectedCount ?? 0)
 const focusIndex = computed(() => focusPhoto.value ? visiblePhotos.value.findIndex(photo => photo.id === focusPhoto.value!.id) : -1)
 const focusTotal = computed(() => Math.max(paged.total.value, visiblePhotos.value.length))
 const hasPrev = computed(() => focusIndex.value > 0)
@@ -289,7 +291,7 @@ function toggle(photo: Photo) {
 }
 
 function showDownloadSheet() {
-  if (downloadMode.value === 'selected' && !overview.value?.download?.selectedCount) setDownloadMode('basket')
+  if (downloadMode.value === 'selected' && !downloadSelectedCount.value) setDownloadMode('basket')
   openDownloadSheet()
   if (downloadMode.value === 'selected' && !downloadPlan.value) void prepareCurrentDownload()
 }
@@ -839,6 +841,6 @@ onBeforeUnmount(() => {
       <img :src="previewUrl" :alt="focusPhoto?.filename ?? t('gallery.preview.alt')" class="min-h-0 flex-1 object-contain">
       <p class="px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-white/70">{{ t('gallery.preview.help') }}</p>
     </div>
-    <DownloadSheet v-if="downloadSheetOpen && overview?.download" :mode="downloadMode" :basket-count="downloadBasket.size" :selected-count="overview.download.selectedCount" :capabilities="overview.download" :plan="downloadPlan" :busy="downloadBusy" :error="downloadError" :share-eligible="shareEligible" :share-ready="shareReady" :share-status="shareStatus" :transfer-busy="transferBusy" :transfer-part="transferPart" :transfer-bytes="transferBytes" :completed-parts="completedParts" :failed-parts="failedParts" :transfer-message="transferMessage" :photos-mode="photosMode" :batches="saveBatches" :batch-state="batchState" @save-batch="saveBatch" @retry-batch="retryBatch" @close="closeDownloadSheet" @mode="setDownloadMode" @clear="clearBasket" @prepare="prepareCurrentDownload" @prepare-files="prepareFiles" @share="sharePrepared" @download-part="downloadPart" @cancel="cancelTransfer" />
+    <DownloadSheet v-if="downloadSheetOpen && overview?.download" :mode="downloadMode" :basket-count="downloadBasket.size" :selected-count="downloadSelectedCount" :capabilities="overview.download" :plan="downloadPlan" :busy="downloadBusy" :error="downloadError" :share-eligible="shareEligible" :share-ready="shareReady" :share-status="shareStatus" :transfer-busy="transferBusy" :transfer-part="transferPart" :transfer-bytes="transferBytes" :completed-parts="completedParts" :failed-parts="failedParts" :transfer-message="transferMessage" :photos-mode="photosMode" :batches="saveBatches" :batch-state="batchState" @save-batch="saveBatch" @retry-batch="retryBatch" @close="closeDownloadSheet" @mode="setDownloadMode" @clear="clearBasket" @prepare="prepareCurrentDownload" @prepare-files="prepareFiles" @share="sharePrepared" @download-part="downloadPart" @cancel="cancelTransfer" />
   </div>
 </template>

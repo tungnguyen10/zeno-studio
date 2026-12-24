@@ -137,6 +137,7 @@
     "overLimit": "Saving to Photos supports up to 300 photos at a time. Pick fewer photos, or download ZIP files to the Files app.",
     "photoCount": "{count} photo | {count} photos",
     "partCount": "{count} part | {count} parts",
+    "summary": "{photos} · {parts}",
     "partsHelp": "Each part downloads separately to keep ZIP files small.",
     "preparing": "Preparing…",
     "prepareFiles": "Prepare originals",

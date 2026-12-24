@@ -137,6 +137,7 @@
     "overLimit": "Lưu vào Ảnh hỗ trợ tối đa 300 ảnh mỗi lượt. Hãy chọn ít ảnh hơn, hoặc tải ZIP vào app Tệp.",
     "photoCount": "{count} ảnh",
     "partCount": "{count} phần",
+    "summary": "{photos} · {parts}",
     "partsHelp": "Mỗi phần tải riêng để tránh ZIP quá lớn.",
     "preparing": "Đang chuẩn bị…",
     "prepareFiles": "Chuẩn bị ảnh gốc",

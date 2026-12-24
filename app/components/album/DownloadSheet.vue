@@ -75,7 +75,7 @@ function onBatch(batch: SaveBatch) {
         <button ref="closeButton" type="button" class="focus-ring grid size-11 shrink-0 place-items-center rounded-full text-xl text-muted hover:bg-tint" :aria-label="t('gallery.download.close')" @click="emit('close')">✕</button>
       </div>
       <div class="mt-5 grid gap-2">
-        <button v-if="capabilities.canSelected && capabilities.selectedCount" type="button" class="focus-ring min-h-12 rounded-xl border px-4 text-left text-sm font-semibold" :class="mode === 'selected' ? 'border-brand bg-tint text-brand' : 'border-line hover:bg-tint'" @click="emit('mode', 'selected')">{{ say(capabilities.selectedSource === 'snapshot' ? 'gallery.download.finalizedSet' : 'gallery.download.currentSet', { count: capabilities.selectedCount }) }}</button>
+        <button v-if="capabilities.canSelected && selectedCount" type="button" class="focus-ring min-h-12 rounded-xl border px-4 text-left text-sm font-semibold" :class="mode === 'selected' ? 'border-brand bg-tint text-brand' : 'border-line hover:bg-tint'" @click="emit('mode', 'selected')">{{ say(capabilities.selectedSource === 'snapshot' ? 'gallery.download.finalizedSet' : 'gallery.download.currentSet', { count: selectedCount }) }}</button>
         <button v-if="capabilities.canSelected" type="button" class="focus-ring min-h-12 rounded-xl border px-4 text-left text-sm font-semibold" :class="mode === 'basket' ? 'border-brand bg-tint text-brand' : 'border-line hover:bg-tint'" @click="emit('mode', 'basket'); emit('close')">{{ say('gallery.download.chooseOther', { count: basketCount }) }}</button>
         <button v-if="capabilities.canAll" type="button" class="focus-ring min-h-12 rounded-xl border px-4 text-left text-sm font-semibold" :class="mode === 'all' ? 'border-brand bg-tint text-brand' : 'border-line hover:bg-tint'" @click="emit('mode', 'all')">{{ t('gallery.download.all') }}</button>
       </div>
@@ -104,7 +104,7 @@ function onBatch(batch: SaveBatch) {
         </template>
         <template v-else>
         <p v-if="photosMode" class="mb-3 text-sm text-muted">{{ t('gallery.download.overLimit') }}</p>
-        <h3 class="font-semibold">{{ say('gallery.download.photoCount', { count: plan.totalFiles }) }} · {{ say('gallery.download.partCount', { count: plan.parts.length }) }}</h3>
+        <h3 class="font-semibold">{{ t('gallery.download.summary', { photos: say('gallery.download.photoCount', { count: plan.totalFiles }), parts: say('gallery.download.partCount', { count: plan.parts.length }) }) }}</h3>
         <p class="mt-1 text-xs text-muted">{{ t('gallery.download.partsHelp') }}</p>
         <div v-if="shareEligible" class="mt-4 flex flex-wrap gap-2">
           <button type="button" class="focus-ring min-h-11 rounded-full border border-brand px-4 text-sm font-semibold text-brand disabled:opacity-50" :disabled="transferBusy" @click="emit('prepareFiles')">{{ t(transferBusy ? 'gallery.download.preparing' : 'gallery.download.prepareFiles') }}</button>

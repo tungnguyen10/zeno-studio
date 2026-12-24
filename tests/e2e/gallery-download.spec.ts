@@ -324,11 +324,11 @@ test('selected plan waits until a pending heart save finishes', async ({ page })
     if (path.endsWith('/access')) return json({ album: {
       id: albumId, title: 'Đang lưu', status: 'PUBLISHED', currentCycle: 1, expiresAt: '2030-01-01T00:00:00Z', joined: true, canJoin: false,
       settings: { limitKind: 'unlimited', limitMin: null, limitMax: null },
-      download: { canSingle: false, canSelected: true, canAll: false, reason: null, selectedSource: 'live', selectedCount: 1 },
+      download: { canSingle: false, canSelected: true, canAll: false, reason: null, selectedSource: 'live', selectedCount: 2 },
     } })
-    if (path.endsWith('/photos')) return json({ items: [{ id: photoId, sourceFileId: 'drive-download', filename: 'A.jpg', width: 800, height: 1000, status: 'READY', sortOrder: 0, selected: true }], nextCursor: null, total: 1, selectedCount: 1 })
-    if (path.endsWith('/selection')) return json({ version: 0, selectedPhotoIds: [photoId] })
-    if (path.includes('/selection/')) { await saveGate; return json({ status: 'saved', version: 1, selected: false, count: 0 }) }
+    if (path.endsWith('/photos')) return json({ items: [{ id: photoId, sourceFileId: 'drive-download', filename: 'A.jpg', width: 800, height: 1000, status: 'READY', sortOrder: 0, selected: true }], nextCursor: null, total: 2, selectedCount: 2 })
+    if (path.endsWith('/selection')) return json({ version: 0, selectedPhotoIds: [photoId, '55555555-5555-4555-8555-555555555555'] })
+    if (path.includes('/selection/')) { await saveGate; return json({ status: 'saved', version: 1, selected: false, count: 1 }) }
     if (path.endsWith('/download/plan')) { planCount++; return json({ kind: 'selected', cycle: 1, totalFiles: 0, totalBytes: 0, parts: [], unavailable: [] }) }
     return route.continue()
   })
@@ -461,4 +461,28 @@ test('stopping a ZIP request keeps the temporary basket', async ({ page }) => {
   release()
   await expect(page.getByRole('dialog', { name: 'Tải ảnh gốc' }).getByText('1 ảnh trong giỏ tải')).toBeVisible()
   await expect(page.getByText(/Đã dừng tải/)).toBeVisible()
+})
+
+test('the sheet counts a first pick made before the next poll', async ({ page }) => {
+  let selected = false
+  await page.route('https://drive.google.com/thumbnail**', route => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg }))
+  await page.route(`**/api/album/${albumId}/**`, route => {
+    const path = new URL(route.request().url()).pathname
+    const json = (body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+    if (path.endsWith('/access')) return json({ album: {
+      id: albumId, title: 'Album tải', status: 'PUBLISHED', currentCycle: 1, expiresAt: '2030-01-01T00:00:00Z', joined: true, canJoin: false,
+      settings: { limitKind: 'unlimited', limitMin: null, limitMax: null },
+      download: { canSingle: false, canSelected: true, canAll: false, reason: null, selectedSource: 'live', selectedCount: selected ? 1 : 0 },
+    } })
+    if (path.endsWith('/photos')) return json({ items: [{ id: photoId, sourceFileId: 'drive-download', filename: 'A.jpg', width: 800, height: 1000, status: 'READY', sortOrder: 0, selected: false }], nextCursor: null, total: 1, selectedCount: 0 })
+    if (path.endsWith('/selection')) return json({ version: 0, selectedPhotoIds: selected ? [photoId] : [] })
+    if (path.includes('/selection/')) { selected = true; return json({ status: 'saved', cycle: 1, changed: true, version: 1, selected: true, count: 1 }) }
+    if (path.endsWith('/download/plan')) return json({ kind: 'selected', cycle: 1, totalFiles: 1, totalBytes: 3, unavailable: [], parts: [{ index: 0, format: 'zip', filename: 'album-001.zip', count: 1, byteLength: 3, photoIds: [photoId], ticket: 'zip', fileTickets: [] }] })
+    return route.continue()
+  })
+  await page.goto(`/album/${albumId}`)
+  await page.getByRole('button', { name: 'Chọn A.jpg' }).click()
+  await page.getByRole('button', { name: 'Tải xuống' }).click()
+  await expect(page.getByRole('button', { name: 'Tải ảnh đang chọn · 1 ảnh' })).toBeVisible()
+  await expect(page.getByText('album-001.zip')).toBeVisible()
 })
