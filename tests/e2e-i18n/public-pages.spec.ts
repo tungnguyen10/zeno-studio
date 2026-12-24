@@ -133,8 +133,9 @@ for (const [path, language] of [['/', 'English'], ['/vi', 'Vietnamese'], ['/ja',
           const box = element.getBoundingClientRect()
           return box.width > 1 && (element.scrollWidth > element.clientWidth + 1 || box.left < 0 || box.right > document.documentElement.clientWidth)
         }).map(element => `clipped: ${name(element)}`)
+        // Layout height: a heart popping in the demo is drawn smaller for a moment.
         const small = [...document.querySelectorAll('button')].filter(shown)
-          .filter(element => element.getBoundingClientRect().height < 43.5).map(element => `small: ${name(element)}`)
+          .filter(element => (element as HTMLElement).offsetHeight < 44).map(element => `small: ${name(element)}`)
         return [...clipped, ...small]
       })
       expect(problems, `at ${width}px`).toEqual([])
