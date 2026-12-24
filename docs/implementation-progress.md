@@ -91,3 +91,12 @@ Theo [plan](./superpowers/plans/2026-12-24-create-and-share.md), Task 2–3, tr�
 - **Chưa làm:** dùng `ShareMessage` ở Studio (PR 5). Bảng chia sẻ hệ thống chưa thử trên thiết bị thật; tiếng Nhật chưa có người duyệt.
 
 Kiểm chứng tại máy ngày 24/12: `npm run typecheck`, `npm run build` đạt; Vitest 74 file/493 test; E2E Chromium 241 đạt, 51 bỏ qua; `test:e2e:i18n` Chromium và WebKit 186/186; `test:e2e:analytics` 51 đạt, 1 bỏ qua; `album-link` và `guest-album` trên WebKit 38/38. Chưa chạy `mobile-chrome`, phần E2E còn lại trên WebKit và các bài live Neon/Drive.
+
+## Chốt có xác nhận và màn kết quả (V2, PR 6) — 24/12/2026
+
+Theo [plan](./superpowers/plans/2026-12-24-results-and-filter.md), Task 1, trên branch `feat/v2-results`, chưa deploy.
+
+- **Đã chạy được:** Studio và trang quản trị khách hỏi lại trước khi chốt, gửi kèm số ảnh đã xác nhận; nếu khách vừa đổi số ảnh đã chọn thì không chốt (`selection.changed`), tải lại album và báo lý do. Màn kết quả mở ở ảnh có ghi chú, hiện ảnh Drive cho cả album khách, cuộn theo trang và đã có en/vi/ja.
+- **Giới hạn:** phép so chỉ theo số lượng; khách đổi ảnh này lấy ảnh khác sau khi Studio tải trang thì vẫn chốt được.
+- **Khác khung thiết kế:** hộp xác nhận có nút × của `UiModal`; đầu trang kết quả chưa có menu cài đặt album.
+

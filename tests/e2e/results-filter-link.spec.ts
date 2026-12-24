@@ -16,7 +16,7 @@ test('Results locks its version for search, export, and the album filter link', 
     if (url.pathname.endsWith('/results')) {
       requests.push(url.search)
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-        selectionVersionId: versionId, versionNumber: 2, finalizedAt: '2026-10-17T00:00:00Z', total: 2, notesCount: 1,
+        title: 'Mochi', selectionVersionId: versionId, versionNumber: 2, finalizedAt: '2026-10-17T00:00:00Z', total: 2, notesCount: 1,
         items: url.searchParams.get('notesFilter') === 'without' ? [] : [{ photoId: '44444444-4444-4444-8444-444444444444', filename: 'A.JPG', notes: [{ text: 'Chỉnh sáng' }] }], nextCursor: null,
       }) })
     }
@@ -25,13 +25,11 @@ test('Results locks its version for search, export, and the album filter link', 
     return route.continue()
   })
   await page.goto(`/studio/albums/${albumId}/results?studio=${studioId}`)
-  await expect(page.getByText('Phiên bản 2', { exact: true })).toBeVisible()
-  await expect(page.getByText('2 ảnh', { exact: true })).toBeVisible()
-  await expect(page.getByText('1 ảnh có ghi chú', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('2 ảnh đã chốt')
+  await expect(page.getByRole('main')).toContainText('phiên bản 2.')
   const filterLink = page.getByRole('link', { name: 'Lọc ảnh gốc' })
   await expect(filterLink).toHaveAttribute('href', `/studio/albums/${albumId}/filter?studio=${studioId}&version=${versionId}`)
-  await page.getByRole('combobox', { name: 'Ghi chú' }).click()
-  await page.getByRole('option', { name: 'Chưa có ghi chú' }).click()
+  await page.getByRole('button', { name: 'Không ghi chú 1' }).click()
   await expect(page.getByText('Không có ảnh phù hợp.')).toBeVisible()
   expect(requests.some(query => query.includes(`versionId=${versionId}`) && query.includes('notesFilter=without'))).toBe(true)
   const downloadEvent = page.waitForEvent('download')
@@ -55,11 +53,13 @@ test('Results keeps a large selection scrollable without rendering every photo r
   })
 
   await page.goto(`/studio/albums/${albumId}/results?studio=${studioId}`)
-  const region = page.getByRole('region', { name: 'Danh sách ảnh đã chốt' })
-  await expect(region).toBeVisible()
-  expect(await region.getByRole('listitem').count()).toBeLessThan(100)
-  await region.evaluate(element => { element.scrollTop = element.scrollHeight })
-  await expect(region.getByRole('heading', { name: 'IMG_0099.jpg' })).toBeVisible()
+  const list = page.getByRole('list', { name: 'Danh sách ảnh đã chốt' })
+  await expect(list.getByRole('listitem').first()).toBeVisible()
+  expect(await list.getByRole('listitem').count()).toBeLessThan(100)
+  await expect.poll(async () => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    return list.getByRole('heading', { name: 'IMG_0099.jpg' }).count()
+  }).toBe(1)
 })
 
 test('retired production, review, and delivery endpoints are unavailable', async ({ request }) => {

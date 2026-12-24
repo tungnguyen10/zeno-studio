@@ -1,0 +1,23 @@
+import type { H3Event } from 'h3'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { readFinalizeBody } from '../../server/utils/finalize-body'
+
+const read = (body: unknown) => readFinalizeBody({ body } as unknown as H3Event)
+
+beforeAll(() => {
+  vi.stubGlobal('readBody', (event: { body?: unknown }) => Promise.resolve(event.body))
+})
+
+describe('finalize body', () => {
+  it('passes the confirmed count through, and leaves it out when it is not sent', async () => {
+    expect(await read({ include: [], exclude: [], expectedCount: 0 })).toEqual({ include: [], exclude: [], expectedCount: 0 })
+    expect((await read({ include: [] })).expectedCount).toBeUndefined()
+    expect((await read(null)).expectedCount).toBeUndefined()
+  })
+
+  for (const expectedCount of [-1, 1.5, '2', null]) {
+    it(`rejects expectedCount ${JSON.stringify(expectedCount)}`, async () => {
+      await expect(read({ expectedCount })).rejects.toMatchObject({ statusCode: 400, data: { code: 'request.invalid' } })
+    })
+  }
+})

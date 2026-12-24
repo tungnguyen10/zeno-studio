@@ -48,6 +48,7 @@
       "notFinalized": "This album hasn't been finalized yet. Results appear once it is.",
       "finalizeBlocked": "This album can't be finalized right now. Reload the page to check its status.",
       "limitNotMet": "The number of selected photos doesn't meet the album's limit. Adjust your selection and try again.",
+      "changed": "Your client just changed their picks, so nothing was finalized. Check them, then finalize.",
       "reopenBlocked": "Only a finalized album can be reopened. Reload the page to check its status.",
       "joinRequired": "Join the album before choosing photos. Reload the page and try again."
     },

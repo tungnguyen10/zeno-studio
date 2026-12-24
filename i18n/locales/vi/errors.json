@@ -48,6 +48,7 @@
       "notFinalized": "Album chưa được chốt. Kết quả sẽ hiển thị sau khi chốt.",
       "finalizeBlocked": "Album không ở trạng thái có thể chốt. Hãy tải lại trang để kiểm tra.",
       "limitNotMet": "Số ảnh đã chọn chưa đáp ứng giới hạn của album. Hãy điều chỉnh rồi thử lại.",
+      "changed": "Khách vừa đổi ảnh đã chọn nên chưa chốt. Hãy xem lại rồi chốt.",
       "reopenBlocked": "Chỉ mở lại được album đã chốt. Hãy tải lại trang để kiểm tra trạng thái.",
       "joinRequired": "Cần tham gia album trước khi chọn ảnh. Hãy tải lại trang rồi thử lại."
     },
