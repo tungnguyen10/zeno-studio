@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { NoteDraftState } from '~/composables/useNoteDraft'
+import { appendNoteSuggestion, type NoteDraftState } from '~/composables/useNoteDraft'
 
 const text = defineModel<string>('text', { required: true })
 const props = defineProps<{
@@ -12,6 +12,11 @@ const props = defineProps<{
 defineEmits<{ retry: []; reload: []; discard: []; 'keep-mine': []; 'use-theirs': [] }>()
 
 const { t } = useI18n()
+const SUGGESTIONS = ['brighten', 'smoothSkin', 'removePerson', 'cropCloser'] as const
+// A chip writes through the same model as typing, so saving and conflicts behave alike.
+function suggest(key: typeof SUGGESTIONS[number]) {
+  text.value = appendNoteSuggestion(text.value, t(`gallery.note.suggestions.${key}`))
+}
 const root = ref<HTMLElement | null>(null)
 const copyMessage = ref<'' | 'copied' | 'copyFailed'>('')
 const versions = computed(() => [
@@ -61,18 +66,18 @@ async function copy() {
 </script>
 
 <template>
-  <div ref="root" class="mt-3 sm:mt-4">
+  <div ref="root">
     <div v-if="state === 'loading'" role="status" aria-busy="true" :aria-label="t('gallery.note.loading')">
       <UiSkeleton class="h-4 w-32" />
       <UiSkeleton class="mt-2 h-20 w-full rounded-xl sm:h-32" />
       <span class="sr-only">{{ t('gallery.note.loadingText') }}</span>
     </div>
     <template v-else-if="state === 'load-error'">
-      <p role="alert" class="text-sm text-danger">{{ t('gallery.note.loadFailed') }}</p>
+      <p role="alert" class="text-sm text-danger max-sm:pr-12">{{ t('gallery.note.loadFailed') }}</p>
       <UiButton variant="secondary" size="sm" class="mt-3" @click="$emit('reload')">{{ t('gallery.note.reload') }}</UiButton>
     </template>
     <div v-else-if="state === 'conflict'" ref="conflictView" tabindex="-1" class="focus-ring rounded-xl">
-      <p role="alert" class="text-sm font-semibold">{{ t('gallery.note.conflict') }}</p>
+      <p role="alert" class="text-sm font-semibold max-sm:pr-12">{{ t('gallery.note.conflict') }}</p>
       <template v-for="version in versions" :key="version.label">
         <p aria-hidden="true" class="mt-3 text-xs font-semibold text-muted">{{ version.label }}</p>
         <div role="group" :aria-label="version.label" tabindex="0" class="focus-ring mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-canvas px-3 py-2 text-sm">{{ version.body || t('gallery.note.empty') }}</div>
@@ -83,8 +88,14 @@ async function copy() {
       </div>
     </div>
     <template v-else>
-      <label class="block text-sm font-semibold">{{ t('gallery.note.label') }}<UiTextarea id="focus-note" v-model="text" :readonly="state === 'stale'" maxlength="5000" rows="3" name="photo-note" class="mt-2 py-3 sm:min-h-36" :placeholder="t('gallery.note.placeholder')" @input="takeInput" /></label>
-      <p role="status" :class="progress ? 'mt-1 text-xs text-muted' : 'sr-only'">{{ progress }}</p>
+      <label class="block text-lg font-bold leading-snug"><span class="flex min-h-11 items-center max-sm:pr-12 sm:min-h-0">{{ t('gallery.note.label') }}</span><UiTextarea id="focus-note" v-model="text" :readonly="state === 'stale'" maxlength="5000" rows="3" name="photo-note" class="mt-2 py-3 text-base font-normal leading-normal sm:min-h-36 [@media(max-height:500px)]:min-h-0" :placeholder="t('gallery.note.placeholder')" @input="takeInput" /></label>
+      <div v-if="state !== 'stale'" role="group" :aria-label="t('gallery.note.suggestions.label')" class="mt-3 flex flex-wrap gap-2">
+        <button v-for="key in SUGGESTIONS" :key="key" type="button" class="focus-ring min-h-11 rounded-full border border-line-strong bg-white px-3.5 text-sm font-semibold text-brand" @click="suggest(key)">{{ t(`gallery.note.suggestions.${key}`) }}</button>
+      </div>
+      <p role="status" :class="progress ? 'mt-2 flex items-center gap-1.5 text-sm font-semibold text-brand' : 'sr-only'">
+        <svg v-if="state === 'saved' && progress" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="size-4 shrink-0"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+        {{ progress }}
+      </p>
       <template v-if="state === 'save-error' || state === 'stale'">
         <p role="alert" class="mt-1 text-sm text-danger">{{ t(state === 'stale' ? 'gallery.note.stale' : 'gallery.note.saveError') }}</p>
         <div class="mt-2 flex flex-wrap gap-2">
@@ -94,7 +105,7 @@ async function copy() {
         </div>
         <p role="status" :class="copyMessage ? 'mt-1 text-xs text-muted' : 'sr-only'">{{ copyMessage ? t(`gallery.note.${copyMessage}`) : '' }}</p>
       </template>
-      <p v-else-if="!progress" class="mt-1 text-xs text-muted">{{ t('gallery.note.autosave') }}</p>
+      <p v-else-if="!progress" class="mt-2 text-xs text-muted">{{ t('gallery.note.autosave') }}</p>
     </template>
   </div>
 </template>

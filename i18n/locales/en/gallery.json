@@ -45,17 +45,18 @@
     "saveToPhotos": "Original is ready — Save to Photos",
     "imageFailed": "Couldn’t load the original photo from Google Drive.",
     "selected": "Selected",
-    "select": "Select photo"
+    "select": "Select photo",
+    "filmstrip": "Other photos",
+    "thumbnail": "Show {name}",
+    "thumbnailChosen": "Show {name} (chosen)"
   },
   "note": {
-    "prefix": "Note:",
     "title": "Note",
-    "collapse": "Collapse",
     "loadErrorFlag": "(failed to load)",
     "unsavedFlag": "Note not saved",
     "selectFirst": "Select this photo to add a retouching note.",
-    "label": "Retouching note",
-    "placeholder": "What would you like changed in this photo?",
+    "label": "What should we retouch?",
+    "placeholder": "For example: brighten the faces…",
     "autosave": "Your note saves as you type.",
     "saving": "Saving note…",
     "saved": "Note saved",
@@ -76,7 +77,17 @@
     "discardChanges": "Discard changes",
     "copied": "Note copied.",
     "copyFailed": "Couldn’t copy. Press and hold the highlighted text to copy it.",
-    "leave": "Your note isn’t saved. Leave the page and discard the draft?"
+    "leave": "Your note isn’t saved. Leave the page and discard the draft?",
+    "add": "Add a note",
+    "edit": "Edit note",
+    "close": "Close note",
+    "suggestions": {
+      "label": "Suggestions",
+      "brighten": "Brighten",
+      "smoothSkin": "Smooth skin",
+      "removePerson": "Remove someone",
+      "cropCloser": "Crop closer"
+    }
   },
   "preview": {
     "title": "Save original photo",

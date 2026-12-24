@@ -45,17 +45,18 @@
     "saveToPhotos": "元の写真の準備ができました — 「写真」に保存",
     "imageFailed": "Google Driveから元の写真を読み込めませんでした。",
     "selected": "選択中",
-    "select": "この写真を選ぶ"
+    "select": "この写真を選ぶ",
+    "filmstrip": "ほかの写真",
+    "thumbnail": "{name}を表示",
+    "thumbnailChosen": "{name}を表示（選択中）"
   },
   "note": {
-    "prefix": "メモ：",
     "title": "メモ",
-    "collapse": "閉じる",
     "loadErrorFlag": "（読み込み失敗）",
     "unsavedFlag": "メモは保存されていません",
     "selectFirst": "レタッチのメモを書くには、この写真を選んでください。",
-    "label": "レタッチのメモ",
-    "placeholder": "この写真をどう直したいですか？",
+    "label": "どこを直しますか？",
+    "placeholder": "例：顔を明るくしてください…",
     "autosave": "入力したメモは自動で保存されます。",
     "saving": "メモを保存しています…",
     "saved": "メモを保存しました",
@@ -76,7 +77,17 @@
     "discardChanges": "変更を破棄",
     "copied": "メモをコピーしました。",
     "copyFailed": "コピーできませんでした。選択されている文字を長押ししてコピーしてください。",
-    "leave": "メモは保存されていません。下書きを破棄してページを離れますか？"
+    "leave": "メモは保存されていません。下書きを破棄してページを離れますか？",
+    "add": "メモを追加",
+    "edit": "メモを編集",
+    "close": "メモを閉じる",
+    "suggestions": {
+      "label": "入力候補",
+      "brighten": "明るく",
+      "smoothSkin": "肌をなめらかに",
+      "removePerson": "人を消す",
+      "cropCloser": "寄りでトリミング"
+    }
   },
   "preview": {
     "title": "元の写真を保存",

@@ -45,17 +45,18 @@
     "saveToPhotos": "Ảnh gốc đã sẵn sàng — Lưu vào Ảnh",
     "imageFailed": "Không tải được ảnh gốc từ Google Drive.",
     "selected": "Đã chọn",
-    "select": "Chọn ảnh"
+    "select": "Chọn ảnh",
+    "filmstrip": "Các ảnh khác",
+    "thumbnail": "Xem {name}",
+    "thumbnailChosen": "Xem {name} (đã chọn)"
   },
   "note": {
-    "prefix": "Ghi chú:",
     "title": "Ghi chú",
-    "collapse": "Thu gọn",
     "loadErrorFlag": "(lỗi tải)",
     "unsavedFlag": "Ghi chú chưa được lưu",
     "selectFirst": "Chọn ảnh này để ghi chú cần chỉnh sửa.",
-    "label": "Ghi chú chỉnh sửa",
-    "placeholder": "Bạn muốn chỉnh gì ở ảnh này?",
+    "label": "Bạn muốn chỉnh gì?",
+    "placeholder": "Ví dụ: làm sáng gương mặt…",
     "autosave": "Ghi chú tự lưu khi bạn gõ.",
     "saving": "Đang lưu ghi chú…",
     "saved": "Đã lưu ghi chú",
@@ -76,7 +77,17 @@
     "discardChanges": "Bỏ thay đổi",
     "copied": "Đã sao chép ghi chú.",
     "copyFailed": "Không sao chép được. Hãy giữ vào phần chữ đang được chọn để sao chép.",
-    "leave": "Ghi chú chưa được lưu. Rời trang và bỏ bản nháp?"
+    "leave": "Ghi chú chưa được lưu. Rời trang và bỏ bản nháp?",
+    "add": "Thêm ghi chú",
+    "edit": "Sửa ghi chú",
+    "close": "Đóng ghi chú",
+    "suggestions": {
+      "label": "Gợi ý nhanh",
+      "brighten": "Làm sáng",
+      "smoothSkin": "Làm mịn da",
+      "removePerson": "Xóa người thừa",
+      "cropCloser": "Cắt cận hơn"
+    }
   },
   "preview": {
     "title": "Lưu ảnh gốc",

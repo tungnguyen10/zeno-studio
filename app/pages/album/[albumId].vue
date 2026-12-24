@@ -17,6 +17,7 @@ import SelectionDock from '~/components/album/SelectionDock.vue'
 import GalleryHeader from '~/components/album/GalleryHeader.vue'
 import DownloadSheet from '~/components/album/DownloadSheet.vue'
 import PhotoNotePanel from '~/components/album/PhotoNotePanel.vue'
+import PhotoFilmstrip from '~/components/album/PhotoFilmstrip.vue'
 import InAppBrowserNotice from '~/components/album/InAppBrowserNotice.vue'
 import { buildAndroidIntentUrl, detectInAppBrowser, type InAppBrowser } from '~/lib/in-app-browser'
 import { useAlbumDownload, type DownloadMode } from '~/composables/useAlbumDownload'
@@ -161,11 +162,15 @@ const hasNext = computed(() => focusIndex.value >= 0 && (focusIndex.value < visi
 const noteUnsettled = computed(() => noteNeedsAttention.value || (noteDirty.value && noteState.value === 'saving' && !heldHearts.has(noteDraft.photoId.value ?? '')))
 const showNote = computed(() => focusSelected.value || noteUnsettled.value)
 const focusBox = computed(() => focusPhoto.value ? fitBox(focusPhoto.value) : null)
-const notePreview = computed(() => noteText.value.trim().split('\n')[0] ?? '')
 
-function toggleNote() {
-  noteOpen.value = !noteOpen.value
-  if (noteOpen.value) void nextTick(() => document.getElementById('focus-note')?.focus({ preventScroll: true }))
+const noteToggle = ref<HTMLButtonElement | null>(null)
+function showNoteSheet() {
+  noteOpen.value = true
+  void nextTick(() => document.getElementById('focus-note')?.focus({ preventScroll: true }))
+}
+function closeNoteSheet() {
+  noteOpen.value = false
+  void nextTick(() => noteToggle.value?.focus({ preventScroll: true }))
 }
 const maxSelected = computed(() => {
   const s = overview.value?.settings
@@ -203,12 +208,18 @@ const intro = computed(() => {
   return say(`gallery.intro.${limitKind === 'exact' || limitKind === 'minimum' ? limitKind : 'maximum'}`, { count, date })
 })
 const dockVisible = computed(() => !!overview.value?.joined && overview.value.status === 'PUBLISHED' && selectionSeen.value)
-const covers = computed(() => selectedIds.value.slice(-3).map((id) => {
-  // Reading the list makes this follow pages as they arrive.
-  const photo = visiblePhotos.value.find(item => item.id === id) ?? knownPhotos.get(id)
-  const direct = photo && !thumbnailState.value[id]
-  return { id, src: direct ? driveThumbnailUrl(photo.sourceFileId, 'w', 160) : `${root}/photos/${id}/image?variant=thumbnail` }
-}))
+function smallSrc(id: string, photo: Photo | undefined) {
+  return photo && !thumbnailState.value[id] ? driveThumbnailUrl(photo.sourceFileId, 'w', 160) : `${root}/photos/${id}/image?variant=thumbnail`
+}
+// Reading the list makes this follow pages as they arrive.
+const covers = computed(() => selectedIds.value.slice(-3).map(id => ({ id, src: smallSrc(id, visiblePhotos.value.find(item => item.id === id) ?? knownPhotos.get(id)) })))
+// Getters: with thousands of photos, only the thumbnails on screen are worked out, and a heart does not rebuild the list.
+const stripItems = computed(() => visiblePhotos.value.map(photo => ({
+  id: photo.id,
+  filename: photo.filename,
+  get src() { return smallSrc(photo.id, photo) },
+  get selected() { return filter.value === 'final' || selectedSet.value.has(photo.id) },
+})))
 
 function showTab(next: PhotoFilter) {
   requestedTab = next
@@ -566,6 +577,11 @@ function hideViewer() {
     photosOutdated = false
     void loadPhotos()
   }
+  if (reviewAfterClose) {
+    reviewAfterClose = false
+    // After Vue Router has restored the wall's scroll position, which would otherwise undo the move.
+    requestAnimationFrame(showPicks)
+  }
 }
 
 // Unsaved notes are saved before moving on so switching photos never drops typed text.
@@ -580,12 +596,33 @@ async function step(delta: 1 | -1) {
       else await paged.loadMore()
       target = visiblePhotos.value[index + 1]
     }
-    if (!target) return
-    if (!await flushNoteBeforeMoving()) { noteOpen.value = true; return }
-    if (!focusPhoto.value) return
-    navigationDirection = delta
-    openPhoto(target)
+    if (target) await moveTo(target, delta)
   } finally { navigating = false }
+}
+
+async function moveTo(target: Photo, direction: 1 | -1) {
+  if (!await flushNoteBeforeMoving()) { noteOpen.value = true; return }
+  if (!focusPhoto.value) return
+  navigationDirection = direction
+  openPhoto(target)
+}
+
+async function openFromStrip(id: string) {
+  const index = visiblePhotos.value.findIndex(photo => photo.id === id)
+  const target = visiblePhotos.value[index]
+  if (navigating || !target || !focusPhoto.value || id === focusPhoto.value.id) return
+  navigating = true
+  try { await moveTo(target, index < focusIndex.value ? -1 : 1) }
+  finally { navigating = false }
+}
+
+// Set while the viewer closes so that the picks can be shown once it is gone.
+let reviewAfterClose = false
+async function reviewFromViewer() {
+  reviewAfterClose = true
+  await closePhoto()
+  // The note could not be saved, so the photo stays.
+  if (!backPending) reviewAfterClose = false
 }
 
 // Largest box with the photo's own ratio that fits the stage, so there are no letterbox bands.
@@ -952,16 +989,22 @@ onBeforeUnmount(() => {
     </div>
     <div v-if="focusPhoto" class="fixed inset-0 z-30 flex flex-col overscroll-contain bg-night text-white sm:flex-row" role="dialog" aria-modal="true" :aria-label="focusPhoto.filename">
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div class="flex items-center gap-3 px-3 pt-[max(.5rem,env(safe-area-inset-top))] pb-2 sm:px-5 sm:py-3">
-          <p class="shrink-0 text-sm font-semibold tabular-nums text-white/90">{{ focusIndex + 1 }} / {{ wallTotal }}</p>
-          <h2 class="min-w-0 flex-1 truncate text-sm text-white/70" :title="focusPhoto.filename">{{ focusPhoto.filename }}</h2>
-          <label v-if="downloadMode === 'basket' && canBasket" class="grid size-11 shrink-0 place-items-center rounded-full bg-white/10" :title="t('gallery.photo.basket', { name: focusPhoto.filename })"><input type="checkbox" class="size-5 accent-brand" :aria-label="t('gallery.photo.basket', { name: focusPhoto.filename })" :checked="downloadBasket.has(focusPhoto.id)" @change="toggleBasket(focusPhoto.id)"></label>
-          <button v-if="overview?.download?.canSingle" type="button" :aria-label="t('gallery.viewer.downloadNamed', { name: focusPhoto.filename })" :aria-busy="singleSaving || singleStatus === 'loading'" :disabled="singleSaving" class="relative grid size-11 shrink-0 place-items-center rounded-full text-xl hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white disabled:cursor-wait" :title="t(singleStatus === 'ready' ? 'gallery.viewer.originalReady' : 'gallery.viewer.download')" @click="saveSingle(focusPhoto.id)">
-            <span v-if="singleSaving || singleStatus === 'loading'" aria-hidden="true" class="absolute inset-1.5 animate-spin rounded-full border-2 border-white/15 border-t-white/70 motion-reduce:animate-none" />
-            <span aria-hidden="true">↓</span>
-            <span v-if="singleStatus === 'ready'" aria-hidden="true" class="absolute right-1.5 top-1.5 size-2 rounded-full bg-green-400" />
+        <div class="grid grid-cols-[5.5rem_minmax(0,1fr)_5.5rem] items-center px-2 pt-[max(.5rem,env(safe-area-inset-top))] pb-1">
+          <button ref="focusCloseButton" type="button" class="grid size-11 place-items-center rounded-full hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white" :aria-label="t('gallery.viewer.close')" @click="closePhoto">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="size-[1.3125rem]"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
-          <button ref="focusCloseButton" type="button" class="grid size-11 shrink-0 place-items-center rounded-full text-xl hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white" :aria-label="t('gallery.viewer.close')" @click="closePhoto">✕</button>
+          <div class="min-w-0 text-center">
+            <p class="text-[0.9375rem] font-semibold tabular-nums">{{ focusIndex + 1 }} / {{ wallTotal }}</p>
+            <h2 class="sr-only">{{ focusPhoto.filename }}</h2>
+          </div>
+          <div class="flex justify-end">
+            <label v-if="downloadMode === 'basket' && canBasket" class="grid size-11 shrink-0 place-items-center rounded-full bg-white/10" :title="t('gallery.photo.basket', { name: focusPhoto.filename })"><input type="checkbox" class="size-5 accent-brand" :aria-label="t('gallery.photo.basket', { name: focusPhoto.filename })" :checked="downloadBasket.has(focusPhoto.id)" @change="toggleBasket(focusPhoto.id)"></label>
+            <button v-if="overview?.download?.canSingle" type="button" :aria-label="t('gallery.viewer.downloadNamed', { name: focusPhoto.filename })" :aria-busy="singleSaving || singleStatus === 'loading'" :disabled="singleSaving" class="relative grid size-11 shrink-0 place-items-center rounded-full hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white disabled:cursor-wait" :title="t(singleStatus === 'ready' ? 'gallery.viewer.originalReady' : 'gallery.viewer.download')" @click="saveSingle(focusPhoto.id)">
+              <span v-if="singleSaving || singleStatus === 'loading'" aria-hidden="true" class="absolute inset-1.5 animate-spin rounded-full border-2 border-white/15 border-t-white/70 motion-reduce:animate-none" />
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-[1.3125rem]"><path d="M12 4v11M8 11l4 4 4-4M5 20h14" /></svg>
+              <span v-if="singleStatus === 'ready'" aria-hidden="true" class="absolute right-1.5 top-1.5 size-2 rounded-full bg-green-400" />
+            </button>
+          </div>
         </div>
         <div ref="stageEl" class="relative flex min-h-0 flex-1 touch-manipulation items-center justify-center px-2 pb-2 select-none sm:px-20 sm:pb-6" @touchstart.passive="onStageTouchStart" @touchend.passive="onStageTouchEnd">
           <p v-if="focusImageFailed" role="alert" class="p-6 text-center text-white/80">{{ t('gallery.viewer.imageFailed') }}</p>
@@ -969,13 +1012,14 @@ onBeforeUnmount(() => {
             <img v-if="focusBox" :key="focusPhoto.id" :src="focusSrc(focusPhoto)" :srcset="focusSrcset(focusPhoto)" :sizes="focusStage === 'drive' ? focusSizes(focusPhoto) : undefined" :alt="focusPhoto.filename" decoding="async" fetchpriority="high" referrerpolicy="no-referrer" class="absolute inset-0 size-full object-contain transition-opacity duration-200" :class="focusLoaded ? 'opacity-100' : 'opacity-0'" @load="handleFocusImageLoad" @error="handleFocusImageError">
             <span aria-hidden="true" class="pointer-events-none absolute inset-0 grid place-items-center text-8xl text-white drop-shadow-lg transition-[opacity,transform] duration-300 motion-reduce:transition-none" :class="heartPop ? 'scale-100 opacity-100' : 'scale-50 opacity-0'"><UiHeartIcon class="size-24" /></span>
           </div>
-          <button v-if="hasPrev" type="button" class="absolute left-2 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-black/45 backdrop-blur hover:bg-black/65 focus-visible:outline-2 focus-visible:outline-white sm:left-4 sm:size-12" :aria-label="t('gallery.viewer.previous')" @click="step(-1)">
+          <button v-if="hasPrev" type="button" class="absolute left-2 top-1/2 grid size-12 -translate-y-1/2 place-items-center rounded-full bg-night/55 hover:bg-night/75 focus-visible:outline-2 focus-visible:outline-white sm:left-4 sm:size-12" :aria-label="t('gallery.viewer.previous')" @click="step(-1)">
             <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
           </button>
-          <button v-if="hasNext" type="button" class="absolute right-2 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-black/45 backdrop-blur hover:bg-black/65 focus-visible:outline-2 focus-visible:outline-white sm:right-4 sm:size-12" :aria-label="t('gallery.viewer.next')" @click="step(1)">
+          <button v-if="hasNext" type="button" class="absolute right-2 top-1/2 grid size-12 -translate-y-1/2 place-items-center rounded-full bg-night/55 hover:bg-night/75 focus-visible:outline-2 focus-visible:outline-white sm:right-4 sm:size-12" :aria-label="t('gallery.viewer.next')" @click="step(1)">
             <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
           </button>
         </div>
+        <PhotoFilmstrip :class="!(overview?.status === 'PUBLISHED' || noteUnsettled) && 'pb-[max(.875rem,env(safe-area-inset-bottom))]'" :items="stripItems" :current-id="focusPhoto.id" :total="wallTotal" @open="openFromStrip" @end="paged.loadMore" @error="handleThumbnailError" />
         <div v-if="sharePrompt" class="flex justify-center px-3 pb-3">
           <button type="button" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-brand" @click="shareReadySingle">
             <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-4"><path d="M10 3.5v9M6 9l4 4 4-4M4 16.5h12" /></svg>
@@ -984,21 +1028,32 @@ onBeforeUnmount(() => {
         </div>
         <p v-if="singleMessage" role="status" class="px-3 pb-3 text-center text-xs text-white/80">{{ singleText }}</p>
       </div>
-      <aside v-if="overview?.status === 'PUBLISHED' || noteUnsettled" class="shrink-0 rounded-t-2xl bg-white px-3 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] text-ink sm:max-h-none sm:w-80 sm:overflow-y-auto sm:rounded-none sm:p-5 lg:w-96" :class="noteOpen ? 'max-h-[45dvh] overflow-y-auto overscroll-contain' : ''">
-        <div class="flex items-center gap-2 sm:block">
-          <button type="button" class="focus-ring inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-full border text-base font-semibold transition-colors disabled:cursor-wait disabled:opacity-50 sm:min-h-12 sm:w-full" :class="focusSelected ? 'border-heart bg-heart text-white' : 'border-line-strong bg-white text-brand'" :aria-pressed="focusSelected" :disabled="!canSelect" @click="toggle(focusPhoto)"><UiHeartIcon :filled="focusSelected" class="size-5 shrink-0" />{{ t(focusSelected ? 'gallery.viewer.selected' : 'gallery.viewer.select') }}</button>
-          <button v-if="showNote" type="button" class="focus-ring inline-flex min-h-11 max-w-[50%] shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-4 text-sm font-semibold text-brand sm:hidden" :aria-expanded="noteOpen" aria-controls="focus-note-panel" @click="toggleNote">
-            <span aria-hidden="true">{{ noteOpen ? '⌄' : '✎' }}</span>
-            <span class="truncate"><span class="sr-only">{{ t('gallery.note.prefix') }} </span>{{ noteOpen ? t('gallery.note.collapse') : notePreview || t('gallery.note.title') }}</span>
-            <span v-if="noteState === 'load-error'" class="text-heart"><span aria-hidden="true">!</span><span class="sr-only">{{ t('gallery.note.loadErrorFlag') }}</span></span>
-            <span v-else-if="noteNeedsAttention && !noteOpen" class="text-heart"><span aria-hidden="true">!</span><span class="sr-only">{{ t('gallery.note.unsavedFlag') }}</span></span>
+      <aside v-if="overview?.status === 'PUBLISHED' || noteUnsettled" class="shrink-0 px-3.5 pt-2 pb-[max(.875rem,env(safe-area-inset-bottom))] sm:flex sm:w-80 sm:flex-col sm:overflow-y-auto sm:bg-white sm:p-6 sm:text-ink lg:w-[23.75rem]">
+        <div class="flex shrink-0 items-stretch gap-2.5">
+          <button v-if="showNote" ref="noteToggle" type="button" class="inline-flex min-h-14 max-w-[55%] shrink-0 items-center justify-center gap-1.5 rounded-full border border-white/45 px-[1.125rem] text-[0.9375rem] font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:hidden" :aria-expanded="noteOpen" aria-controls="focus-note-panel" @click="showNoteSheet">
+            {{ t(noteText.trim() ? 'gallery.note.edit' : 'gallery.note.add') }}
+            <span v-if="noteState === 'load-error'" class="text-heart-bright"><span aria-hidden="true">!</span><span class="sr-only">{{ t('gallery.note.loadErrorFlag') }}</span></span>
+            <span v-else-if="noteNeedsAttention && !noteOpen" class="text-heart-bright"><span aria-hidden="true">!</span><span class="sr-only">{{ t('gallery.note.unsavedFlag') }}</span></span>
           </button>
+          <button type="button" class="inline-flex min-h-14 min-w-0 flex-1 items-center justify-center gap-2.5 rounded-full px-4 text-[1.0625rem] font-bold leading-tight transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[.98] disabled:cursor-wait disabled:opacity-50 motion-reduce:transition-none sm:focus-visible:outline-brand" :class="[focusSelected ? 'bg-heart text-white' : 'bg-white text-brand sm:border sm:border-line-strong', poppedId === focusPhoto.id && 'motion-safe:animate-heart-pop']" :aria-pressed="focusSelected" :disabled="!canSelect" @click="toggle(focusPhoto)" @animationend="poppedId = null"><UiHeartIcon :filled="focusSelected" class="size-6 shrink-0" />{{ t(focusSelected ? 'gallery.viewer.selected' : 'gallery.viewer.select') }}</button>
         </div>
-        <div id="focus-note-panel" :class="noteOpen ? 'block' : 'hidden sm:block'">
+        <!-- On a phone the note is a sheet over the bottom of the viewer; from 640 px it is part of the side panel. -->
+        <div id="focus-note-panel" class="sm:mt-5" :class="!showNote ? '' : noteOpen ? 'max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-10 max-sm:max-h-[75dvh] max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:rounded-t-[1.375rem] max-sm:bg-white max-sm:px-4 max-sm:pt-2.5 max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] max-sm:text-ink motion-safe:max-sm:animate-dock-up' : 'max-sm:hidden'">
+          <button v-if="showNote && noteOpen" type="button" class="focus-ring absolute right-2 top-2.5 grid size-11 place-items-center rounded-full sm:hidden" :aria-label="t('gallery.note.close')" @click="closeNoteSheet">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="size-5"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
           <PhotoNotePanel v-if="showNote" :key="focusPhoto.id" v-model:text="noteText" :state="noteState" :conflict="noteConflict" :dirty="noteDirty" @retry="noteDraft.flush()" @reload="openNote(focusPhoto.id)" @discard="discardNote" @keep-mine="noteDraft.keepMine()" @use-theirs="noteDraft.useTheirs()" />
-          <p v-else-if="overview?.joined" class="mt-3 text-sm text-muted">{{ t('gallery.note.selectFirst') }}</p>
+          <p v-else-if="overview?.joined" class="mt-2.5 text-center text-sm text-white/80 sm:mt-0 sm:text-left sm:text-muted">{{ t('gallery.note.selectFirst') }}</p>
         </div>
-        <p role="status" aria-live="polite" :class="status ? 'mt-1 text-xs text-muted' : 'sr-only'">{{ statusText }}</p>
+        <!-- On a phone the message floats at the top, clear of the note sheet. -->
+        <p role="status" aria-live="polite" :class="status ? 'max-sm:absolute max-sm:inset-x-4 max-sm:top-16 max-sm:z-10 max-sm:rounded-2xl max-sm:bg-ink/90 max-sm:px-4 max-sm:py-2 max-sm:text-center max-sm:text-sm max-sm:text-white sm:mt-2 sm:text-xs sm:text-muted' : 'sr-only'">{{ statusText }}</p>
+        <div v-if="dockVisible" class="mt-auto hidden shrink-0 items-center gap-3.5 border-t border-line pt-4 sm:[@media(min-height:501px)]:flex">
+          <span v-if="covers.length" aria-hidden="true" class="flex shrink-0 pl-3.5">
+            <img v-for="cover in covers" :key="cover.id" :src="cover.src" alt="" referrerpolicy="no-referrer" class="-ml-3.5 h-13 w-11 rounded-[7px] border-2 border-white object-cover shadow-md odd:-rotate-4 even:rotate-4">
+          </span>
+          <strong class="min-w-0 flex-1 text-base tabular-nums">{{ !selectedIds.length ? t('gallery.dock.empty') : maxSelected === null ? say('gallery.dock.chosen', { count: selectedIds.length }) : say('gallery.dock.chosenOf', { count: selectedIds.length, max: maxSelected }) }}</strong>
+          <UiButton variant="secondary" size="sm" class="shrink-0" @click="reviewFromViewer">{{ t('gallery.dock.review') }}</UiButton>
+        </div>
       </aside>
     </div>
     <div v-if="previewUrl" class="fixed inset-0 z-40 flex flex-col bg-black text-white" role="dialog" aria-modal="true" :aria-label="t('gallery.preview.title')">
