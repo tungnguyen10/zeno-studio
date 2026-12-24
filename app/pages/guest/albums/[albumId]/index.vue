@@ -2,6 +2,7 @@
 import type { AnalyticsIdentity } from '~~/shared/domain/analytics'
 import { trackAnalyticsEvent } from '~/lib/analytics-events'
 import { onMounted, ref, shallowRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { authClient } from '~/lib/auth-client'
 import type { Failure } from '~/lib/error-code'
 
@@ -11,14 +12,16 @@ const albumId = String(route.params.albumId)
 const apiRoot = `/api/guest/albums/${albumId}`
 const ready = ref(false)
 const analytics = ref<AnalyticsIdentity>()
+const albumTitle = ref('')
 const busy = ref(false)
 const error = shallowRef<Failure | null>(null)
 const { failureText } = useErrorText()
-const message = ref('')
+const issued = ref(false)
 const customerLink = ref('')
 const adminLink = ref('')
-const { feedback, copy, reset } = useLinkCopy()
-useSeoMeta({ title: 'Quản trị album — Zeno Studio' })
+const { feedback, copy } = useLinkCopy()
+const { t } = useI18n()
+useSeoMeta({ title: () => t('create.admin.pageTitle') })
 
 onMounted(async () => {
   try {
@@ -28,7 +31,9 @@ onMounted(async () => {
       adminLink.value = `${location.origin}${route.path}#admin-${token}`
       history.replaceState(history.state, '', `${location.pathname}${location.search}`)
     }
-    analytics.value = (await $fetch<{ analytics?: AnalyticsIdentity }>(apiRoot)).analytics
+    const album = await $fetch<{ title: string; analytics?: AnalyticsIdentity }>(apiRoot)
+    analytics.value = album.analytics
+    albumTitle.value = album.title
     ready.value = true
   } catch (cause) { error.value = { cause, action: 'loadAlbum' } }
 })
@@ -39,16 +44,16 @@ async function share() {
   error.value = null
   try {
     const result = await $fetch<{ customerToken: string }>(`${apiRoot}/share`, { method: 'POST' })
-    reset('customer')
     customerLink.value = `${location.origin}/album/${albumId}?token=${result.customerToken}`
-    message.value = 'Đã cấp link khách mới. Các link khách trước đó vẫn còn hiệu lực.'
+    issued.value = true
   } catch (cause) { error.value = { cause, action: 'generic' } }
   finally { busy.value = false }
 }
 
-async function copyCustomerLink() {
-  if (!await copy(customerLink.value, 'customer')) return
-  trackAnalyticsEvent({ name: 'album_shared', analytics: analytics.value, actor_type: 'guest_admin', screen_name: 'album_manage', share_method: 'clipboard', share_content: 'link', share_channel: 'copy_link' })
+function reportShare(content: 'link' | 'message', via: 'clipboard' | 'system') {
+  // The event means a copied link or message, so the system share sheet is not counted as one.
+  if (via !== 'clipboard') return
+  trackAnalyticsEvent({ name: 'album_shared', analytics: analytics.value, actor_type: 'guest_admin', screen_name: 'album_manage', share_method: 'clipboard', share_content: content, share_channel: 'copy_link' })
 }
 
 async function claim() {
@@ -76,31 +81,31 @@ async function claim() {
 <template>
   <div class="bg-canvas text-ink">
     <section class="mx-auto max-w-6xl px-4 pt-5 sm:px-6 sm:pt-8 lg:px-8">
-      <UiPageHeader title="Album của bạn" description="Quản trị album bằng link bí mật." />
-      <div v-if="!ready && !error" role="status" aria-busy="true" aria-label="Đang kiểm tra link quản trị" class="surface mt-5 p-4 sm:mt-6 sm:p-5">
+      <UiPageHeader :title="t('create.admin.title')" :description="t('create.admin.description')" />
+      <div v-if="!ready && !error" role="status" aria-busy="true" :aria-label="t('create.admin.checking')" class="surface mt-5 p-4 sm:mt-6 sm:p-5">
         <UiSkeleton class="h-4 w-full max-w-lg" />
         <UiSkeleton class="mt-2 h-4 w-2/3" />
         <div class="mt-4 flex flex-wrap gap-3">
           <UiSkeleton class="h-11 w-44 rounded-full" />
           <UiSkeleton class="h-11 w-52 rounded-full" />
         </div>
-        <span class="sr-only">Đang kiểm tra link quản trị…</span>
+        <span class="sr-only">{{ t('create.admin.checking') }}…</span>
       </div>
       <UiNotice v-if="error" tone="error" class="mt-5">{{ failureText(error) }}</UiNotice>
       <div v-if="ready" class="surface mt-5 p-4 sm:mt-6 sm:p-5">
-        <p class="text-sm text-pretty text-muted">Link quản trị cho phép xem kết quả và quản lý album. Hãy giữ link này riêng tư.</p>
+        <p class="text-sm text-pretty text-muted">{{ t('create.admin.hint') }}</p>
         <div class="mt-4 grid gap-2 sm:flex sm:flex-wrap sm:gap-3">
-          <UiButton :disabled="busy" @click="share">Cấp link khách mới</UiButton>
-          <UiButton variant="secondary" :disabled="busy" @click="claim">Nhận album vào tài khoản</UiButton>
+          <UiButton :disabled="busy" @click="share">{{ t('create.admin.newLink') }}</UiButton>
+          <UiButton variant="secondary" :disabled="busy" @click="claim">{{ t('create.admin.claim') }}</UiButton>
         </div>
-        <p v-if="message" role="status" class="mt-4 text-sm text-brand">{{ message }}</p>
-        <div v-if="adminLink" class="mt-4 rounded-xl border border-line-strong p-4">
-          <p class="font-semibold">Lưu link quản trị</p><p class="mt-1 text-sm">Không thể khôi phục link này trước khi nhận album vào tài khoản.</p>
-          <StudioAlbumShareLink :link="adminLink" label="Link quản trị" copy-label="Sao chép link quản trị" show-copy-text :message="feedback.admin.message" :manual="feedback.admin.manual" class="mt-3" @copy="copy(adminLink, 'admin')" />
+        <p v-if="issued" role="status" class="mt-4 text-sm text-brand">{{ t('create.admin.issued') }}</p>
+        <div v-if="adminLink" class="mt-4 rounded-xl border border-warn-line bg-warn-soft p-4">
+          <h2 class="font-semibold">{{ t('create.admin.saveHeading') }}</h2><p class="mt-1 text-sm text-pretty">{{ t('create.admin.saveHint') }}</p>
+          <StudioAlbumShareLink :link="adminLink" :label="t('create.result.adminLabel')" :copy-label="t('create.result.adminCopy')" stacked :message="feedback.admin.message" :manual="feedback.admin.manual" class="mt-3" @copy="copy(adminLink, 'admin')" />
         </div>
         <div v-if="customerLink" class="mt-4 rounded-xl border border-line p-4">
-          <p class="font-semibold">Link khách</p>
-          <StudioAlbumShareLink :link="customerLink" copy-label="Sao chép link khách" show-copy-text :message="feedback.customer.message" :manual="feedback.customer.manual" class="mt-3" @copy="copyCustomerLink" />
+          <h2 class="font-semibold">{{ t('create.result.customerHeading') }}</h2>
+          <AlbumShareMessage :album-title="albumTitle" :link="customerLink" class="mt-3" @shared="reportShare" />
         </div>
       </div>
     </section>

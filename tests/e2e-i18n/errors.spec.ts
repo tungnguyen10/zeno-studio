@@ -58,7 +58,8 @@ for (const { language, browser, create } of languages) {
       await page.locator('input[name="album-title"]').fill('Mai & Quang')
       await page.locator('input[type="url"]').fill('https://drive.google.com/drive/folders/abc')
       await page.locator('form button[type="submit"]').click()
-      await expect(page.getByRole('alert')).toHaveText(errors.code.drive!.noAccess!)
+      // The sharing steps follow the sentence inside the same alert.
+      await expect(page.getByRole('alert').locator('p').first()).toHaveText(errors.code.drive!.noAccess!)
       await expectNoRawText(page)
     })
 

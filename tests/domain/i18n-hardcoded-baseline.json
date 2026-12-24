@@ -26,13 +26,11 @@
   "app/components/studio/AlbumDeleteDialog.vue",
   "app/components/studio/AlbumEditDialog.vue",
   "app/components/studio/AlbumShareActions.vue",
-  "app/components/studio/AlbumShareLink.vue",
   "app/components/studio/AlbumTable.vue",
   "app/components/studio/AuthForm.vue",
   "app/components/studio/CreateAlbumDialog.vue",
   "app/components/studio/StudioHeader.vue",
   "app/composables/useAlbumDownload.ts",
-  "app/composables/useLinkCopy.ts",
   "app/composables/useLocalPhotoFilter.ts",
   "app/lib/analytics-model.ts",
   "app/lib/gallery-layout.ts",
@@ -43,7 +41,6 @@
   "app/pages/admin/analytics.vue",
   "app/pages/album/[albumId].vue",
   "app/pages/guest/albums/[albumId]/filter.vue",
-  "app/pages/guest/albums/[albumId]/index.vue",
   "app/pages/guest/albums/[albumId]/results.vue",
   "app/pages/index.vue",
   "app/pages/studio/albums/[albumId]/filter.vue",
@@ -120,6 +117,5 @@
   "server/utils/studio-api.ts",
   "shared/domain/album-status.ts",
   "shared/domain/destination-path.ts",
-  "shared/domain/share-message.ts",
   "shared/site.ts"
 ]

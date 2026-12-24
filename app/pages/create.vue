@@ -7,6 +7,7 @@ import { photoCountBucket, normalizeAnalyticsError } from '~/lib/analytics-model
 import { errorCodeOf, type Failure } from '~/lib/error-code'
 import type { ErrorCode } from '~~/shared/domain/error-codes'
 import { publicPage } from '~~/shared/site'
+import { formatDate, formatNumber } from '~~/shared/i18n/format'
 
 const createPage = publicPage('/create')
 useSeoMeta({ title: createPage.title, description: createPage.description, ogTitle: createPage.title, ogDescription: createPage.description })
@@ -36,6 +37,13 @@ const { feedback, copy } = useLinkCopy()
 const customerLink = ref('')
 const adminLink = ref('')
 const createdTitle = ref('')
+const createdPhotos = ref(0)
+const createdExpiry = shallowRef(new Date())
+const { locale } = useAppLocale()
+const createdSummary = computed(() => t('create.result.summary', {
+  count: formatNumber(locale.value, createdPhotos.value),
+  date: formatDate(locale.value, createdExpiry.value, { day: 'numeric', month: 'long' }),
+}, createdPhotos.value))
 const createdAnalytics = ref<AnalyticsIdentity>()
 const resultSection = ref<HTMLElement>()
 onMounted(() => { hydrated.value = true; trackAnalyticsEvent({ name: 'album_creation_started', creation_flow: 'guest', actor_type: 'guest_admin', screen_name: 'album_create', entry_point: 'quick_create_page' }) })
@@ -46,11 +54,12 @@ async function create() {
   error.value = null
   const attempt_id = newAnalyticsAttemptId()
   const started = performance.now()
+  const days = expiresInDays.value
   trackAnalyticsEvent({ name: 'album_creation_submitted', creation_flow: 'guest', actor_type: 'guest_admin', screen_name: 'album_create', attempt_id, source_method: 'google_drive' })
   try {
     const result = await $fetch<{ id: string; adminToken: string; customerToken: string; status: string; photoCount: number; analytics?: AnalyticsIdentity }>('/api/guest/albums', {
       method: 'POST', body: {
-        title: title.value, folderUrl: folderUrl.value, expiresInDays: expiresInDays.value,
+        title: title.value, folderUrl: folderUrl.value, expiresInDays: days,
         limit: limited.value ? { kind: 'maximum', count: maxCount.value } : { kind: 'unlimited' },
       },
     })
@@ -61,6 +70,8 @@ async function create() {
     customerLink.value = `${location.origin}/album/${result.id}?token=${result.customerToken}`
     adminLink.value = `${location.origin}/guest/albums/${result.id}#admin-${result.adminToken}`
     createdTitle.value = title.value
+    createdPhotos.value = result.photoCount
+    createdExpiry.value = new Date(Date.now() + days * 86_400_000)
     // The form is replaced in place: bring step 1 into view and keep focus off the removed button.
     await nextTick()
     window.scrollTo(0, 0)
@@ -80,9 +91,10 @@ function keepComposedEnter(event: KeyboardEvent) {
   if (event.isComposing || event.keyCode === 229) event.preventDefault()
 }
 
-async function copyCustomerLink() {
-  if (!await copy(customerLink.value, 'customer')) return
-  trackAnalyticsEvent({ name: 'album_shared', analytics: createdAnalytics.value, actor_type: 'guest_admin', screen_name: 'album_create', share_method: 'clipboard', share_content: 'link', share_channel: 'copy_link' })
+function reportShare(content: 'link' | 'message', via: 'clipboard' | 'system') {
+  // The event means a copied link or message, so the system share sheet is not counted as one.
+  if (via !== 'clipboard') return
+  trackAnalyticsEvent({ name: 'album_shared', analytics: createdAnalytics.value, actor_type: 'guest_admin', screen_name: 'album_create', share_method: 'clipboard', share_content: content, share_channel: 'copy_link' })
 }
 </script>
 
@@ -92,7 +104,7 @@ async function copyCustomerLink() {
       <NuxtLink to="/studio" class="focus-ring inline-flex min-h-11 items-center rounded-full border border-line-strong px-4 transition-colors hover:border-brand">{{ t('create.studioLink') }}</NuxtLink>
     </SiteHeader>
     <main class="mx-auto max-w-6xl px-4 pt-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-8 lg:px-8">
-      <UiPageHeader :title="t('create.title')" :description="t('create.description')" />
+      <UiPageHeader :title="adminLink ? t('create.result.ready', { title: createdTitle }) : t('create.title')" :description="adminLink ? createdSummary : t('create.description')" />
       <div v-if="!adminLink" class="mt-5 grid items-start gap-5 sm:mt-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
         <form class="space-y-4 rounded-3xl border border-line bg-white p-4 shadow-sm sm:p-6" @submit.prevent="create" @keydown.enter="keepComposedEnter">
           <AlbumDriveShareGuide class="lg:hidden" :after-create="t('create.afterCreate')" />
@@ -130,29 +142,25 @@ async function copyCustomerLink() {
         </aside>
       </div>
       <section v-else ref="resultSection" tabindex="-1" class="mt-5 space-y-4 focus:outline-none sm:mt-6" :aria-label="t('create.result.label')">
-        <div class="flex min-w-0 items-center gap-3 rounded-2xl bg-tint p-4 text-sm">
-          <span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-full bg-brand text-white">
-            <svg viewBox="0 0 20 20" fill="currentColor" class="size-5"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd" /></svg>
-          </span>
-          <div class="min-w-0">
-            <p class="break-words font-semibold">{{ createdTitle }}</p>
-            <p class="mt-0.5 text-muted">{{ t('create.result.published') }}</p>
-          </div>
-        </div>
-        <div class="grid gap-4 lg:grid-cols-2">
-          <div class="min-w-0 rounded-2xl border border-line-strong bg-white p-4 sm:p-5">
-            <h2 class="text-base font-semibold sm:text-lg">{{ t('create.result.adminHeading') }}</h2>
-            <p class="mt-1 text-sm text-pretty text-muted">{{ t('create.result.adminHint') }}</p>
-            <StudioAlbumShareLink :link="adminLink" :label="t('create.result.adminLabel')" :copy-label="t('create.result.adminCopy')" show-copy-text :message="feedback.admin.message" :manual="feedback.admin.manual" class="mt-3" @copy="copy(adminLink, 'admin')" />
+        <div class="grid items-start gap-4 lg:grid-cols-2">
+          <div class="min-w-0 rounded-2xl border border-warn-line bg-warn-soft p-4 sm:p-5">
+            <div class="flex items-center gap-3">
+              <span aria-hidden="true" class="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-sm font-bold text-white">1</span>
+              <h2 class="min-w-0 text-lg font-semibold text-balance sm:text-xl">{{ t('create.result.adminHeading') }}</h2>
+            </div>
+            <p class="mt-3 text-sm text-pretty">{{ t('create.result.adminHint') }}</p>
+            <StudioAlbumShareLink :link="adminLink" :label="t('create.result.adminLabel')" :copy-label="t('create.result.adminCopy')" stacked :message="feedback.admin.message" :manual="feedback.admin.manual" class="mt-3" @copy="copy(adminLink, 'admin')" />
           </div>
           <div class="min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-5">
-            <h2 class="text-base font-semibold sm:text-lg">{{ t('create.result.customerHeading') }}</h2>
-            <p class="mt-1 text-sm text-pretty text-muted">{{ t('create.result.customerHint') }}</p>
-            <StudioAlbumShareLink :link="customerLink" :label="t('create.result.customerLabel')" :copy-label="t('create.result.customerCopy')" show-copy-text :message="feedback.customer.message" :manual="feedback.customer.manual" class="mt-3" @copy="copyCustomerLink" />
+            <div class="flex items-center gap-3">
+              <span aria-hidden="true" class="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-sm font-bold text-white">2</span>
+              <h2 class="min-w-0 text-lg font-semibold text-balance sm:text-xl">{{ t('create.result.customerHeading') }}</h2>
+            </div>
+            <AlbumShareMessage :album-title="createdTitle" :link="customerLink" class="mt-3" @shared="reportShare" />
           </div>
         </div>
-        <div class="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
-          <UiButton :href="adminLink" variant="secondary">{{ t('create.result.manage') }}</UiButton>
+        <div class="flex border-t border-line pt-4">
+          <UiButton :href="adminLink" variant="secondary" class="w-full sm:w-auto">{{ t('create.result.manage') }}</UiButton>
         </div>
       </section>
     </main>

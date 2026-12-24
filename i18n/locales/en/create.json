@@ -32,15 +32,25 @@
   "afterCreate": "After creating, you get 2 links: a private admin link and a link for your client. Save the admin link first — if it’s lost, it can’t be recovered.",
   "result": {
     "label": "New album links",
-    "published": "Your album is published. Save the admin link before you leave this page.",
-    "adminHeading": "1. Save your private admin link",
-    "adminHint": "Only someone with this link can manage the album. Save it — if it’s lost, it can’t be recovered yet.",
-    "adminLabel": "Admin link",
-    "adminCopy": "Copy admin link",
-    "customerHeading": "2. Send the link to your client",
-    "customerHint": "Send this link so your client can view and pick photos and add notes.",
-    "customerLabel": "Client link",
-    "customerCopy": "Copy client link",
-    "manage": "Open album admin page"
+    "ready": "{title} is ready",
+    "summary": "{count} photo, open until {date} | {count} photos, open until {date}",
+    "adminHeading": "Keep this link for yourself",
+    "adminHint": "It’s the only way back to manage this album. Nobody can recover it, not even us.",
+    "adminLabel": "Private admin link",
+    "adminCopy": "Copy private link",
+    "customerHeading": "Send this to your client",
+    "manage": "Open album"
+  },
+  "admin": {
+    "pageTitle": "Manage album — Zeno Studio",
+    "title": "Your album",
+    "description": "Manage the album with your private link.",
+    "checking": "Checking the admin link",
+    "hint": "The admin link lets you see results and manage the album. Keep it private.",
+    "newLink": "Create a new client link",
+    "claim": "Add album to my account",
+    "issued": "New client link created. Earlier client links still work.",
+    "saveHeading": "Save the admin link",
+    "saveHint": "This link can’t be recovered until you add the album to an account."
   }
 }

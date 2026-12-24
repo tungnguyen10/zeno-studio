@@ -32,15 +32,25 @@
   "afterCreate": "Tạo xong bạn nhận 2 link: link quản trị bí mật và link gửi khách. Hãy lưu link quản trị trước, vì mất là không lấy lại được.",
   "result": {
     "label": "Link album vừa tạo",
-    "published": "Album đã xuất bản. Hãy lưu link quản trị trước khi rời trang.",
-    "adminHeading": "1. Lưu link quản trị bí mật",
-    "adminHint": "Chỉ người có link này mới quản lý album. Hãy lưu lại; hiện chưa thể lấy lại nếu mất.",
+    "ready": "{title} đã sẵn sàng",
+    "summary": "{count} ảnh, mở đến {date}",
+    "adminHeading": "Giữ link này cho riêng bạn",
+    "adminHint": "Đây là cách duy nhất để quay lại quản lý album. Nếu mất thì không ai lấy lại được, kể cả chúng tôi.",
     "adminLabel": "Link quản trị",
     "adminCopy": "Sao chép link quản trị",
-    "customerHeading": "2. Gửi link cho khách",
-    "customerHint": "Gửi link này để khách xem, chọn và ghi chú ảnh.",
-    "customerLabel": "Link khách hàng",
-    "customerCopy": "Sao chép link khách",
-    "manage": "Mở trang quản trị album"
+    "customerHeading": "Gửi cho khách",
+    "manage": "Mở album"
+  },
+  "admin": {
+    "pageTitle": "Quản trị album — Zeno Studio",
+    "title": "Album của bạn",
+    "description": "Quản trị album bằng link bí mật.",
+    "checking": "Đang kiểm tra link quản trị",
+    "hint": "Link quản trị cho phép xem kết quả và quản lý album. Hãy giữ link này riêng tư.",
+    "newLink": "Cấp link khách mới",
+    "claim": "Nhận album vào tài khoản",
+    "issued": "Đã cấp link khách mới. Các link khách trước đó vẫn còn hiệu lực.",
+    "saveHeading": "Lưu link quản trị",
+    "saveHint": "Không thể khôi phục link này trước khi nhận album vào tài khoản."
   }
 }

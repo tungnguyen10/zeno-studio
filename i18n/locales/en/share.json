@@ -1,0 +1,23 @@
+{
+  "composer": {
+    "label": "Message to your client",
+    "language": "Message language",
+    "share": "Share with client",
+    "copyLink": "Copy link only",
+    "qr": "QR code",
+    "qrAlt": "QR code that opens the album for your client",
+    "qrBusy": "Creating the QR code…",
+    "qrError": "Couldn’t create the QR code."
+  },
+  "feedback": {
+    "adminCopied": "Admin link copied. Paste it somewhere only you can see.",
+    "customerCopied": "Client link copied.",
+    "messageCopied": "Message and link copied.",
+    "linkBlocked": "Couldn’t copy. The link is selected, so copy it by hand.",
+    "messageBlocked": "Couldn’t copy. The message is selected, so copy it by hand."
+  },
+  "link": {
+    "label": "Client link",
+    "copyAgain": "Copy link again"
+  }
+}
