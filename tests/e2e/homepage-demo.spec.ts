@@ -406,12 +406,26 @@ test.describe('homepage story', () => {
     await page.clock.runFor(20_000)
     await expect(current(page)).toHaveAccessibleName(`Bước 1: ${SCENES[0][0]}`)
     await watchStory(page)
-    for (const index of [1, 2, 3, 4, 0]) {
-      await page.clock.runFor(4000)
-      await expect(current(page)).toHaveAccessibleName(`Bước ${index + 1}: ${SCENES[index]![0]}`)
+    // The observer reports on a real frame, so the first scene may start late. The clock is walked in small
+    // steps and each later scene timed from the change before it.
+    for (const [position, index] of [1, 2, 3, 4, 0].entries()) {
+      const name = `Bước ${index + 1}: ${SCENES[index]![0]}`
+      let elapsed = 0
+      // Images loading above can move the story off screen, which holds it.
+      await story(page).getByTestId('story-stage').evaluate(element => element.scrollIntoView({ block: 'center' }))
+      while (elapsed < 6000 && await current(page).getAttribute('aria-label') !== name) {
+        await page.clock.runFor(100)
+        elapsed += 100
+      }
+      await expect(current(page)).toHaveAccessibleName(name)
+      if (position) {
+        expect(elapsed).toBeGreaterThanOrEqual(3800)
+        expect(elapsed).toBeLessThanOrEqual(4200)
+      }
     }
     await page.evaluate(() => window.scrollTo(0, 0))
-    await page.clock.runFor(100)
+    // The observer answers on a real frame, which may come after the clock has moved.
+    await page.waitForTimeout(500)
     const held = await current(page).getAttribute('aria-label')
     await page.clock.runFor(20_000)
     await expect(current(page)).toHaveAccessibleName(held!)
