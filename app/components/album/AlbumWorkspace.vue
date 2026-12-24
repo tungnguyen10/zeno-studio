@@ -47,16 +47,18 @@ const canChoose = computed(() => currentStatus.value === 'PUBLISHED' && !!worksp
 const actionAvailable = computed(() => currentStatus.value === 'DRAFT' ? props.canPublish : (currentStatus.value === 'PUBLISHED' || currentStatus.value === 'FINALIZED' || currentStatus.value === 'DELIVERED') && props.canShare)
 const { t } = useI18n()
 const format = useLocaleFormat()
+// Row-level security hides an expired album's choices from its guest link, so any count would read as zero.
+const countsHidden = computed(() => actor.value === 'guest_admin' && currentStatus.value === 'EXPIRED')
 const filterTabs = computed(() => {
   const w = workspace.value
   if (!w) return []
-  const tabs: Array<{ id: PhotoFilter; label: string; count: number }> = [
+  const tabs: Array<{ id: PhotoFilter; label: string; count?: number }> = [
     { id: 'selected', label: t(w.hasResults && w.status === 'PUBLISHED' ? 'studio.album.tabPicking' : 'studio.album.tabPicks'), count: w.selectedCount },
     { id: 'noted', label: t('studio.album.tabNoted'), count: w.noteCount ?? 0 },
     { id: 'all', label: t('studio.album.tabAll'), count: w.photoCount },
   ]
   if (w.hasResults) tabs.push({ id: 'previous', label: t(currentStatus.value === 'PUBLISHED' ? 'studio.album.tabPreviousSet' : 'studio.album.tabFinalSet'), count: w.previousCount })
-  return tabs
+  return countsHidden.value ? tabs.map(({ id, label }) => ({ id, label })) : tabs
 })
 const expiresLabel = computed(() => workspace.value ? format.date(workspace.value.expiresAt) : '')
 // The expiry job deletes album data 30 days after the customer link expires (db/migrations/004_expiry.sql).
@@ -220,7 +222,9 @@ defineExpose({ reload: load })
       <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <NuxtLink :to="backTo" class="focus-ring -ml-2 inline-flex min-h-11 min-w-0 items-center gap-1 rounded-full px-2 font-semibold text-brand hover:bg-tint">← {{ backLabel ?? t('studio.album.back') }}</NuxtLink>
         <div class="flex shrink-0 items-center gap-2">
-          <LocaleSwitch />
+          <!-- The row has a fixed height, so the error notice floats below the header instead of pushing the switch off screen.
+               On a phone it spans the header, since the switch sits too far right to hang it from. -->
+          <LocaleSwitch class="sm:relative [&>[role=alert]]:absolute [&>[role=alert]]:inset-x-4 [&>[role=alert]]:top-full [&>[role=alert]]:shadow-lg sm:[&>[role=alert]]:left-auto sm:[&>[role=alert]]:right-0 sm:[&>[role=alert]]:w-64" />
           <UiMenu v-if="menuItems.length" icon-only :label="t('studio.album.menu')" :items="menuItems" @select="selectMenu" />
         </div>
       </div>
@@ -269,10 +273,10 @@ defineExpose({ reload: load })
               <h1 id="album-title" class="break-words text-3xl font-bold leading-tight tracking-tight text-balance">{{ workspace.title }}</h1>
               <p class="mt-1.5 text-[15px]" :class="currentStatus === 'EXPIRED' ? 'font-semibold text-danger' : 'text-muted'">{{ statusLabel }}</p>
             </div>
-            <p class="leading-tight">
+            <p v-if="!countsHidden" class="leading-tight">
               <span class="mr-1 text-[44px] font-bold tracking-tight tabular-nums lg:text-[56px]">{{ headline.count }}</span> <span class="text-[17px] font-semibold">{{ headline.unit }}</span>
             </p>
-            <span v-if="maximum && currentStatus !== 'DRAFT'" aria-hidden="true" class="block h-[5px] overflow-hidden rounded-full bg-line">
+            <span v-if="maximum && currentStatus !== 'DRAFT' && !countsHidden" aria-hidden="true" class="block h-[5px] overflow-hidden rounded-full bg-line">
               <span class="block h-full rounded-full bg-brand-soft" :style="{ width: `${Math.min(100, workspace.selectedCount / maximum * 100)}%` }" />
             </span>
             <div class="text-[15px] leading-relaxed">
@@ -355,7 +359,7 @@ defineExpose({ reload: load })
                         :aria-label="t('studio.album.noteFor', { name: photo.filename })"
                         :aria-describedby="`${noteId}-${photo.id}`"
                         class="focus-ring absolute flex items-center rounded-lg border border-line bg-white/95 px-2 text-left text-xs leading-snug text-ink"
-                        :class="mode === 'list' ? 'bottom-1 left-22 right-14 min-h-7' : ['inset-x-1.5 min-h-11 py-1', mode === 'grid' ? 'bottom-12' : 'bottom-1.5']"
+                        :class="mode === 'list' ? 'bottom-1 left-22 right-14 min-h-7' : ['inset-x-1.5 min-h-11 py-1', mode === 'grid' ? 'bottom-12' : 'bottom-7']"
                         @click="showNote(photo)"
                       >
                         <span :id="`${noteId}-${photo.id}`" class="break-words" :class="mode === 'list' ? 'line-clamp-1' : 'line-clamp-2'">{{ photo.note }}</span>

@@ -93,7 +93,7 @@
     "waitingHeading": "お客様の選択待ち・未送信",
     "finishedHeading": "完了",
     "finalize": "{count}枚を確定",
-    "notes": "メモ{count}件",
+    "notes": "{count}枚にメモがあります",
     "notSent": "写真{count}枚・未送信"
   },
   "expiry": {
@@ -181,7 +181,6 @@
     "expiredBanner": "このアルバムは{date}に期限切れとなり、お客様用リンクは使えません。選択とメモは{purge}まで保管され、その後削除されます。",
     "deleteNow": "今すぐアルバムを削除",
     "archivedBanner": "このアルバムはアーカイブ済みで、管理中の一覧には表示されません。お客様用リンクは期限まで使えます。",
-    "results": "結果を見る",
     "resultsFinal": "確定した結果を見る",
     "previousResults": "前回の確定セットを見る",
     "shareHeading": "お客様と共有",
@@ -197,7 +196,7 @@
     "tabPreviousSet": "前回の確定セット",
     "tabFinalSet": "確定セット",
     "hintLeaveOut": "写真をタップすると確定セットから外せます。",
-    "hintAddOrRemove": "写真をタップして確定セットに追加または除外します。メモは確定したバージョンに固定されます。",
+    "hintAddOrRemove": "写真をタップして確定セットに追加または除外します。お客様が選んだ写真はあらかじめ選択されています。メモは確定したバージョンに固定されます。",
     "loadingPhotos": "写真を読み込み中",
     "emptyPrevious": "前回の確定セットに写真はありません。",
     "emptyPicks": "まだ写真が選ばれていません。",

@@ -93,7 +93,7 @@
     "waitingHeading": "Still with your clients, or not sent",
     "finishedHeading": "Finished",
     "finalize": "Finalize {count} photo | Finalize {count} photos",
-    "notes": "{count} note | {count} notes",
+    "notes": "{count} photo has notes | {count} photos have notes",
     "notSent": "{count} photo, not sent yet | {count} photos, not sent yet"
   },
   "expiry": {
@@ -181,7 +181,6 @@
     "expiredBanner": "This album expired on {date} and the client link is locked. Choices and notes are kept until {purge}, then deleted.",
     "deleteNow": "Delete album now",
     "archivedBanner": "This album is archived: hidden from the active list. The client link works until the deadline.",
-    "results": "View results",
     "resultsFinal": "View final results",
     "previousResults": "View the last final set",
     "shareHeading": "Share with your client",
@@ -197,7 +196,7 @@
     "tabPreviousSet": "Last final set",
     "tabFinalSet": "Final set",
     "hintLeaveOut": "Tap a photo to leave it out of the final set.",
-    "hintAddOrRemove": "Tap a photo to add it to the final set or take it out. Notes are frozen in the finalized version.",
+    "hintAddOrRemove": "Tap a photo to add it to the final set or take it out. The client's picks are already marked; notes are frozen in the finalized version.",
     "loadingPhotos": "Loading photos",
     "emptyPrevious": "The last final set has no photos.",
     "emptyPicks": "No photos chosen yet.",

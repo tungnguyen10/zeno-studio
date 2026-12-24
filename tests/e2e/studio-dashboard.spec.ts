@@ -160,7 +160,7 @@ test.describe('studio overview', () => {
     await expect(ready.getByRole('heading', { level: 3 })).toHaveText(['Mai & Quang', 'Thu & Nam'])
     const first = item(page, 'Mai & Quang')
     await expect(first).toContainText('45/50 đã chọn')
-    await expect(first).toContainText('18 ghi chú')
+    await expect(first).toContainText('18 ảnh có ghi chú')
     await expect(first).toContainText('Còn 2 ngày')
     await expect(first.getByRole('link', { name: 'Chốt 45 ảnh' })).toHaveAttribute('href', `/studio/albums/${studio[1]!.id}?studio=${studioId}`)
     await expect(first.getByRole('button', { name: 'Sao chép link khách' })).toBeVisible()

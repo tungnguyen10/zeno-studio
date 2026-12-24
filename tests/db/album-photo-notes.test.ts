@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { createAlbum, publishAlbum } from '../../server/albums/album'
 import { joinAlbum, listAlbumPhotos, resolveAlbumAccess, type AlbumAccess } from '../../server/albums/access'
 import { getStudioAlbumWorkspace, listManagedAlbumPhotos } from '../../server/albums/workspace'
-import { finalizeStudioSelection, savePhotoNote, setPhotoSelection } from '../../server/albums/selection'
+import { finalizeStudioSelection, reopenStudioSelection, savePhotoNote, setPhotoSelection } from '../../server/albums/selection'
 import { ensureStudio } from '../../server/studios/studio'
 import type { PhotoSourceAdapter } from '../../server/photo-sources/photo-source'
 
@@ -36,9 +36,9 @@ async function seed(userId: string) {
   await savePhotoNote(pool, customer, photos[3]!.id, 'Draft', 0)
   await savePhotoNote(pool, customer, photos[3]!.id, '', 1)
   await savePhotoNote(pool, customer, photos[4]!.id, 'Removed afterwards', 0)
-  await setPhotoSelection(pool, customer, photos[4]!.id, false, version)
+  version = (await setPhotoSelection(pool, customer, photos[4]!.id, false, version)).version
   const manager = { kind: 'member' as const, studioId: studio.id, userId }
-  return { studio, album, customer, manager, photos }
+  return { studio, album, customer, manager, photos, version }
 }
 
 describe('retouching notes on the managed album', () => {
@@ -59,14 +59,17 @@ describe('retouching notes on the managed album', () => {
     expect(all.items.map(item => item.note)).toEqual(['Brighten the faces', null, 'Crop closer', null, null, null])
   })
 
-  it('forgets a note once its photo is not chosen in the current cycle', async () => {
-    const { studio, album, manager } = await seed('note-cycle-owner')
+  it('keeps notes through a reopen and drops one when its photo is taken out', async () => {
+    const { studio, album, customer, manager, photos, version } = await seed('note-cycle-owner')
     await finalizeStudioSelection(pool, studio.id, 'note-cycle-owner', album.id)
-    await db.exec('RESET ROLE')
-    await db.query('UPDATE albums SET current_cycle = current_cycle + 1 WHERE id = $1', [album.id])
-    await db.exec('SET ROLE app_runtime')
-    expect((await listManagedAlbumPhotos(pool, manager, album.id, { limit: 10, filter: 'noted' })).items).toEqual([])
-    expect((await getStudioAlbumWorkspace(pool, studio.id, 'note-cycle-owner', album.id)).noteCount).toBe(0)
+    await reopenStudioSelection(pool, studio.id, 'note-cycle-owner', album.id)
+    const noted = async () => (await listManagedAlbumPhotos(pool, manager, album.id, { limit: 10, filter: 'noted' })).items.map(item => item.note)
+    expect(await noted()).toEqual(['Brighten the faces', 'Crop closer'])
+
+    // The reopened list carries the version on.
+    expect(await setPhotoSelection(pool, customer, photos[0]!.id, false, version + 1)).toMatchObject({ changed: true })
+    expect(await noted()).toEqual(['Crop closer'])
+    expect((await getStudioAlbumWorkspace(pool, studio.id, 'note-cycle-owner', album.id)).noteCount).toBe(1)
   })
 
   it('stays inside the studio', async () => {

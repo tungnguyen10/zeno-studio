@@ -13,9 +13,9 @@ const albums = [
 ]
 
 const languages = [
-  { browser: 'en-US', headline: '1 album is ready to finalize', tabs: ['Overview', 'Ready to finalize 1', 'Expiring soon 1', 'All albums 4'], finalize: 'Finalize 45 photos', remind: 'Remind', copy: 'Copy client link', note: '1 note', nav: 'Members', row: 'Publish' },
-  { browser: 'vi-VN', headline: '1 album sẵn sàng để chốt', tabs: ['Tổng quan', 'Sẵn sàng chốt 1', 'Sắp hết hạn 1', 'Tất cả album 4'], finalize: 'Chốt 45 ảnh', remind: 'Nhắc khách', copy: 'Sao chép link khách', note: '1 ghi chú', nav: 'Thành viên', row: 'Xuất bản' },
-  { browser: 'ja-JP', headline: '確定できるアルバムが1件あります', tabs: ['概要', '確定できる 1', '期限間近 1', 'すべてのアルバム 4'], finalize: '45枚を確定', remind: 'リマインド', copy: 'お客様用リンクをコピー', note: 'メモ1件', nav: 'メンバー', row: '公開する' },
+  { browser: 'en-US', headline: '1 album is ready to finalize', tabs: ['Overview', 'Ready to finalize 1', 'Expiring soon 1', 'All albums 4'], finalize: 'Finalize 45 photos', remind: 'Remind', copy: 'Copy client link', note: '1 photo has notes', nav: 'Members', row: 'Publish' },
+  { browser: 'vi-VN', headline: '1 album sẵn sàng để chốt', tabs: ['Tổng quan', 'Sẵn sàng chốt 1', 'Sắp hết hạn 1', 'Tất cả album 4'], finalize: 'Chốt 45 ảnh', remind: 'Nhắc khách', copy: 'Sao chép link khách', note: '1 ảnh có ghi chú', nav: 'Thành viên', row: 'Xuất bản' },
+  { browser: 'ja-JP', headline: '確定できるアルバムが1件あります', tabs: ['概要', '確定できる 1', '期限間近 1', 'すべてのアルバム 4'], finalize: '45枚を確定', remind: 'リマインド', copy: 'お客様用リンクをコピー', note: '1枚にメモがあります', nav: 'メンバー', row: '公開する' },
 ]
 
 const hydrated = (page: Page) => page.waitForFunction(() =>
@@ -62,6 +62,45 @@ const albumPages = [
   { browser: 'ja-JP', first: '最初のアルバムを作成', count: '45 枚を選択（上限50枚）', notes: '1枚に補正メモがあります', tabs: ['お客様の選択 45', 'メモあり 1', 'すべて 60'], finalize: '45枚を確定', share: 'お客様と共有', note: '1.jpgのメモ', menu: 'その他の操作', back: '← アルバム', download: 'オリジナルのダウンロード権限', folder: 'ドライブのフォルダリンク', create: '下書きを作成', drive: 'このフォルダを開けません' },
 ]
 
+// Vietnamese that files owned by other PRs still hard-code. Take an entry out when its file is translated:
+// anything not listed here fails the test.
+const UNTRANSLATED: Record<string, string[]> = {
+  'app/components/album/DriveShareGuide.vue': [
+    'Hướng dẫn chia sẻ folder Drive',
+    'Mở Google Drive, chuột phải vào folder ảnh → Chia sẻ → Chia sẻ.',
+    'Ở mục “Quyền truy cập chung”, đổi “Bị hạn chế” thành “Bất kỳ ai có đường liên kết”, vai trò “Người xem”.',
+    'Bấm “Sao chép đường liên kết” rồi dán vào ô Link folder Drive bên dưới.',
+    'Link đúng có dạng',
+    'Đặt ảnh trực tiếp trong folder — ảnh trong folder con sẽ không được lấy.',
+    'Ảnh gốc vẫn nằm trong Drive của bạn; khách chỉ xem, không sửa hay xóa được.',
+    'Hết hạn album, link khách sẽ bị khóa.',
+  ],
+  'app/lib/gallery-layout.ts': ['Hàng đều', 'Lưới', 'So le', 'Danh sách'],
+  'app/components/album/GalleryLayoutSwitch.vue': ['Kiểu hiển thị'],
+  'app/components/album/PhotoTile.vue': ['Không tải được ảnh 1.jpg', 'Không tải được ảnh'],
+  // Search data of /studio, which the page title announces.
+  'shared/site.ts': ['Không gian studio — Zeno Studio'],
+  // A language names itself.
+  'shared/i18n/locale.ts': ['Tiếng Việt'],
+}
+
+/** Every string on the page, shown or not, with the known exceptions removed, that still reads as Vietnamese. */
+async function vietnameseLeft(page: Page) {
+  const strings = await page.evaluate(() => {
+    const found: string[] = []
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.parentElement?.closest('script, style, noscript')) found.push(node.textContent ?? '')
+    }
+    for (const name of ['aria-label', 'aria-description', 'title', 'alt', 'placeholder']) {
+      for (const element of document.body.querySelectorAll(`[${name}]`)) found.push(element.getAttribute(name)!)
+    }
+    return found.map(text => text.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  })
+  const known = new Set(Object.values(UNTRANSLATED).flat())
+  return strings.filter(text => !known.has(text) && /[àáâãèéêìíòóôõùúýăđĩũơư\u1EA0-\u1EF9]/iu.test(text))
+}
+
 for (const language of albumPages) {
   test.describe(`studio album page in ${language.browser}`, () => {
     test.use({ locale: language.browser })
@@ -97,13 +136,16 @@ for (const language of albumPages) {
         await page.setViewportSize({ width, height: 800 })
         await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), { message: `${width}px` }).toBeLessThanOrEqual(0)
       }
+      const foreign = language.browser !== 'vi-VN'
+      if (foreign) await expect.poll(() => vietnameseLeft(page)).toEqual([])
+      await page.getByRole('button', { name: language.note }).click()
+      if (foreign) expect(await vietnameseLeft(page)).toEqual([])
+      await page.keyboard.press('Escape')
       await page.getByRole('button', { name: language.menu }).click()
+      if (foreign) expect(await vietnameseLeft(page)).toEqual([])
       await page.getByRole('button', { name: language.download }).click()
       await expect(page.getByRole('dialog', { name: language.download })).toBeVisible()
-      if (language.browser !== 'vi-VN') {
-        const text = await page.locator('aside, dialog[open]').allInnerTexts()
-        expect(text.join(' ')).not.toMatch(/[ăđơư\u1EA0-\u1EF9]/iu)
-      }
+      if (foreign) expect(await vietnameseLeft(page)).toEqual([])
 
       await page.goto('/studio')
       await hydrated(page)
@@ -113,6 +155,7 @@ for (const language of albumPages) {
       await dialog.getByLabel(language.folder).fill('https://drive.google.com/drive/folders/folder123')
       await dialog.getByRole('button', { name: language.create }).click()
       await expect(dialog.getByRole('alert')).toContainText(language.drive)
+      if (foreign) expect(await vietnameseLeft(page)).toEqual([])
     })
   })
 }

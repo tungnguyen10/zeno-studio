@@ -141,6 +141,28 @@ test('offers no finalize to someone who may not finalize', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Thao tác khác' })).toHaveCount(0)
 })
 
+test('shows no counts for an expired guest album, whose choices the guest can no longer read', async ({ page }) => {
+  await page.route(`**/api/guest/albums/${albumId}`, route => json(route, { ...workspace, expiresAt: inDays(-1), canEditDownloadSettings: false, selectedCount: 0, noteCount: 0 }))
+  await page.route(`**/api/guest/albums/${albumId}/photos?*`, route => json(route, { items: photos, nextCursor: null, total: 6, selectedCount: 0 }))
+  await page.route('https://drive.google.com/thumbnail**', route => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg }))
+  await page.goto(`/guest/albums/${albumId}`)
+  await expect(summary(page)).toContainText('Hết hạn')
+  await expect(summary(page)).not.toContainText('ảnh đã chọn')
+  await expect(summary(page).getByText('0', { exact: true })).toHaveCount(0)
+  await expect(tabs(page)).toHaveText(['Khách đã chọn', 'Có ghi chú', 'Tất cả'])
+})
+
+test('keeps a note clear of the file name under it', async ({ page }) => {
+  await open(page, { status: 'FINALIZED' })
+  const note = page.getByRole('button', { name: 'Ghi chú của DSC_2.jpg' })
+  const name = tiles(page).getByText('DSC_2.jpg', { exact: true })
+  await expect(name).toBeVisible()
+  const [noteBox, nameBox] = [(await note.boundingBox())!, (await name.boundingBox())!]
+  // The caption is padded above its text, so compare with where the text starts.
+  const textTop = nameBox.y + await name.evaluate(element => parseFloat(getComputedStyle(element).paddingTop))
+  expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(textTop)
+})
+
 test('starts a draft on all its photos with publishing first', async ({ page }) => {
   const requests = await open(page, { status: 'DRAFT', selectedCount: 0, noteCount: 0 })
   await expect(summary(page)).toContainText('6 ảnh trong album')

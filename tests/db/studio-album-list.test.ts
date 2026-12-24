@@ -102,6 +102,8 @@ describe('studio album list', () => {
     await note(album.id, photos[12]!.id, 'Crop')
     await note(album.id, photos[3]!.id, '')
     await note(album.id, photos[13]!.id, 'Not chosen')
+    // A second person writing on a noted photo does not make it two photos.
+    await note(album.id, photos[2]!.id, 'Softer light')
     expect(await listed(studioId, 'preview-owner', album.id)).toMatchObject({
       selectedCount: 12, noteCount: 2, previewPhotos: photos.slice(1, 11),
     })

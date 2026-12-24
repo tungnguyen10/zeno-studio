@@ -209,7 +209,8 @@ export async function getStudioAlbums(pool: ConnectionPool, studioId: string, us
          WHERE position <= 10
          GROUP BY album_id
        ), noted AS (
-         SELECT c.album_id, count(*)::integer AS note_count
+         -- Photos with a note, as on the album page: two people writing on one photo still make one.
+         SELECT c.album_id, count(DISTINCT c.photo_id)::integer AS note_count
          FROM chosen c JOIN photo_notes n ON n.photo_id = c.photo_id
          WHERE n.body <> ''
          GROUP BY c.album_id

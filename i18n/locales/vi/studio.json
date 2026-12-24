@@ -93,7 +93,7 @@
     "waitingHeading": "Đang chờ khách hoặc chưa gửi",
     "finishedHeading": "Đã kết thúc",
     "finalize": "Chốt {count} ảnh",
-    "notes": "{count} ghi chú",
+    "notes": "{count} ảnh có ghi chú",
     "notSent": "{count} ảnh, chưa gửi"
   },
   "expiry": {
@@ -181,7 +181,6 @@
     "expiredBanner": "Album đã hết hạn ngày {date}, link khách đã bị khóa. Lựa chọn và ghi chú được giữ đến ngày {purge} rồi tự xóa.",
     "deleteNow": "Xóa album ngay",
     "archivedBanner": "Album đang được lưu trữ: đã ẩn khỏi danh sách đang quản lý, link khách vẫn hoạt động đến hạn.",
-    "results": "Xem kết quả",
     "resultsFinal": "Xem kết quả đã chốt",
     "previousResults": "Xem bộ chốt trước",
     "shareHeading": "Chia sẻ với khách",
