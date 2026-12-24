@@ -28,6 +28,12 @@ test('vi pages declare no language alternates', async ({ request }) => {
   expect(html).not.toContain('hreflang')
 })
 
+test('there is no language switch', async ({ page }) => {
+  await open(page, '/')
+  await expect(page.getByRole('button', { name: /^Ngôn ngữ/ })).toHaveCount(0)
+  await expect(page.getByRole('menu')).toHaveCount(0)
+})
+
 test('browser and cookie preferences do not change the language', async ({ request }) => {
   const response = await request.get('/studio', { headers: { 'accept-language': 'ja', cookie: 'zeno_lang_studio=ja' } })
   expect(await response.text()).toMatch(/<html[^>]*\slang="vi"/)

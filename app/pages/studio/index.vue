@@ -11,8 +11,10 @@ import { publicPage } from '~~/shared/site'
 
 const { locale, localePath } = useAppLocale()
 const { t } = useI18n()
-const studioPage = publicPage('/studio')
-useSeoMeta({ title: studioPage.title, description: studioPage.description, ogTitle: studioPage.title, ogDescription: studioPage.description })
+const { key: pageKey } = publicPage('/studio')
+const pageTitle = () => t(`home.pages.${pageKey}.title`)
+const pageDescription = () => t(`home.pages.${pageKey}.description`)
+useSeoMeta({ title: pageTitle, description: pageDescription, ogTitle: pageTitle, ogDescription: pageDescription })
 
 const store = useStudioStore()
 const route = useRoute()
