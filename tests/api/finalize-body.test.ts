@@ -15,6 +15,16 @@ describe('finalize body', () => {
     expect((await read(null)).expectedCount).toBeUndefined()
   })
 
+  it('passes the confirmed list version through', async () => {
+    expect((await read({ expectedVersion: 3 })).expectedVersion).toBe(3)
+  })
+
+  for (const expectedVersion of [-1, 1.5, '2', null]) {
+    it(`rejects expectedVersion ${JSON.stringify(expectedVersion)}`, async () => {
+      await expect(read({ expectedVersion })).rejects.toMatchObject({ statusCode: 400, data: { code: 'request.invalid' } })
+    })
+  }
+
   for (const expectedCount of [-1, 1.5, '2', null]) {
     it(`rejects expectedCount ${JSON.stringify(expectedCount)}`, async () => {
       await expect(read({ expectedCount })).rejects.toMatchObject({ statusCode: 400, data: { code: 'request.invalid' } })

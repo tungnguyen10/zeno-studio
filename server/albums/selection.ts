@@ -153,7 +153,7 @@ export async function listPhotoNotes(pool: ConnectionPool, access: AlbumAccess):
   })
 }
 
-export interface FinalizeAdjustments { include?: string[]; exclude?: string[]; expectedCount?: number }
+export interface FinalizeAdjustments { include?: string[]; exclude?: string[]; expectedCount?: number; expectedVersion?: number }
 const MAX_ADJUSTED_PHOTOS = 10000
 
 function adjustmentIds(value: unknown): string[] {
@@ -175,14 +175,18 @@ export async function finalizeManagedSelection(pool: ConnectionPool, manager: Al
   return withManagedAlbum(pool, manager, albumId, 'selection.finalize', async (client, session) => {
     const album = await workingAlbum(client, albumId, true)
     if (album.status !== 'PUBLISHED') throw new StudioOperationError('Album không ở trạng thái có thể chốt', 409, 'selection.finalizeBlocked')
-    const customer = await client.query<{ photo_id: string }>(
-      `SELECT s.photo_id FROM selections s JOIN selection_lists l ON l.id = s.list_id
+    // One statement, so the version and the picks come from the same moment. Locking the list instead could
+    // deadlock with a client save, which holds the list while its insert waits on the locked album.
+    const customer = await client.query<{ version: number; photo_id: string | null }>(
+      `SELECT l.version, s.photo_id FROM selection_lists l LEFT JOIN selections s ON s.list_id = l.id
        WHERE l.round_id = $1 AND l.kind = 'shared'`, [album.round_id])
-    const chosen = new Set([...customer.rows.map(row => row.photo_id), ...include])
+    const chosen = new Set([...customer.rows.flatMap(row => row.photo_id ?? []), ...include])
     for (const id of exclude) chosen.delete(id)
     const selected = [...chosen]
-    // The studio confirmed a number; if the client's picks have moved since, nothing may be frozen.
-    if (adjustments.expectedCount !== undefined && adjustments.expectedCount !== selected.length) throw new StudioOperationError('Khách vừa đổi ảnh đã chọn', 409, 'selection.changed')
+    // The studio confirmed a number of picks as they stood; if the client has changed them since, nothing may be
+    // frozen. The version catches a swap that leaves the number alone.
+    const moved = (expected: number | undefined, actual: number) => expected !== undefined && expected !== actual
+    if (moved(adjustments.expectedCount, selected.length) || moved(adjustments.expectedVersion, customer.rows[0]?.version ?? 0)) throw new StudioOperationError('Khách vừa đổi ảnh đã chọn', 409, 'selection.changed')
     if (!canFinalizeSelection(selectionLimit(album), selected.length)) throw new StudioOperationError('Số ảnh chưa đáp ứng giới hạn chốt', 409, 'selection.limitNotMet')
     const owned = await client.query<{ count: number }>(
       'SELECT count(*)::integer AS count FROM photos WHERE album_id = $1 AND id = ANY($2::uuid[])', [albumId, selected])

@@ -21,7 +21,7 @@ import PhotoGallery from './PhotoGallery.vue'
 import PhotoTile from './PhotoTile.vue'
 
 type Photo = { id: string; sourceFileId: string; filename: string; width: number | null; height: number | null; sortOrder: number; selected: boolean; previouslyFinalized: boolean; note?: string | null }
-export type Workspace = { analytics?: AnalyticsIdentity; currentCycle: number; id: string; title: string; status: string; expiresAt: string; archivedAt?: string | null; canFinalize: boolean; hasResults: boolean; previousCount: number; settings: { limitKind: string; limitMin: number | null; limitMax: number | null }; downloadSettings: DownloadSettings; canEditDownloadSettings: boolean; photoCount: number; selectedCount: number; noteCount: number }
+export type Workspace = { analytics?: AnalyticsIdentity; currentCycle: number; selectionVersion: number; id: string; title: string; status: string; expiresAt: string; archivedAt?: string | null; canFinalize: boolean; hasResults: boolean; previousCount: number; settings: { limitKind: string; limitMin: number | null; limitMax: number | null }; downloadSettings: DownloadSettings; canEditDownloadSettings: boolean; photoCount: number; selectedCount: number; noteCount: number }
 const props = withDefaults(defineProps<{ apiRoot: string; backTo: string; backLabel?: string; resultsTo: string; canPublish?: boolean; canShare?: boolean; manageItems?: ReadonlyArray<AlbumActionItem> }>(), { backLabel: undefined, canPublish: false, canShare: false, manageItems: () => [] })
 const emit = defineEmits<{ loaded: [workspace: Workspace]; manage: [key: string] }>()
 const workspace = ref<Workspace | null>(null)
@@ -128,6 +128,21 @@ async function load() {
   finally { loading.value = false }
 }
 
+// After the client changed their picks, the studio's own additions and removals still stand, less the
+// ones the client has since made too: a photo they picked needs no adding, one they dropped no leaving out.
+async function restoreAdjustments(include: Set<string>, exclude: Set<string>) {
+  if (!include.size && !exclude.size) return
+  const picked = new Set<string>()
+  let cursor: string | null = null
+  do {
+    const page: PhotoPageResponse<Photo> = await $fetch<PhotoPageResponse<Photo>>(`${props.apiRoot}/photos`, { query: { limit: 200, filter: 'selected', ...(cursor ? { cursor } : {}) } })
+    for (const photo of page.items) picked.add(photo.id)
+    cursor = page.nextCursor
+  } while (cursor)
+  included.value = new Set([...include].filter(id => !picked.has(id)))
+  excluded.value = new Set([...exclude].filter(id => picked.has(id)))
+}
+
 function retry() {
   loading.value = true
   void load()
@@ -179,7 +194,7 @@ async function finalize() {
   trackAnalyticsEvent({ name: 'selection_finalize_submitted', ...context })
   let committed = false
   try {
-    const result = await $fetch<{ versionNumber: number; count: number; cycle: number }>(`${props.apiRoot}/finalize`, { method: 'POST', body: { include: [...included.value], exclude: [...excluded.value], expectedCount: chosenCount.value } })
+    const result = await $fetch<{ versionNumber: number; count: number; cycle: number }>(`${props.apiRoot}/finalize`, { method: 'POST', body: { include: [...included.value], exclude: [...excluded.value], expectedCount: chosenCount.value, expectedVersion: workspace.value.selectionVersion } })
     committed = true
     trackAnalyticsEvent({ name: 'selection_finalized', ...context, surface: context.actor_type, cycle: result.cycle, version_number: result.versionNumber, selection_count: result.count, event_id: `selection_finalized:${context.analytics?.albumId}:${result.versionNumber}` })
     await load()
@@ -187,9 +202,15 @@ async function finalize() {
   } catch (cause) {
     if (!committed) trackAnalyticsEvent({ name: 'selection_finalize_failed', ...context, ...normalizeAnalyticsError(cause) })
     const changed = errorCodeOf(cause) === 'selection.changed'
-    // The reload clears the page's error, so it comes before the message.
-    if (changed) await load()
-    error.value = { cause, action: 'finalize' }
+    let failure: Failure = { cause, action: 'finalize' }
+    if (changed) {
+      const include = included.value
+      const exclude = excluded.value
+      await load()
+      await restoreAdjustments(include, exclude).catch(cause => { failure = { cause, action: 'loadAlbum' } })
+    }
+    // The reload clears the page's error, so the message comes after it.
+    error.value = failure
     // Finalizing starts from the bottom of a phone; the reason is at the top.
     if (changed) window.scrollTo(0, 0)
   }

@@ -227,20 +227,24 @@ for (const scenario of [
 }
 
 async function openPublished(page: Page, over: { limit?: Record<string, unknown>; finalize?: () => { status: number; body: unknown }; guest?: boolean } = {}) {
-  const state = { finalized: [] as unknown[], loads: 0, changed: false, expired: false }
+  const state = { finalized: [] as unknown[], loads: 0, changed: false, expired: false, version: 7, picks: null as Set<string> | null }
+  const picked = () => photos.map(photo => ({ ...photo, selected: state.picks ? state.picks.has(photo.id) : photo.selected }))
   const root = over.guest ? `/api/guest/albums/${albumId}` : `/api/studio/${studioId}/albums/${albumId}`
   await page.route('https://drive.google.com/thumbnail**', route => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg }))
   await page.route(`**${root}`, route => {
     state.loads++
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
       id: albumId, title: 'Mochi', status: 'PUBLISHED', expiresAt: state.expired ? '2020-01-01T00:00:00Z' : '2030-01-01T00:00:00Z', canFinalize: !state.expired, hasResults: false, previousCount: 0,
-      settings: over.limit ?? { limitKind: 'maximum', limitMin: null, limitMax: 20 }, photoCount: photos.length, selectedCount: state.expired ? 0 : state.changed ? 5 : 4, noteCount: 0,
+      settings: over.limit ?? { limitKind: 'maximum', limitMin: null, limitMax: 20 }, photoCount: photos.length, selectedCount: state.expired ? 0 : state.picks?.size ?? (state.changed ? 5 : 4), noteCount: 0, selectionVersion: state.version,
     }) })
   })
   await page.route(`**${root}/photos?*`, route => {
-    const onlySelected = new URL(route.request().url()).searchParams.get('filter') === 'selected'
-    const items = onlySelected ? photos.filter(photo => photo.selected) : photos
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items, nextCursor: null, total: photos.length, selectedCount: 4 }) })
+    const params = new URL(route.request().url()).searchParams
+    const matching = params.get('filter') === 'selected' ? picked().filter(photo => photo.selected) : picked()
+    // The largest page is what reading every pick asks for; answer it in pieces so the cursor is followed.
+    const size = params.get('limit') === '200' ? 2 : matching.length
+    const start = Number(params.get('cursor') ?? 0)
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: matching.slice(start, start + size), nextCursor: start + size < matching.length ? String(start + size) : null, total: photos.length, selectedCount: state.picks?.size ?? 4 }) })
   })
   await page.route(`**${root}/finalize`, route => {
     state.finalized.push(route.request().postDataJSON())
@@ -298,7 +302,7 @@ test.describe('confirming before finalizing', () => {
     release()
     await expect(page.getByText('Đã chốt phiên bản 1.')).toBeVisible()
     await expect(dialog(page)).toBeHidden()
-    expect(state.finalized).toEqual([{ include: [], exclude: [], expectedCount: 4 }])
+    expect(state.finalized).toEqual([{ include: [], exclude: [], expectedCount: 4, expectedVersion: 7 }])
   })
 
   test('when the client changed the picks, closes, reloads and says why', async ({ page }) => {
@@ -309,6 +313,30 @@ test.describe('confirming before finalizing', () => {
     await expect(dialog(page)).toBeHidden()
     await expect(page.getByRole('button', { name: 'Chốt 5 ảnh' })).toBeVisible()
     expect(state.loads).toBe(2)
+  })
+
+  test('keeps the studio’s own adjustments across that reload, matched against the new picks', async ({ page }) => {
+    const id = (index: number) => photos[index]!.id
+    let refused = false
+    const state = await openPublished(page, { finalize: () => {
+      if (refused) return { status: 200, body: { versionNumber: 1, count: 5, cycle: 1 } }
+      refused = true
+      // The client picks 1 and 4 themselves, and drops 3.
+      state.picks = new Set([0, 1, 4, 6, 9].map(id))
+      state.version = 9
+      return { status: 409, body: { data: { code: 'selection.changed' } } }
+    } })
+    await page.getByRole('button', { name: `Tất cả ${photos.length}` }).click()
+    for (const index of [0, 3, 1, 2]) await page.getByRole('button', { name: `Chốt ${photos[index]!.filename}` }).click()
+    await trigger(page).click()
+    await dialog(page).getByRole('button', { name: 'Chốt 4 ảnh' }).click()
+    await expect(page.getByRole('alert')).toBeVisible()
+    await expect(dialog(page)).toBeHidden()
+    // 5 picks, still without 0 and still with 2.
+    await page.getByRole('button', { name: 'Chốt 5 ảnh' }).click()
+    await dialog(page).getByRole('button', { name: 'Chốt 5 ảnh' }).click()
+    await expect.poll(() => state.finalized.length).toBe(2)
+    expect(state.finalized[1]).toEqual({ include: [id(2)], exclude: [id(0)], expectedCount: 5, expectedVersion: 9 })
   })
 
   test('names the broken limit and cannot be confirmed', async ({ page }) => {

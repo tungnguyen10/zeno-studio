@@ -120,7 +120,7 @@ describe('selection workflow', () => {
     const access = (await resolveAlbumAccess(pool, (await joinAlbum(pool, (await resolveAlbumAccess(pool, customerToken))!)).token))!
     const photos = (await listAlbumPhotos(pool, access)).items
     for (let index = 0; index < picks; index++) await setPhotoSelection(pool, access, photos[index]!.id, true, index)
-    return { studio, album, photos }
+    return { studio, album, access, photos }
   }
 
   it('finalizing with the confirmed count freezes that set', async () => {
@@ -142,6 +142,18 @@ describe('selection workflow', () => {
       versions: (await client.query('SELECT id FROM selection_versions WHERE album_id = $1', [album.id])).rows,
     }))
     expect(state).toEqual({ album: [{ status: 'PUBLISHED' }], rounds: [{ status: 'OPEN' }], versions: [] })
+  })
+
+  it('finalizing is refused when the client swapped a pick, though the count is the same', async () => {
+    const { studio, album, access, photos } = await pickedAlbum('swap-owner', 3)
+    const { selectionVersion } = await getStudioAlbumWorkspace(pool, studio.id, 'swap-owner', album.id)
+    await setPhotoSelection(pool, access, photos[0]!.id, false, selectionVersion)
+    await setPhotoSelection(pool, access, photos[3]!.id, true, selectionVersion + 1)
+    await expect(finalizeStudioSelection(pool, studio.id, 'swap-owner', album.id, { expectedCount: 3, expectedVersion: selectionVersion }))
+      .rejects.toMatchObject({ statusCode: 409, code: 'selection.changed' })
+    const fresh = await getStudioAlbumWorkspace(pool, studio.id, 'swap-owner', album.id)
+    expect(fresh).toMatchObject({ status: 'PUBLISHED', hasResults: false, selectionVersion: selectionVersion + 2 })
+    expect(await finalizeStudioSelection(pool, studio.id, 'swap-owner', album.id, { expectedCount: 3, expectedVersion: fresh.selectionVersion })).toMatchObject({ count: 3 })
   })
 
   it('finalizing without a confirmed count works as before', async () => {
