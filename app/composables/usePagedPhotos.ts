@@ -54,6 +54,27 @@ export function usePagedPhotos<T extends { id: string }>(fetchPage: PhotoPageFet
     return loadMore()
   }
 
+  /** Adds photos that joined the filter after their page was read, without dropping those that have left it. */
+  async function merge(wanted: string[], order: (a: T, b: T) => number): Promise<void> {
+    const run = generation
+    const missing = new Set(wanted.filter(id => !ids.has(id)))
+    const found: T[] = []
+    let cursor: string | undefined
+    while (missing.size) {
+      const page = await fetchPage({ cursor, filter: filter.value, limit: pageSize })
+      if (run !== generation) return
+      for (const item of page.items) if (missing.delete(item.id) && !ids.has(item.id)) found.push(item)
+      total.value = page.total
+      selectedCount.value = page.selectedCount
+      if (!page.nextCursor) break
+      cursor = page.nextCursor
+    }
+    // A page read meanwhile may have brought one of them.
+    const fresh = found.filter(item => !ids.has(item.id))
+    for (const item of fresh) ids.add(item.id)
+    if (fresh.length) items.value = items.value.concat(fresh).sort(order)
+  }
+
   function update(id: string, change: (item: T) => T): void {
     const index = items.value.findIndex(item => item.id === id)
     if (index < 0) return
@@ -61,5 +82,5 @@ export function usePagedPhotos<T extends { id: string }>(fetchPage: PhotoPageFet
     triggerRef(items)
   }
 
-  return { items, filter, total, selectedCount, loading, error, started, hasMore, loadMore, reset, update }
+  return { items, filter, total, selectedCount, loading, error, started, hasMore, loadMore, reset, merge, update }
 }

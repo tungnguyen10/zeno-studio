@@ -18,6 +18,8 @@ import GalleryHeader from '~/components/album/GalleryHeader.vue'
 import DownloadSheet from '~/components/album/DownloadSheet.vue'
 import PhotoNotePanel from '~/components/album/PhotoNotePanel.vue'
 import PhotoFilmstrip from '~/components/album/PhotoFilmstrip.vue'
+import PicksList from '~/components/album/PicksList.vue'
+import FinishSheet from '~/components/album/FinishSheet.vue'
 import InAppBrowserNotice from '~/components/album/InAppBrowserNotice.vue'
 import { buildAndroidIntentUrl, detectInAppBrowser, type InAppBrowser } from '~/lib/in-app-browser'
 import { useAlbumDownload, type DownloadMode } from '~/composables/useAlbumDownload'
@@ -77,19 +79,24 @@ const noteDraft = useNoteDraft({
 const { text: noteText, state: noteState, conflict: noteConflict, dirty: noteDirty, needsAttention: noteNeedsAttention, restoring: noteRestoring } = noteDraft
 const noteOpen = ref(false)
 const layout = useGalleryLayout('zeno-gallery-layout', 'auto')
-// Photos of this participant known to carry a note; the server shows one only while its photo is chosen.
-const notedIds = ref(new Set<string>())
+// This participant's notes by photo, as far as they are known. The server lists one only while its photo is chosen.
+const noteBodies = ref(new Map<string, string>())
+const notesFailed = ref(false)
+// Notes settled on this screen, by order: a list asked for earlier must not put the older text back.
+const noteEdits = new Map<string, number>()
+let noteEditCount = 0
 // Size of the studio's final set, as last answered; the overview counts it only when downloads are allowed.
 const finalSetSize = ref<number | null>(null)
 // The download sheet falls back to basket mode by itself; this is set only when the customer asked for it.
 const basketChosen = ref(false)
-const paged = usePagedPhotos<Photo>(async (params) => {
+async function fetchPhotos(params: { cursor?: string; filter: PhotoFilter; limit: number }) {
   const page = await $fetch<PhotoPageResponse<Photo>>(`${root}/photos`, { query: { limit: params.limit, filter: params.filter, ...(params.cursor ? { cursor: params.cursor } : {}) } })
   if (params.filter === 'final') finalSetSize.value = page.selectedCount
   return page
-})
+}
+const paged = usePagedPhotos<Photo>(fetchPhotos)
 const filter = computed(() => paged.filter.value)
-// The tab asked for last. The picks are shown only after the pending saves, so another tab may be asked for meanwhile.
+// The tab asked for last; loading the wall again keeps it.
 let requestedTab: PhotoFilter = 'all'
 const busy = ref(false)
 const loading = ref(true)
@@ -125,6 +132,8 @@ const pendingSelections = ref(0)
 const pendingSelects = new Map<string, Promise<void>>()
 // Photos whose unselect waits for their note; further heart presses are ignored until it ends.
 const heldHearts = reactive(new Set<string>())
+// Saves queued per photo: the answer to an earlier one must not undo what a later one asked for.
+const queuedToggles = new Map<string, number>()
 const heartPop = ref(false)
 const poppedId = ref<string | null>(null)
 // The dock explains the limit for a few seconds after a heart it refused.
@@ -141,6 +150,20 @@ const inAppNoticeVisible = ref(false)
 const inAppContinueKey = `zeno:inapp-continue:${albumId}`
 let intentTimer: ReturnType<typeof setTimeout> | undefined
 
+// "Your picks" covers the wall, which keeps its place underneath. It owns one history entry, like the viewer.
+const picks = usePagedPhotos<Photo>(fetchPhotos)
+const picksOpen = ref(false)
+// False while the pending saves are waited for, so that the server's list includes them.
+const picksReady = ref(false)
+const picksCycle = ref(0)
+const finishOpen = ref(false)
+let picksRun = 0
+// Picks already accounted for in the list on screen.
+let picksKnown: Set<string> | null = null
+let picksBackPending = false
+let picksOpener: HTMLElement | null = null
+const picksTab = ref<HTMLButtonElement | null>(null)
+
 useSeoMeta({ title: () => overview.value ? `${overview.value.title} — Zeno Studio` : 'Album — Zeno Studio' })
 const visiblePhotos = computed(() => paged.items.value)
 const selectedSet = computed(() => new Set(selectedIds.value))
@@ -154,11 +177,18 @@ const downloadSelectedCount = computed(() => {
   if (!download?.canSelected) return 0
   return overview.value?.status === 'PUBLISHED' && selectionLoaded.value ? selectedIds.value.length : download.selectedCount
 })
-const focusIndex = computed(() => focusPhoto.value ? visiblePhotos.value.findIndex(photo => photo.id === focusPhoto.value!.id) : -1)
+// The viewer walks the list it was opened from.
+const viewed = computed(() => picksOpen.value ? picks : paged)
+const viewerPhotos = computed(() => viewed.value.items.value)
+const focusIndex = computed(() => focusPhoto.value ? viewerPhotos.value.findIndex(photo => photo.id === focusPhoto.value!.id) : -1)
 // How many photos the wall on screen holds: the server's `total` is always the whole album.
-const wallTotal = computed(() => Math.max(filter.value === 'selected' || filter.value === 'final' ? paged.selectedCount.value : paged.total.value, visiblePhotos.value.length))
+const wallTotal = computed(() => Math.max(filter.value === 'final' ? paged.selectedCount.value : paged.total.value, visiblePhotos.value.length))
+const viewerTotal = computed(() => {
+  if (!picksOpen.value) return wallTotal.value
+  return picks.hasMore.value ? Math.max(selectedIds.value.length, viewerPhotos.value.length) : viewerPhotos.value.length
+})
 const hasPrev = computed(() => focusIndex.value > 0)
-const hasNext = computed(() => focusIndex.value >= 0 && (focusIndex.value < visiblePhotos.value.length - 1 || paged.hasMore.value))
+const hasNext = computed(() => focusIndex.value >= 0 && (focusIndex.value < viewerPhotos.value.length - 1 || viewed.value.hasMore.value))
 // Text that is unsaved or being sent keeps the note on screen, unless an unselect is waiting for it.
 const noteUnsettled = computed(() => noteNeedsAttention.value || (noteDirty.value && noteState.value === 'saving' && !heldHearts.has(noteDraft.photoId.value ?? '')))
 const showNote = computed(() => focusSelected.value || noteUnsettled.value)
@@ -213,8 +243,8 @@ const limitMessage = computed<Message>(() => maxSelected.value === null
   ? { key: 'gallery.limit.reached.unlimited' }
   : { key: 'gallery.dock.full', params: { count: maxSelected.value } })
 function explainLimit() {
-  // The open photo covers the dock, so the viewer's own status line says it.
-  if (focusPhoto.value) { status.value = limitMessage.value; return }
+  // The open photo and the picks cover the dock, so their own status line says it.
+  if (focusPhoto.value || picksOpen.value) { status.value = limitMessage.value; return }
   limitHit.value = true
   clearTimeout(limitTimer)
   limitTimer = setTimeout(() => { limitHit.value = false }, 4000)
@@ -249,11 +279,11 @@ const covers = computed(() => selectedIds.value.slice(-3).map(id => ({ id, src: 
 // Kept apart from the wall's: a strip image is another size and may fail on its own.
 const stripFailed = ref(new Set<string>())
 // Getters: with thousands of photos, only the thumbnails on screen are worked out, and a heart does not rebuild the list.
-const stripItems = computed(() => visiblePhotos.value.map(photo => ({
+const stripItems = computed(() => viewerPhotos.value.map(photo => ({
   id: photo.id,
   filename: photo.filename,
   get src() { return stripFailed.value.has(photo.id) ? `${root}/photos/${photo.id}/image?variant=thumbnail` : smallSrc(photo.id, photo) },
-  get selected() { return filter.value === 'final' || selectedSet.value.has(photo.id) },
+  get selected() { return (!picksOpen.value && filter.value === 'final') || selectedSet.value.has(photo.id) },
 })))
 
 function showTab(next: PhotoFilter) {
@@ -264,11 +294,65 @@ function scrollToWall() {
   const top = wallTop.value?.getBoundingClientRect().top ?? 0
   if (top < 0) window.scrollTo({ top: window.scrollY + top })
 }
-// Waits for the hearts still being saved, so that the server's list of picks includes them.
-function showPicks() {
-  scrollToWall()
-  requestedTab = 'selected'
-  void selectionQueue.then(() => { if (requestedTab === 'selected') showTab('selected') })
+async function showPicks() {
+  if (picksOpen.value || !overview.value) return
+  const run = ++picksRun
+  picksOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  picksBackPending = false
+  // A reload while the picks were open leaves their entry behind; reuse it.
+  if (!history.state?.zenoPicks) history.pushState({ ...history.state, zenoPicks: true }, '')
+  picksCycle.value = overview.value.currentCycle
+  picksReady.value = false
+  picksOpen.value = true
+  void loadNotes()
+  await selectionQueue
+  if (run !== picksRun) return
+  picksKnown = selectionSeen.value ? new Set(selectedIds.value) : null
+  const loaded = picks.reset('selected')
+  picksReady.value = true
+  await loaded
+}
+function closePicks() {
+  if (!picksOpen.value || picksBackPending) return
+  if (!history.state?.zenoPicks) return hidePicks()
+  picksBackPending = true
+  history.back()
+}
+function hidePicks() {
+  picksRun++
+  picksOpen.value = false
+  finishOpen.value = false
+  // The dock's button may have gone with the last pick.
+  void nextTick(() => (picksOpener?.isConnected ? picksOpener : picksTab.value)?.focus({ preventScroll: true }))
+}
+const removedPicks = computed(() => new Set(selectionSeen.value && !picksExpired.value
+  ? picks.items.value.filter(photo => !selectedSet.value.has(photo.id)).map(photo => photo.id)
+  : []))
+// The studio finalized or started a new round: nothing on this screen may change anything now.
+const picksExpired = computed(() => picksOpen.value && !!overview.value && (overview.value.status !== 'PUBLISHED' || overview.value.currentCycle !== picksCycle.value))
+const picksCount = computed(() => {
+  const count = selectedIds.value.length
+  if (!count) return t('gallery.dock.empty')
+  return maxSelected.value === null ? say('gallery.dock.chosen', { count }) : say('gallery.dock.chosenOf', { count, max: maxSelected.value })
+})
+const unmetLimit = computed(() => {
+  const settings = overview.value?.settings
+  if (!settings) return null
+  const count = selectedIds.value.length
+  const exact = settings.limitMax ?? settings.limitMin
+  if (settings.limitKind === 'exact') return exact !== null && count !== exact ? { kind: 'exact' as const, count: exact } : null
+  const minimum = settings.limitKind === 'minimum' ? settings.limitMin ?? settings.limitMax : settings.limitKind === 'range' ? settings.limitMin : null
+  return minimum !== null && count < minimum ? { kind: 'minimum' as const, count: minimum } : null
+})
+function pickSrc(photo: Photo) {
+  return thumbnailState.value[photo.id] === 'failed' ? null : thumbnailSrc(photo, 'masonry')
+}
+// The sheet opens over the viewer, with the same editor as everywhere else.
+let noteWanted = false
+function editPickNote(photo: Photo) {
+  noteWanted = true
+  openPhoto(photo)
+  showNoteSheet()
 }
 function showAll() {
   scrollToWall()
@@ -289,10 +373,23 @@ function startTab(): PhotoFilter {
 async function loadNotes() {
   if (!overview.value?.joined || overview.value.status !== 'PUBLISHED') return
   const cycle = overview.value.currentCycle
+  const asked = noteEditCount
   try {
-    const result = await $fetch<{ notes: { photoId: string }[] }>(`${root}/notes`, { timeout: NOTE_WAIT_TIMEOUT, retry: 0 })
-    if (overview.value?.currentCycle === cycle) notedIds.value = new Set(result.notes.map(note => note.photoId))
-  } catch { status.value = NOTES_NOT_LOADED }
+    const result = await $fetch<{ notes: { photoId: string; body: string }[] }>(`${root}/notes`, { timeout: NOTE_WAIT_TIMEOUT, retry: 0 })
+    if (overview.value?.currentCycle !== cycle) return
+    const next = new Map(result.notes.map(note => [note.photoId, note.body]))
+    for (const [id, body] of noteBodies.value) {
+      // Kept for Undo: the server holds a removed photo's note without listing it.
+      const unlisted = !next.has(id) && !selectedSet.value.has(id)
+      if (unlisted || (noteEdits.get(id) ?? 0) > asked) next.set(id, body)
+    }
+    for (const [id, at] of noteEdits) if (at > asked && !noteBodies.value.has(id)) next.delete(id)
+    noteBodies.value = next
+    notesFailed.value = false
+  } catch {
+    notesFailed.value = true
+    status.value = NOTES_NOT_LOADED
+  }
 }
 
 async function loadSelection() {
@@ -324,7 +421,8 @@ async function refreshAlbumState() {
       requestedTab = startTab()
       finalSetSize.value = null
     }
-    notedIds.value = new Set()
+    noteBodies.value = new Map()
+    noteEdits.clear()
     selectionSeen.value = false
     selectionLoaded.value = false
     selectionVersion.value = 0
@@ -431,6 +529,7 @@ function toggle(photo: Photo) {
   poppedId.value = wanted && !overLimit ? photo.id : null
   if (noteFirst) heldHearts.add(photo.id)
   pendingSelections.value++
+  queuedToggles.set(photo.id, (queuedToggles.get(photo.id) ?? 0) + 1)
   const job: Promise<void> = selectionQueue.then(async () => {
     // Another open photo means this note was already saved on the way there.
     if (noteFirst && noteDraft.photoId.value === photo.id && !await noteDraft.flush()) {
@@ -441,6 +540,9 @@ function toggle(photo: Photo) {
     await saveSelection(photo.id, wanted, cycle)
   }).finally(() => {
     pendingSelections.value--
+    queuedToggles.set(photo.id, queuedToggles.get(photo.id)! - 1)
+    // A note that was not listed while its photo was unchosen.
+    if (wanted && picksOpen.value && !noteBodies.value.has(photo.id)) void loadNotes()
     if (noteFirst) heldHearts.delete(photo.id)
     if (pendingSelects.get(photo.id) === job) pendingSelects.delete(photo.id)
   })
@@ -487,7 +589,7 @@ async function saveSelection(photoId: string, wanted: boolean, queuedCycle: numb
       }
       if (overview.value?.currentCycle !== result.cycle) return
       selectionVersion.value = result.version
-      setSelected(photoId, result.selected)
+      if (queuedToggles.get(photoId) === 1) setSelected(photoId, result.selected)
       return
     }
     trackAnalyticsEvent({ name: 'guest_selection_save_rejected', ...context, cycle: result.cycle, attempt_id, outcome: result.status })
@@ -501,7 +603,9 @@ async function saveSelection(photoId: string, wanted: boolean, queuedCycle: numb
   }
   selectionLoaded.value = false
   try { await loadSelection() }
-  catch { status.value = SYNC_LOST }
+  catch { status.value = SYNC_LOST; return }
+  // Another device may have filled the limit: the version conflict alone would not say why the photo stays out.
+  if (wanted && !selectedSet.value.has(photoId) && maxSelected.value !== null && selectedIds.value.length >= maxSelected.value) explainLimit()
 }
 
 function likeFocusPhoto() {
@@ -589,7 +693,17 @@ function handlePopState() {
   if (location.pathname !== albumPath) return
   // Vue Router scrolls next, to the position stored on this entry or else to the top. The gallery has not changed, so store where it is.
   history.replaceState({ ...history.state, scroll: { left: window.scrollX, top: window.scrollY } }, '')
-  if (!focusPhoto.value || history.state?.zenoViewer) return
+  if (!focusPhoto.value) {
+    picksBackPending = false
+    if (!picksOpen.value || history.state?.zenoPicks) return
+    // Back puts the finish sheet away first.
+    if (finishOpen.value) {
+      history.pushState({ ...history.state, zenoPicks: true }, '')
+      finishOpen.value = false
+    } else hidePicks()
+    return
+  }
+  if (history.state?.zenoViewer) return
   // The original preview sits above the viewer, so Back closes only that.
   if (previewUrl.value) {
     closePreview()
@@ -613,9 +727,13 @@ function handlePopState() {
 function hideViewer() {
   noteDraft.close()
   focusPhoto.value = null
+  noteWanted = false
   cancelPreloads()
-  returnFocus?.focus({ preventScroll: true })
+  // After the render: the picks underneath take no focus while the viewer covers them.
+  const opener = returnFocus
   returnFocus = null
+  // A photo taken out of the picks has no button to go back to.
+  void nextTick(() => (opener?.isConnected ? opener : picksOpen.value ? document.getElementById('picks-heading') : null)?.focus({ preventScroll: true }))
   if (photosOutdated) {
     photosOutdated = false
     void loadPhotos()
@@ -623,7 +741,7 @@ function hideViewer() {
   if (reviewAfterClose) {
     reviewAfterClose = false
     // After Vue Router has restored the wall's scroll position, which would otherwise undo the move.
-    requestAnimationFrame(showPicks)
+    requestAnimationFrame(() => { void showPicks() })
   }
 }
 
@@ -633,11 +751,12 @@ async function step(delta: 1 | -1) {
   navigating = true
   try {
     const index = focusIndex.value
-    let target = visiblePhotos.value[index + delta]
-    if (!target && delta === 1 && paged.hasMore.value) {
-      if (paged.loading.value) await new Promise<void>(resolve => { const stop = watch(paged.loading, value => { if (!value) { stop(); resolve() } }) })
-      else await paged.loadMore()
-      target = visiblePhotos.value[index + 1]
+    let target = viewerPhotos.value[index + delta]
+    const source = viewed.value
+    if (!target && delta === 1 && source.hasMore.value) {
+      if (source.loading.value) await new Promise<void>(resolve => { const stop = watch(source.loading, value => { if (!value) { stop(); resolve() } }) })
+      else await source.loadMore()
+      target = viewerPhotos.value[index + 1]
     }
     if (target) await moveTo(target, delta)
   } finally { navigating = false }
@@ -651,8 +770,8 @@ async function moveTo(target: Photo, direction: 1 | -1) {
 }
 
 async function openFromStrip(id: string) {
-  const index = visiblePhotos.value.findIndex(photo => photo.id === id)
-  const target = visiblePhotos.value[index]
+  const index = viewerPhotos.value.findIndex(photo => photo.id === id)
+  const target = viewerPhotos.value[index]
   if (navigating || !target || !focusPhoto.value || id === focusPhoto.value.id) return
   navigating = true
   try { await moveTo(target, index < focusIndex.value ? -1 : 1) }
@@ -694,7 +813,7 @@ function cancelPreloads(keepId?: string) {
 }
 
 function preloadNext() {
-  const photo = visiblePhotos.value[focusIndex.value + navigationDirection]
+  const photo = viewerPhotos.value[focusIndex.value + navigationDirection]
   cancelPreloads(photo?.id)
   if (!photo || preloaded.has(photo.id) || focusWidthLimit.value <= 1280) return
   const image = new Image()
@@ -740,7 +859,12 @@ function onStageTouchEnd(event: TouchEvent) {
 
 function handleFocusKey(event: KeyboardEvent) {
   // Safari ends composition before the keydown that closed it; 229 still marks that key as the IME's.
-  if (event.isComposing || event.keyCode === 229 || !focusPhoto.value || downloadSheetOpen.value) return
+  if (event.isComposing || event.keyCode === 229 || downloadSheetOpen.value) return
+  if (!focusPhoto.value) {
+    // An open dialog takes Escape for itself.
+    if (event.key === 'Escape' && picksOpen.value && !finishOpen.value) closePicks()
+    return
+  }
   if (event.key === 'Escape') {
     if (previewUrl.value) closePreview()
     else if (sheetUp.value) closeNoteSheet()
@@ -759,21 +883,41 @@ watch(stageEl, element => {
   stageObserver.observe(element)
 })
 
-watch(() => paged.items.value, items => { for (const photo of items) knownPhotos.set(photo.id, photo) })
+watch([() => paged.items.value, () => picks.items.value], lists => { for (const items of lists) for (const photo of items) knownPhotos.set(photo.id, photo) })
+// Picks made on another device after the list was read are fetched in, keeping the rows already on screen.
+watch([selectedIds, pendingSelections], () => {
+  if (!picksOpen.value || !picksReady.value || !selectionSeen.value || pendingSelections.value) return
+  const known = picksKnown ?? new Set<string>()
+  const added = selectedIds.value.filter(id => !known.has(id))
+  picksKnown = new Set([...known, ...added])
+  if (added.length) void picks.merge(added, (a, b) => a.sortOrder - b.sortOrder).catch(() => { status.value = SYNC_LOST })
+})
+watch([picksExpired, focusPhoto, finishOpen], ([expired, photo, finishing]) => {
+  // An open note or message keeps its text on screen until the customer leaves it.
+  if (!expired || photo || finishing) return
+  status.value = { key: overview.value?.status === 'PUBLISHED' ? 'gallery.picks.changed' : 'gallery.picks.finalized' }
+  closePicks()
+})
+watch(noteState, state => {
+  if (!noteWanted || state === 'loading') return
+  noteWanted = false
+  void nextTick(() => document.getElementById('focus-note-heading')?.focus({ preventScroll: true }))
+})
 // Other photos to download are picked from the whole album.
 watch(pickingOthers, picking => { if (picking && finalView.value) showTab('all') })
 // The viewer is where notes change; a settled draft says whether its photo has one.
 watch([noteDraft.photoId, noteState, noteDirty], ([id, state, dirty]) => {
   if (!id || dirty || (state !== 'idle' && state !== 'saved')) return
-  const has = !!noteText.value.trim()
-  if (has === notedIds.value.has(id)) return
-  const next = new Set(notedIds.value)
-  if (has) next.add(id)
+  const body = noteText.value.trim() ? noteText.value : ''
+  if (body === (noteBodies.value.get(id) ?? '')) return
+  noteEdits.set(id, ++noteEditCount)
+  const next = new Map(noteBodies.value)
+  if (body) next.set(id, body)
   else next.delete(id)
-  notedIds.value = next
+  noteBodies.value = next
 })
 
-watch(() => !!focusPhoto.value, open => { if (import.meta.client) document.documentElement.style.overflow = open ? 'hidden' : '' })
+watch(() => !!focusPhoto.value || picksOpen.value, open => { if (import.meta.client) document.documentElement.style.overflow = open ? 'hidden' : '' })
 watch(focusSelected, selected => { if (!selected && !noteNeedsAttention.value) noteOpen.value = false })
 watch(noteNeedsAttention, needed => { if (needed) noteOpen.value = true })
 watch(() => overview.value?.currentCycle, () => { if (focusPhoto.value && !noteDirty.value) openNote(focusPhoto.value.id) })
@@ -790,7 +934,7 @@ watch([selectedIds, selectionLoaded, () => overview.value?.download, () => overv
 
 watch([() => focusPhoto.value?.id ?? null, () => !!overview.value?.download?.canSingle], ([id, allowed]) => focusSingle(id, allowed))
 
-watch(focusIndex, index => { if (index >= 0 && index >= visiblePhotos.value.length - 3 && paged.hasMore.value && !paged.loading.value) void paged.loadMore() })
+watch(focusIndex, index => { if (index >= 0 && index >= viewerPhotos.value.length - 3 && viewed.value.hasMore.value && !viewed.value.loading.value) void viewed.value.loadMore() })
 
 watch(status, message => {
   clearTimeout(statusTimer)
@@ -926,8 +1070,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="min-h-dvh bg-canvas text-ink">
-    <GalleryHeader :downloadable="headerDownload" @download="showDownloadSheet" />
-    <main :class="!dockVisible ? 'pb-24' : downloadBasket.size ? 'pb-[calc(15rem+env(safe-area-inset-bottom))]' : 'pb-[calc(11rem+env(safe-area-inset-bottom))]'">
+    <GalleryHeader :inert="picksOpen" :downloadable="headerDownload" @download="showDownloadSheet" />
+    <main :inert="picksOpen" :class="!dockVisible ? 'pb-24' : downloadBasket.size ? 'pb-[calc(15rem+env(safe-area-inset-bottom))]' : 'pb-[calc(11rem+env(safe-area-inset-bottom))]'">
       <div v-if="inAppGate && inAppNoticeVisible" class="px-4 pt-3 sm:px-8">
         <InAppBrowserNotice :app="inAppGate.app" :platform="inAppGate.platform" :link="inAppGate.link" @continue="continueInApp" @retry="openInBrowser" />
       </div>
@@ -973,7 +1117,7 @@ onBeforeUnmount(() => {
             <div role="group" :aria-label="t('gallery.tabs.label')" class="flex min-w-0 gap-4 min-[360px]:gap-[1.375rem]">
               <button v-if="finalView" type="button" class="focus-ring min-h-[2.875rem] border-b-[3px] text-[0.9375rem] leading-tight tabular-nums" :class="filter === 'final' ? 'border-brand font-bold' : 'border-transparent font-semibold text-muted'" :aria-pressed="filter === 'final'" @click="showFinalSet">{{ finalCount === null ? t('gallery.tabs.finalUncounted') : say('gallery.tabs.final', { count: finalCount }) }}</button>
               <button type="button" class="focus-ring min-h-[2.875rem] border-b-[3px] text-[0.9375rem] leading-tight" :class="filter === 'all' ? 'border-brand font-bold' : 'border-transparent font-semibold text-muted'" :aria-pressed="filter === 'all'" @click="showAll">{{ t('gallery.tabs.all') }}</button>
-              <button v-if="!finalView" type="button" class="focus-ring min-h-[2.875rem] border-b-[3px] text-[0.9375rem] leading-tight tabular-nums" :class="filter === 'selected' ? 'border-brand font-bold' : 'border-transparent font-semibold text-muted'" :aria-pressed="filter === 'selected'" :disabled="!overview.joined" @click="showPicks">{{ say('gallery.tabs.picks', { count: selectedIds.length }) }}</button>
+              <button v-if="!finalView" ref="picksTab" type="button" class="focus-ring min-h-[2.875rem] border-b-[3px] border-transparent text-[0.9375rem] font-semibold leading-tight text-muted tabular-nums" :disabled="!overview.joined" @click="showPicks">{{ say('gallery.tabs.picks', { count: selectedIds.length }) }}</button>
             </div>
             <GalleryLayoutSwitch v-model="layout" compact class="shrink-0" @changed="next => trackAnalyticsEvent({ name: 'gallery_view_changed', analytics: overview?.analytics, cycle: overview?.currentCycle, actor_type: 'customer', screen_name: 'guest_album', layout: next, surface: 'customer' })" />
           </div>
@@ -981,7 +1125,7 @@ onBeforeUnmount(() => {
           <div v-if="!paged.started.value" role="status" :aria-label="t('gallery.loading.photos')" class="grid grid-cols-2 gap-1 px-1 sm:grid-cols-3 sm:gap-1.5 sm:px-1.5 lg:grid-cols-5">
             <UiPhotoSkeleton v-for="n in 10" :key="n" heart class="aspect-[.8]" />
           </div>
-          <div v-else-if="!visiblePhotos.length && !paged.loading.value" class="surface mx-4 p-6 text-center text-muted sm:mx-8 sm:p-8">{{ failureText(paged.error.value) || t(`gallery.empty.${filter === 'selected' || filter === 'final' ? filter : 'all'}`) }}</div>
+          <div v-else-if="!visiblePhotos.length && !paged.loading.value" class="surface mx-4 p-6 text-center text-muted sm:mx-8 sm:p-8">{{ failureText(paged.error.value) || t(`gallery.empty.${filter === 'final' ? 'final' : 'all'}`) }}</div>
           <ClientOnly v-else>
             <PhotoGallery
               class="px-1 sm:px-1.5"
@@ -1017,7 +1161,7 @@ onBeforeUnmount(() => {
                       <button v-if="overview.status === 'PUBLISHED'" type="button" class="grid size-11 shrink-0 place-items-center rounded-full text-white transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand active:scale-95 disabled:cursor-wait disabled:opacity-50 motion-reduce:transition-none" :class="[selectedSet.has(photo.id) ? 'border-2 border-white bg-heart' : mode === 'list' ? 'border border-line text-muted!' : 'bg-night/40', poppedId === photo.id && 'motion-safe:animate-heart-pop']" :aria-label="t(selectedSet.has(photo.id) ? 'gallery.photo.unselect' : 'gallery.photo.select', { name: photo.filename })" :aria-pressed="selectedSet.has(photo.id)" :disabled="!canSelect" @click="toggle(photo)" @animationend="poppedId = null"><UiHeartIcon :filled="selectedSet.has(photo.id)" :class="selectedSet.has(photo.id) ? 'size-[1.375rem]' : 'size-6'" /></button>
                     </div>
                   </template>
-                  <template v-if="overview.status === 'PUBLISHED' && selectedSet.has(photo.id) && notedIds.has(photo.id)" #badge>
+                  <template v-if="overview.status === 'PUBLISHED' && selectedSet.has(photo.id) && noteBodies.has(photo.id)" #badge>
                     <span class="block rounded-full bg-white px-2.5 py-1 text-xs font-semibold leading-tight text-brand shadow-sm">{{ t('gallery.note.title') }}</span>
                   </template>
                 </PhotoTile>
@@ -1031,11 +1175,13 @@ onBeforeUnmount(() => {
         </template>
       </template>
     </main>
-    <div v-if="!focusPhoto && overview && !overview.canJoin" class="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 px-2.5 pb-[max(.875rem,env(safe-area-inset-bottom))] sm:pb-6">
+    <div v-if="!focusPhoto && overview && !overview.canJoin" :inert="picksOpen" class="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 px-2.5 pb-[max(.875rem,env(safe-area-inset-bottom))] sm:pb-6">
       <p role="status" aria-live="polite" class="max-w-sm rounded-full bg-ink/90 px-4 py-2 text-center text-sm text-white shadow-lg transition-opacity motion-reduce:transition-none" :class="status ? 'opacity-100' : 'opacity-0'">{{ statusText }}</p>
       <button v-if="downloadBasket.size" type="button" class="focus-ring pointer-events-auto min-h-11 rounded-full border border-brand bg-white px-5 text-sm font-semibold text-brand shadow-lg tabular-nums" @click="openBasket">{{ say('gallery.island.basket', { count: downloadBasket.size }) }}</button>
       <SelectionDock v-if="dockVisible" :count="selectedIds.length" :max="maxSelected" :limit-text="messageText(limitMessage)" :covers="covers" :full="limitHit" :can-review="!!overview.joined" @review="showPicks" />
     </div>
+    <PicksList v-if="picksOpen && overview" :inert="!!focusPhoto" :items="picks.items.value" :removed="removedPicks" :notes="noteBodies" :count-text="picksCount" :editable="!picksExpired" :can-select="canSelect" :ready="picksReady && picks.started.value || !!picks.error.value" :has-more="picks.hasMore.value" :loading="picks.loading.value" :error-text="failureText(picks.error.value)" :notes-failed="notesFailed" :status="focusPhoto ? '' : statusText" :can-finish="!picksExpired && selectedIds.length > 0" :src="pickSrc" @open="openPhoto" @note="editPickNote" @remove="toggle" @undo="toggle" @back="closePicks" @finish="finishOpen = true" @end="picks.loadMore" @retry="picks.loadMore" @retry-notes="loadNotes" @thumb-error="handleThumbnailError" />
+    <FinishSheet v-if="finishOpen && overview" :title="overview.title" :count="selectedIds.length" :unmet="unmetLimit" :closed="picksExpired" @close="finishOpen = false" />
     <div v-if="focusPhoto" class="fixed inset-0 z-30 flex flex-col overscroll-contain bg-night text-white sm:flex-row" role="dialog" aria-modal="true" :aria-label="focusPhoto.filename">
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
         <div class="grid grid-cols-[5.5rem_minmax(0,1fr)_5.5rem] items-center px-2 pt-[max(.5rem,env(safe-area-inset-top))] pb-1">
@@ -1043,7 +1189,7 @@ onBeforeUnmount(() => {
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="size-[1.3125rem]"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
           <div class="min-w-0 text-center">
-            <p class="text-[0.9375rem] font-semibold tabular-nums">{{ focusIndex + 1 }} / {{ wallTotal }}</p>
+            <p class="text-[0.9375rem] font-semibold tabular-nums">{{ focusIndex + 1 }} / {{ viewerTotal }}</p>
             <h2 class="sr-only sm:not-sr-only"><span class="block truncate text-xs text-white/70" :title="focusPhoto.filename">{{ focusPhoto.filename }}</span></h2>
           </div>
           <div class="flex justify-end">
@@ -1068,7 +1214,7 @@ onBeforeUnmount(() => {
             <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
           </button>
         </div>
-        <PhotoFilmstrip :class="!(overview?.status === 'PUBLISHED' || noteUnsettled) && 'pb-[max(.875rem,env(safe-area-inset-bottom))]'" :items="stripItems" :current-id="focusPhoto.id" :total="wallTotal" :inert="sheetUp" @open="openFromStrip" @end="paged.loadMore" @error="stripFailed.add($event)" />
+        <PhotoFilmstrip :class="!(overview?.status === 'PUBLISHED' || noteUnsettled) && 'pb-[max(.875rem,env(safe-area-inset-bottom))]'" :items="stripItems" :current-id="focusPhoto.id" :total="viewerTotal" :inert="sheetUp" @open="openFromStrip" @end="viewed.loadMore" @error="stripFailed.add($event)" />
         <div v-if="sharePrompt" class="flex justify-center px-3 pb-3" :inert="sheetUp">
           <button type="button" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-brand" @click="shareReadySingle">
             <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-4"><path d="M10 3.5v9M6 9l4 4 4-4M4 16.5h12" /></svg>
