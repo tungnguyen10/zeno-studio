@@ -1,3 +1,208 @@
 {
-  "createFree": "Tạo album miễn phí"
+  "ogImageAlt": "Zeno Studio của Zeno Corp: tạo album, chọn ảnh và lọc file cho studio ảnh",
+  "pages": {
+    "home": {
+      "title": "Zeno Studio — Tạo album, chọn ảnh và lọc file",
+      "description": "Zeno Studio giúp studio tạo album từ Google Drive, để khách chọn ảnh và ghi chú trên điện thoại, rồi xuất danh sách và lọc file RAW/JPEG trên máy."
+    },
+    "create": {
+      "title": "Tạo album nhanh — Zeno Studio",
+      "description": "Tạo album chọn ảnh từ folder Google Drive trong vài phút, không cần đăng nhập. Nhận link gửi khách và link quản trị riêng."
+    },
+    "studio": {
+      "title": "Không gian studio — Zeno Studio",
+      "description": "Quản lý album, thành viên, lựa chọn của khách và các phiên bản đã chốt ở cùng một nơi."
+    },
+    "fileFilter": {
+      "title": "Lọc file ảnh RAW/JPEG trên máy — Zeno Studio",
+      "description": "Dán danh sách tên ảnh khách đã chọn, tìm file RAW/JPEG trong thư mục trên máy và copy sang thư mục đích ngay trong trình duyệt."
+    }
+  },
+  "features": {
+    "create": {
+      "title": "Bắt đầu từ Google Drive",
+      "body": "Dùng thư mục ảnh đã bật chia sẻ bằng liên kết."
+    },
+    "choose": {
+      "title": "Chọn ngay trên điện thoại",
+      "body": "Mở link, chạm tim và xem lại những ảnh yêu thích."
+    },
+    "finalize": {
+      "title": "Rõ bộ ảnh cần xử lý",
+      "body": "Studio kiểm tra và chốt danh sách lựa chọn."
+    },
+    "filter": {
+      "title": "Lọc RAW/JPEG trên máy",
+      "body": "Đối chiếu tên file từ danh sách đã chốt."
+    }
+  },
+  "llms": {
+    "tagline": "Tạo album, chọn ảnh và lọc file cho studio ảnh",
+    "about": "{product} là sản phẩm của {legalName} ({company}, {url}). Giao diện tiếng Việt, chạy trên trình duyệt, tối ưu cho điện thoại.",
+    "pages": "Trang chính",
+    "how": "Cách hoạt động",
+    "faq": "Câu hỏi thường gặp",
+    "contact": "Liên hệ",
+    "email": "Email",
+    "phone": "Điện thoại",
+    "address": "Địa chỉ"
+  },
+  "header": {
+    "nav": "Điều hướng chính",
+    "how": "Cách dùng",
+    "filter": "Lọc file",
+    "faq": "Câu hỏi",
+    "signIn": "Đăng nhập"
+  },
+  "hero": {
+    "titleLine1": "Khách thả tim,",
+    "titleLine2": "bạn có ngay tên file",
+    "body": "Gửi album từ Google Drive. Khách chọn ảnh và ghi chú trên điện thoại, bạn nhận đúng danh sách cần chỉnh.",
+    "linkLabel": "Link thư mục Google Drive",
+    "linkPlaceholder": "Dán link thư mục Google Drive",
+    "submit": "Tạo album",
+    "linkError": "Dán link thư mục Google Drive, dạng drive.google.com/drive/folders/…",
+    "note": "Miễn phí, không cần đăng nhập. Ảnh gốc vẫn nằm trong Drive của bạn."
+  },
+  "demo": {
+    "album": "Album cưới mẫu",
+    "hint": "Chạm tim để chọn ảnh",
+    "pause": "Tạm dừng demo",
+    "resume": "Phát tiếp demo",
+    "replay": "Xem lại demo",
+    "select": "Chọn {file}",
+    "unselect": "Bỏ chọn {file}",
+    "selected": "{count} ảnh đã chọn",
+    "done": "Đã báo studio",
+    "received": "Studio nhận được",
+    "count": "{count} ảnh",
+    "empty": "Thả tim một tấm ảnh, tên file sẽ hiện ở đây.",
+    "copy": "Sao chép {count} tên file",
+    "copied": "Đã sao chép",
+    "copyFailed": "Chưa sao chép được. Hãy chọn danh sách để sao chép.",
+    "noNote": "Không ghi chú"
+  },
+  "photos": {
+    "bride": {
+      "alt": "Cô dâu cười trong vườn",
+      "note": "Làm sáng khuôn mặt"
+    },
+    "confetti": {
+      "alt": "Cô dâu chú rể giữa mưa hoa giấy"
+    },
+    "rocks": {
+      "alt": "Cặp đôi trên bãi đá",
+      "note": "Xóa người phía sau"
+    },
+    "bouquet": {
+      "alt": "Bó hoa hồng trắng"
+    },
+    "lake": {
+      "alt": "Cặp đôi cười bên hồ",
+      "note": "Cắt gần hơn"
+    },
+    "aisle": {
+      "alt": "Cặp đôi bước vào lễ đường"
+    },
+    "table": {
+      "alt": "Bàn tiệc dài"
+    },
+    "veil": {
+      "alt": "Cặp đôi dưới khăn voan",
+      "note": "Mịn da giúp mình"
+    },
+    "rings": {
+      "alt": "Bàn tay và nhẫn cưới",
+      "note": "Giữ tông ấm"
+    },
+    "palms": {
+      "alt": "Cặp đôi dưới hàng cọ"
+    }
+  },
+  "story": {
+    "label": "Zeno hoạt động thế nào",
+    "title": "Theo chân ba tấm ảnh khách chọn",
+    "yours": "Đây là những ảnh bạn vừa thả tim.",
+    "pause": "Tạm dừng minh họa",
+    "play": "Phát minh họa",
+    "step": "Bước {number}: {title}",
+    "scenes": {
+      "chaos": {
+        "title": "Dò ảnh qua tin nhắn",
+        "body": "Khách tả từng tấm, bạn đoán từng tấm. Đây là chỗ mất thời gian nhất."
+      },
+      "link": {
+        "title": "Gửi một đường link",
+        "body": "Dán link thư mục Drive, Zeno tạo album và soạn sẵn tin nhắn để bạn gửi."
+      },
+      "hearts": {
+        "title": "Khách thả tim và ghi chú",
+        "body": "Mở link là chọn được trên điện thoại, không cần tài khoản hay cài app."
+      },
+      "list": {
+        "title": "Bạn có danh sách rõ ràng",
+        "body": "Đúng tên file, kèm điều khách muốn chỉnh. Chốt xong là bắt tay vào làm."
+      },
+      "raw": {
+        "title": "Chép đúng file RAW",
+        "body": "Zeno tìm file trên máy bạn và chép sang thư mục mới. Cần Chrome hoặc Edge trên máy tính."
+      }
+    },
+    "filterLink": "Chỉ cần lọc file? Mở công cụ lọc file",
+    "chat": {
+      "first": "Chị lấy tấm cô dâu cười nha em",
+      "second": "Với tấm có hoa, gần cuối á",
+      "reply": "Dạ gần cuối là tấm nào chị?"
+    },
+    "invite": {
+      "title": "Album cưới Minh Anh",
+      "body": "Bạn mở link, thả tim những tấm thích và ghi chú nếu cần chỉnh nhé.",
+      "open": "Mở album"
+    },
+    "listTitle": "Cần chỉnh {count} ảnh",
+    "folder": "Thư mục “Ảnh cần chỉnh”"
+  },
+  "start": {
+    "title": "Bắt đầu theo cách hợp với bạn",
+    "quick": {
+      "title": "Tạo album nhanh",
+      "body": "Cho một buổi chụp, cần gửi ngay.",
+      "account": "Không cần tài khoản",
+      "expiry": "Album có hạn 15 hoặc 30 ngày",
+      "manage": "Quản lý bằng một link riêng của bạn",
+      "cta": "Tạo album"
+    },
+    "studio": {
+      "title": "Không gian studio",
+      "body": "Cho đội ngũ làm nhiều album cùng lúc.",
+      "albums": "Mọi album ở một nơi, biết album nào cần chốt",
+      "members": "Mời thành viên cùng làm",
+      "history": "Xem lại các lần đã chốt",
+      "cta": "Đăng nhập studio"
+    }
+  },
+  "faq": {
+    "title": "Câu hỏi thường gặp",
+    "account": {
+      "q": "Khách có cần tạo tài khoản không?",
+      "a": "Không. Khách chỉ cần mở link album bạn gửi để xem, chọn và ghi chú ảnh."
+    },
+    "storage": {
+      "q": "Ảnh được lưu ở đâu?",
+      "a": "Ảnh gốc vẫn nằm trong thư mục Google Drive của bạn. Zeno Studio chỉ đọc ảnh từ thư mục đã chia sẻ bằng đường liên kết."
+    },
+    "change": {
+      "q": "Khách đổi ý thì sao?",
+      "a": "Khách sửa lựa chọn và ghi chú được cho tới khi bạn chốt bộ ảnh."
+    },
+    "upload": {
+      "q": "Lọc file có tải ảnh lên máy chủ không?",
+      "a": "Không. Công cụ chạy ngay trong trình duyệt, chỉ chép file sang thư mục đích và không xóa file nguồn."
+    }
+  },
+  "closing": {
+    "title": "Gửi album đầu tiên hôm nay",
+    "body": "Bạn chỉ cần một thư mục Google Drive đã bật chia sẻ.",
+    "cta": "Tạo album"
+  }
 }

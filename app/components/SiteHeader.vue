@@ -11,14 +11,16 @@ const { enabled, localePath } = useAppLocale()
 
 <template>
   <header class="sticky top-0 z-20 border-b border-line bg-canvas/95 backdrop-blur">
-    <div class="mx-auto flex h-16 items-center justify-between gap-3" :class="containerClass">
+    <div class="mx-auto flex h-16 items-center justify-between gap-2 sm:gap-3" :class="[containerClass, $slots.nav && 'sm:h-18']">
       <NuxtLink :to="localePath('/')" :aria-label="t('common.header.home')" class="focus-ring -ml-1 flex min-h-11 shrink-0 items-center rounded-lg px-1 text-ink">
-        <BrandLogo />
+        <BrandLogo class="max-[359px]:h-7" />
       </NuxtLink>
-      <div v-if="$slots.default || enabled.length > 1" class="flex min-w-0 items-center gap-2 text-sm font-medium sm:gap-3">
+      <slot name="nav" />
+      <div v-if="$slots.default || $slots.end || enabled.length > 1" class="flex min-w-0 items-center gap-2 text-sm font-medium sm:gap-3">
         <slot />
-        <!-- The row has a fixed height, so the error notice floats below the switch instead of pushing it off screen. -->
-        <LocaleSwitch class="relative hidden sm:block [&>[role=alert]]:absolute [&>[role=alert]]:right-0 [&>[role=alert]]:top-full [&>[role=alert]]:w-64 [&>[role=alert]]:shadow-lg" />
+        <!-- The row has a fixed height, so the error notice floats below the header instead of pushing the switch off screen. -->
+        <LocaleSwitch compact class="sm:relative sm:[&_[data-language-name]]:inline [&>[role=alert]]:fixed [&>[role=alert]]:inset-x-4 [&>[role=alert]]:top-full [&>[role=alert]]:shadow-lg sm:[&>[role=alert]]:absolute sm:[&>[role=alert]]:left-auto sm:[&>[role=alert]]:right-0 sm:[&>[role=alert]]:w-64" />
+        <slot name="end" />
       </div>
     </div>
   </header>

@@ -49,9 +49,9 @@ test.describe('homepage V4 hero', () => {
     await expect(hero.getByRole('link')).toHaveCount(1)
     await expect(hero.getByText('Khách không cần tài khoản.')).toBeVisible()
     await expect(hero.getByRole('group', { name: 'Chế độ trải nghiệm' })).toBeVisible()
-    await expect(page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link', { name: 'Đăng nhập' })).toHaveAttribute('href', '/studio')
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Đăng nhập' })).toHaveAttribute('href', '/studio')
     await expect(page.getByRole('heading', { level: 2, name: 'Từ album đến bộ ảnh cần làm.' })).toBeVisible()
-    await expect(page.locator('#quy-trinh li')).toHaveText([/Bắt đầu từ Google Drive/, /Chọn ngay trên điện thoại/, /Rõ bộ ảnh cần xử lý/, /Lọc RAW\/JPEG trên máy/])
+    await expect(page.locator('#how-it-works li')).toHaveText([/Bắt đầu từ Google Drive/, /Chọn ngay trên điện thoại/, /Rõ bộ ảnh cần xử lý/, /Lọc RAW\/JPEG trên máy/])
   })
 
   test('keeps copy, CTA and the album poster in the server HTML', async ({ request }) => {
@@ -134,7 +134,7 @@ test.describe('homepage V4 autoplay', () => {
     await page.setViewportSize({ width: 1280, height: 1200 })
     await gotoHydrated(page)
     await expect(demo(page)).toHaveAttribute('data-demo-running', 'true')
-    await page.locator('#quy-trinh').evaluate(element => element.scrollIntoView({ block: 'start' }))
+    await page.locator('#how-it-works').evaluate(element => element.scrollIntoView({ block: 'start' }))
     await page.evaluate(() => window.scrollBy(0, 400))
     await expect(demo(page)).toHaveAttribute('data-demo-running', 'false')
     await page.evaluate(() => window.scrollTo(0, 0))

@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { publicPage } from '~~/shared/site'
 
-const filterPage = publicPage('/tools/file-filter')
-useSeoMeta({ title: filterPage.title, description: filterPage.description, ogTitle: filterPage.title, ogDescription: filterPage.description })
+const { t } = useI18n()
+const { key: pageKey } = publicPage('/tools/file-filter')
+const pageTitle = () => t(`home.pages.${pageKey}.title`)
+const pageDescription = () => t(`home.pages.${pageKey}.description`)
+useSeoMeta({ title: pageTitle, description: pageDescription, ogTitle: pageTitle, ogDescription: pageDescription })
 
 // The step cards carry the how-to; these are the guarantees users ask about before trusting the tool with originals.
 const FACTS = [

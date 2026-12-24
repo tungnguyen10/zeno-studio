@@ -9,14 +9,16 @@ import type { ErrorCode } from '~~/shared/domain/error-codes'
 import { publicPage } from '~~/shared/site'
 import { formatDate, formatNumber } from '~~/shared/i18n/format'
 
-const createPage = publicPage('/create')
-useSeoMeta({ title: createPage.title, description: createPage.description, ogTitle: createPage.title, ogDescription: createPage.description })
 const title = ref('')
 const folderUrl = ref('')
 // Added as the text arrives, so the browser's URL check passes however the form is submitted.
 watch(folderUrl, value => { if (/^drive\.google\.com\//i.test(value)) folderUrl.value = `https://${value}` })
 const expiresInDays = ref<15 | 30>(15)
 const { t } = useI18n()
+const { key: pageKey } = publicPage('/create')
+const pageTitle = () => t(`home.pages.${pageKey}.title`)
+const pageDescription = () => t(`home.pages.${pageKey}.description`)
+useSeoMeta({ title: pageTitle, description: pageDescription, ogTitle: pageTitle, ogDescription: pageDescription })
 const durationOptions = computed(() => ([15, 30] as const).map(days => ({ value: days, label: t('create.form.days', { count: days }) })))
 const limited = ref(false)
 const unlimited = computed({ get: () => !limited.value, set: value => { limited.value = !value } })

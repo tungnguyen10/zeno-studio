@@ -1,23 +1,29 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import SelectionDemo from '~/components/home/SelectionDemo.vue'
-import { FAQS, ORGANIZATION, SITE_DESCRIPTION, SITE_NAME, WORKFLOW_STEPS as STEPS, publicPage } from '~~/shared/site'
+import { LOCALE_TAGS } from '~~/shared/i18n/locale'
+import { FAQ_KEYS, FEATURE_KEYS, ORGANIZATION, SITE_NAME, publicPage } from '~~/shared/site'
 
 // Homepage container from the V4 spec: 48px sides above 1100px, 32px from 761px, 24px below, 16px under 350px.
 const CONTAINER = 'mx-auto w-full max-w-7xl px-6 max-[349px]:px-4 min-[761px]:px-8 min-[1101px]:px-12'
 
-const page = publicPage('/')
-const { localePath } = useAppLocale()
-useSeoMeta({
-  title: page.title,
-  description: page.description,
-  ogTitle: page.title,
-  ogDescription: page.description,
-})
+const { t } = useI18n()
+const { locale, localePath } = useAppLocale()
+const { key: pageKey } = publicPage('/')
+const pageTitle = () => t(`home.pages.${pageKey}.title`)
+const pageDescription = () => t(`home.pages.${pageKey}.description`)
+useSeoMeta({ title: pageTitle, description: pageDescription, ogTitle: pageTitle, ogDescription: pageDescription })
+
+// The old workflow section keeps its short labels until it is replaced.
+const STEP_LABELS = { create: 'Tạo album', choose: 'Khách chọn', finalize: 'Studio chốt', filter: 'Lọc file' }
+const steps = computed(() => FEATURE_KEYS.map(key => ({ label: STEP_LABELS[key], title: t(`home.features.${key}.title`), body: t(`home.features.${key}.body`) })))
+const faqs = computed(() => FAQ_KEYS.map(key => ({ q: t(`home.faq.${key}.q`), a: t(`home.faq.${key}.a`) })))
 
 const siteUrl = useSiteUrl()
 const organizationId = `${siteUrl}/#organization`
 useHead({
-  script: [{
+  script: computed(() => [{
     type: 'application/ld+json',
     innerHTML: JSON.stringify({
       '@context': 'https://schema.org',
@@ -39,23 +45,23 @@ useHead({
           '@id': `${siteUrl}/#website`,
           name: SITE_NAME,
           url: `${siteUrl}/`,
-          inLanguage: 'vi-VN',
+          inLanguage: LOCALE_TAGS[locale.value],
           publisher: { '@id': organizationId },
         },
         {
           '@type': 'WebApplication',
           name: SITE_NAME,
           url: `${siteUrl}/`,
-          description: SITE_DESCRIPTION,
+          description: pageDescription(),
           applicationCategory: 'BusinessApplication',
           operatingSystem: 'Web',
-          inLanguage: 'vi-VN',
-          featureList: STEPS.map(step => `${step.title}: ${step.body}`),
+          inLanguage: LOCALE_TAGS[locale.value],
+          featureList: steps.value.map(step => `${step.title}: ${step.body}`),
           publisher: { '@id': organizationId },
         },
         {
           '@type': 'FAQPage',
-          mainEntity: FAQS.map(item => ({
+          mainEntity: faqs.value.map(item => ({
             '@type': 'Question',
             name: item.q,
             acceptedAnswer: { '@type': 'Answer', text: item.a },
@@ -63,7 +69,7 @@ useHead({
         },
       ],
     }),
-  }],
+  }]),
 })
 
 // Decorative hearts and sparkles around the hero phone; positions are relative to the phone column.
@@ -104,10 +110,16 @@ const AUDIENCES = [
 <template>
   <div class="min-h-dvh bg-canvas text-ink">
     <SiteHeader>
-      <nav aria-label="Điều hướng chính" class="flex items-center gap-2 sm:gap-3">
-        <a href="#zeno-demo" class="focus-ring hidden min-h-11 items-center rounded-full px-3 text-muted transition-colors hover:text-brand sm:inline-flex">Trải nghiệm chọn ảnh</a>
-        <NuxtLink to="/studio" class="focus-ring inline-flex min-h-11 items-center rounded-full border border-line-strong bg-white px-4 transition-colors hover:border-brand">Đăng nhập</NuxtLink>
-      </nav>
+      <template #nav>
+        <nav :aria-label="t('home.header.nav')" class="hidden gap-8 text-[15px] font-medium md:flex">
+          <a href="#how-it-works" class="focus-ring inline-flex min-h-11 items-center rounded hover:text-brand">{{ t('home.header.how') }}</a>
+          <NuxtLink :to="localePath('/tools/file-filter')" class="focus-ring inline-flex min-h-11 items-center rounded hover:text-brand">{{ t('home.header.filter') }}</NuxtLink>
+          <a href="#faq" class="focus-ring inline-flex min-h-11 items-center rounded hover:text-brand">{{ t('home.header.faq') }}</a>
+        </nav>
+      </template>
+      <template #end>
+        <NuxtLink to="/studio" class="focus-ring inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border border-line-strong bg-white px-4 transition-colors hover:border-brand max-[359px]:px-3">{{ t('home.header.signIn') }}</NuxtLink>
+      </template>
     </SiteHeader>
 
     <main>
@@ -201,11 +213,11 @@ const AUDIENCES = [
         </section>
       </div>
 
-      <section id="quy-trinh" aria-labelledby="workflow-title" class="bg-tint py-14 sm:py-20">
+      <section id="how-it-works" aria-labelledby="workflow-title" class="scroll-mt-16 bg-tint py-14 sm:py-20">
         <div :class="CONTAINER">
           <h2 id="workflow-title" class="max-w-2xl text-2xl font-semibold tracking-tight text-balance sm:text-4xl">Từ album đến bộ ảnh cần làm.</h2>
           <ol class="mt-8 grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <li v-for="(step, index) in STEPS" :key="step.title" class="rounded-3xl bg-white p-5 shadow-sm sm:p-7">
+            <li v-for="(step, index) in steps" :key="step.title" class="rounded-3xl bg-white p-5 shadow-sm sm:p-7">
               <span class="text-xs font-semibold uppercase tracking-[.12em] text-brand-soft tabular-nums">0{{ index + 1 }} / {{ step.label }}</span>
               <h3 class="mt-4 text-xl font-semibold tracking-tight sm:mt-6">{{ step.title }}</h3>
               <p class="mt-2 leading-7 text-pretty text-muted">{{ step.body }}</p>
@@ -230,14 +242,14 @@ const AUDIENCES = [
         </div>
       </section>
 
-      <section aria-labelledby="faq-title" class="border-t border-line">
+      <section id="faq" aria-labelledby="faq-title" class="scroll-mt-16 border-t border-line">
         <div class="mx-auto grid max-w-7xl gap-8 px-4 py-14 sm:px-8 sm:py-20 lg:grid-cols-[.8fr_1.2fr] lg:gap-16">
           <div>
             <p class="text-xs font-semibold uppercase tracking-[.2em] text-brand-soft sm:text-sm">Hỏi nhanh</p>
-            <h2 id="faq-title" class="mt-2 text-2xl font-semibold tracking-tight text-balance sm:text-4xl">Câu hỏi thường gặp</h2>
+            <h2 id="faq-title" class="mt-2 text-2xl font-semibold tracking-tight text-balance sm:text-4xl">{{ t('home.faq.title') }}</h2>
           </div>
           <div class="divide-y divide-line border-y border-line">
-            <details v-for="item in FAQS" :key="item.q" class="group">
+            <details v-for="item in faqs" :key="item.q" class="group">
               <summary class="focus-ring flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-lg py-3 font-semibold [&::-webkit-details-marker]:hidden">
                 {{ item.q }}
                 <span aria-hidden="true" class="grid size-8 shrink-0 place-items-center rounded-full bg-tint text-brand transition-transform group-open:rotate-45 motion-reduce:transition-none">+</span>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { localeAlternates } from '~~/shared/i18n/alternates'
 import { LOCALE_TAGS } from '~~/shared/i18n/locale'
 import { SITE_NAME, SITE_OG_IMAGE } from '~~/shared/site'
@@ -9,6 +10,7 @@ const siteUrl = useSiteUrl()
 const pageUrl = computed(() => `${siteUrl}${route.path === '/' ? '/' : route.path.replace(/\/+$/, '')}`)
 const socialImageUrl = `${siteUrl}${SITE_OG_IMAGE.path}`
 const { locale, enabled } = useAppLocale()
+const { t } = useI18n()
 
 useHead({
   link: computed(() => [
@@ -25,10 +27,10 @@ useSeoMeta({
   ogImageType: SITE_OG_IMAGE.type,
   ogImageWidth: SITE_OG_IMAGE.width,
   ogImageHeight: SITE_OG_IMAGE.height,
-  ogImageAlt: SITE_OG_IMAGE.alt,
+  ogImageAlt: () => t('home.ogImageAlt'),
   twitterCard: 'summary_large_image',
   twitterImage: socialImageUrl,
-  twitterImageAlt: SITE_OG_IMAGE.alt,
+  twitterImageAlt: () => t('home.ogImageAlt'),
 })
 </script>
 

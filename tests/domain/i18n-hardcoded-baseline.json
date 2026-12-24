@@ -104,7 +104,6 @@
   "server/downloads/zip.ts",
   "server/photo-sources/google-drive.ts",
   "server/photo-sources/verify-public-drive.ts",
-  "server/routes/llms.txt.ts",
   "server/studios/members.ts",
   "server/utils/album-api.ts",
   "server/utils/auth.ts",

@@ -47,8 +47,8 @@ async function open(page: Page, language: Language) {
 
 // The footer switch is on screen at every width.
 async function choose(page: Page, language: Language) {
-  await page.getByRole('contentinfo').getByRole('combobox', { name: /^(Language|Ngôn ngữ|言語)$/ }).click()
-  await page.getByRole('option', { name: LABELS[language] }).click()
+  await page.getByRole('contentinfo').getByRole('button', { name: /^(Language|Ngôn ngữ|言語): / }).click()
+  await page.getByRole('menuitemradio', { name: LABELS[language] }).click()
   await expect(page.locator('html')).toHaveAttribute('lang', language)
 }
 

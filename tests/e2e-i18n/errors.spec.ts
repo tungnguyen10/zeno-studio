@@ -173,8 +173,8 @@ test.describe('an error already on screen', () => {
     await page.locator('form button[type="submit"]').click()
     await expect(page.getByRole('status').filter({ hasText: dictionary('en').auth.invalidCredentials! })).toBeVisible()
 
-    await page.getByRole('contentinfo').getByRole('combobox', { name: 'Language' }).click()
-    await page.getByRole('option', { name: '日本語' }).click()
+    await page.getByRole('contentinfo').getByRole('button', { name: /^Language: / }).click()
+    await page.getByRole('menuitemradio', { name: '日本語' }).click()
     await expect(page.getByRole('status').filter({ hasText: dictionary('ja').auth.invalidCredentials! })).toBeVisible()
   })
 })
