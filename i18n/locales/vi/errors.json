@@ -8,7 +8,7 @@
       "emailUnverified": "Vui lòng xác minh email để tiếp tục. Hãy kiểm tra hộp thư đến và thư spam."
     },
     "permission": {
-      "denied": "Bạn không có quyền thực hiện thao tác này. Nếu cần, hãy liên hệ studio hoặc người quản trị."
+      "denied": "Bạn không có quyền thực hiện thao tác này. Hãy tải lại trang để kiểm tra quyền hiện tại."
     },
     "studio": {
       "nameInvalid": "Tên studio phải dài 1–120 ký tự. Vui lòng nhập lại."
@@ -29,8 +29,8 @@
       "expiryInvalid": "Hạn album phải là 15 hoặc 30 ngày.",
       "detailsInvalid": "Thông tin album không hợp lệ. Hãy kiểm tra tên album, link Drive rồi thử lại.",
       "notFound": "Album không tồn tại. Hãy kiểm tra lại liên kết hoặc tải lại danh sách album.",
-      "expired": "Album không tồn tại hoặc đã hết hạn. Hãy kiểm tra liên kết hoặc liên hệ studio.",
-      "unavailable": "Album không còn truy cập được. Nếu cần, hãy liên hệ studio.",
+      "expired": "Album không tồn tại hoặc đã hết hạn. Hãy kiểm tra liên kết hoặc tải lại trang để xem trạng thái hiện tại.",
+      "unavailable": "Album không còn truy cập được. Hãy tải lại trang để xem trạng thái hiện tại.",
       "notPublished": "Album chưa xuất bản hoặc đã hết hạn. Hãy tải lại trang để xem trạng thái.",
       "publishBlocked": "Album chưa có ảnh hoặc đã xuất bản. Hãy tải lại trang để kiểm tra.",
       "editLocked": "Chỉ có thể sửa giới hạn chọn và hạn của album khi còn là bản nháp.",
@@ -44,7 +44,7 @@
       "adminInvalid": "Link quản trị không hợp lệ hoặc đã hết hạn. Hãy kiểm tra lại link đã mở."
     },
     "selection": {
-      "closed": "Album không còn nhận lựa chọn ảnh. Nếu cần thay đổi, hãy liên hệ studio.",
+      "closed": "Album không còn nhận lựa chọn ảnh. Hãy tải lại trang để xem trạng thái hiện tại.",
       "notFinalized": "Album chưa được chốt. Kết quả sẽ hiển thị sau khi chốt.",
       "finalizeBlocked": "Album không ở trạng thái có thể chốt. Hãy tải lại trang để kiểm tra.",
       "limitNotMet": "Số ảnh đã chọn chưa đáp ứng giới hạn của album. Hãy điều chỉnh rồi thử lại.",

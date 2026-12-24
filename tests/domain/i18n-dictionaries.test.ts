@@ -56,6 +56,19 @@ describe.each(LOCALES)('%s dictionary', (locale) => {
     expect(under('errors.action.')).toEqual([...ACTION_KEYS].sort())
   })
 
+  // Studio members and quick-create owners receive the other codes too, and have no studio to turn to.
+  it('tells the reader to contact the studio only for codes that only customers receive', () => {
+    const contactStudio = {
+      en: /(contact|ask) the studio/i,
+      vi: /(liên hệ|xin|hỏi) studio/i,
+      ja: /スタジオ[^。]*(お問い合わせ|依頼|連絡)/,
+    }[locale]
+    const telling = Object.entries(flat[locale])
+      .filter(([key, message]) => key.startsWith('errors.code.') && contactStudio.test(message))
+      .map(([key]) => key.slice('errors.code.'.length)).sort()
+    expect(telling).toEqual(['download.notAllowed', 'download.originalUnavailable', 'link.invalid', 'note.closed'])
+  })
+
   it('formats every message with vue-i18n', () => {
     const i18n = createI18n({ legacy: false, locale, messages: { [locale]: messages[locale] as Record<string, string> } })
     for (const [key, message] of Object.entries(flat[locale])) {

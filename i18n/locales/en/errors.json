@@ -8,7 +8,7 @@
       "emailUnverified": "Verify your email to continue. Check your inbox and spam folder."
     },
     "permission": {
-      "denied": "You don't have access to do this. If you need it, contact the studio or an administrator."
+      "denied": "You don't have access to do this. Reload the page to check your current access."
     },
     "studio": {
       "nameInvalid": "Enter a studio name of 1 to 120 characters."
@@ -29,8 +29,8 @@
       "expiryInvalid": "Choose an album duration of 15 or 30 days.",
       "detailsInvalid": "Check the album details, including the name and Drive link, and try again.",
       "notFound": "We couldn't find this album. Check the link or reload your album list.",
-      "expired": "This album has expired or doesn't exist. Check the link or contact the studio.",
-      "unavailable": "This album is no longer available. Contact the studio if you need it.",
+      "expired": "This album has expired or doesn't exist. Check the link, or reload the page to see its current status.",
+      "unavailable": "This album is no longer available. Reload the page to see its current status.",
       "notPublished": "This album isn't published or has expired. Reload the page to check its status.",
       "publishBlocked": "This album has no photos or is already published. Reload the page to check.",
       "editLocked": "You can only change the selection limit and expiry while the album is a draft.",
@@ -44,7 +44,7 @@
       "adminInvalid": "This admin link is invalid or has expired. Check that you opened the right one."
     },
     "selection": {
-      "closed": "Photo selection is closed for this album. Contact the studio if you need changes.",
+      "closed": "Photo selection is closed for this album. Reload the page to see its current status.",
       "notFinalized": "This album hasn't been finalized yet. Results appear once it is.",
       "finalizeBlocked": "This album can't be finalized right now. Reload the page to check its status.",
       "limitNotMet": "The number of selected photos doesn't meet the album's limit. Adjust your selection and try again.",
