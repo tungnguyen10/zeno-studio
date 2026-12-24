@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { Failure } from '~/lib/error-code'
 import { effectiveStatus } from '~~/shared/domain/album-status'
 import type { StudioAlbum } from '~/lib/studio-album'
@@ -8,6 +9,7 @@ const props = defineProps<{ studioId: string; album: Pick<StudioAlbum, 'id' | 't
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ changed: [] }>()
 const busy = ref(false)
+const { t } = useI18n()
 const error = shallowRef<Failure | null>(null)
 const { failureText } = useErrorText()
 const expired = computed(() => !!props.album && effectiveStatus(props.album) === 'EXPIRED')
@@ -28,14 +30,15 @@ async function remove() {
 </script>
 
 <template>
-  <UiModal v-model:open="open" :title="expired ? 'Xóa album đã hết hạn?' : 'Xóa bản nháp?'" description="Hành động này không thể hoàn tác.">
+  <UiModal v-model:open="open" :title="t(expired ? 'studio.delete.expiredTitle' : 'studio.delete.draftTitle')" :description="t('studio.delete.description')">
     <div v-if="album" class="space-y-4">
-      <p v-if="expired" class="text-sm leading-6 text-pretty">Album <strong class="break-words">{{ album.title }}</strong> cùng lựa chọn của khách, ghi chú và các phiên bản đã chốt sẽ bị xóa khỏi Zeno Studio. Hãy tải báo cáo trước nếu còn cần. Ảnh gốc trên Google Drive không bị xóa.</p>
-      <p v-else class="text-sm leading-6 text-pretty">Album <strong class="break-words">{{ album.title }}</strong> và ảnh đã nhập trong bản nháp sẽ bị xóa khỏi Zeno Studio. Ảnh gốc trên Google Drive không bị xóa.</p>
+      <i18n-t :keypath="expired ? 'studio.delete.expiredBody' : 'studio.delete.draftBody'" tag="p" scope="global" class="text-sm leading-6 text-pretty">
+        <template #title><strong class="break-words">{{ album.title }}</strong></template>
+      </i18n-t>
       <UiNotice v-if="error" tone="error">{{ failureText(error) }}</UiNotice>
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <UiButton variant="ghost" @click="open = false">Giữ album</UiButton>
-        <UiButton variant="danger" :loading="busy" @click="remove">{{ expired ? 'Xóa album' : 'Xóa bản nháp' }}</UiButton>
+        <UiButton variant="ghost" @click="open = false">{{ t('studio.delete.keep') }}</UiButton>
+        <UiButton variant="danger" :loading="busy" @click="remove">{{ t(expired ? 'studio.manage.delete' : 'studio.manage.deleteDraft') }}</UiButton>
       </div>
     </div>
   </UiModal>

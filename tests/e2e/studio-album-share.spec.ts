@@ -27,7 +27,7 @@ test('studio album list can reveal a fresh customer share link on the published 
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ customerToken }) })
   })
 
-  await page.goto('/studio')
+  await page.goto('/studio?view=all')
   const published = page.getByRole('row').filter({ hasText: 'Album đã xuất bản' })
   await expect(published.getByRole('button', { name: 'Sao chép link khách' })).toBeVisible()
   const draft = page.getByRole('row').filter({ hasText: 'Album nháp' })
