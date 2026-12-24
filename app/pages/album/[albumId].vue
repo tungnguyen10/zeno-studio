@@ -13,7 +13,8 @@ import { useGalleryLayout } from '~/composables/useGalleryLayout'
 import GalleryLayoutSwitch from '~/components/album/GalleryLayoutSwitch.vue'
 import PhotoGallery from '~/components/album/PhotoGallery.vue'
 import PhotoTile from '~/components/album/PhotoTile.vue'
-import SelectionIsland from '~/components/album/SelectionIsland.vue'
+import SelectionDock from '~/components/album/SelectionDock.vue'
+import GalleryHeader from '~/components/album/GalleryHeader.vue'
 import DownloadSheet from '~/components/album/DownloadSheet.vue'
 import PhotoNotePanel from '~/components/album/PhotoNotePanel.vue'
 import InAppBrowserNotice from '~/components/album/InAppBrowserNotice.vue'
@@ -35,6 +36,7 @@ const SYNC_PENDING: Message = { key: 'gallery.status.syncPending' }
 const UNSELECT_BLOCKED: Message = { key: 'gallery.status.unselectBlocked' }
 const CHANGED_ELSEWHERE: Message = { key: 'gallery.status.changedElsewhere' }
 const OPEN_NOT_COUNTED: Message = { key: 'gallery.status.openNotCounted' }
+const NOTES_NOT_LOADED: Message = { key: 'gallery.status.notesNotLoaded' }
 const route = useRoute()
 const analyticsConfig = useRuntimeConfig().public
 const format = useLocaleFormat()
@@ -72,7 +74,9 @@ const noteDraft = useNoteDraft({
 })
 const { text: noteText, state: noteState, conflict: noteConflict, dirty: noteDirty, needsAttention: noteNeedsAttention, restoring: noteRestoring } = noteDraft
 const noteOpen = ref(false)
-const layout = useGalleryLayout('zeno-gallery-layout')
+const layout = useGalleryLayout('zeno-gallery-layout', 'auto')
+// Photos of this participant known to carry a note; the server shows one only while its photo is chosen.
+const notedIds = ref(new Set<string>())
 const paged = usePagedPhotos<Photo>(params => $fetch<PhotoPageResponse<Photo>>(`${root}/photos`, { query: { limit: params.limit, filter: params.filter, ...(params.cursor ? { cursor: params.cursor } : {}) } }))
 const filter = computed<PhotoFilter>({ get: () => paged.filter.value, set: value => { if (value !== paged.filter.value) void paged.reset(value) } })
 const busy = ref(false)
@@ -110,6 +114,14 @@ const pendingSelects = new Map<string, Promise<void>>()
 // Photos whose unselect waits for their note; further heart presses are ignored until it ends.
 const heldHearts = reactive(new Set<string>())
 const heartPop = ref(false)
+const poppedId = ref<string | null>(null)
+// The dock explains the limit for a few seconds after a heart it refused.
+const limitHit = ref(false)
+let limitTimer: ReturnType<typeof setTimeout> | undefined
+// Stays true while the selection is read again, so the dock does not blink away.
+const selectionSeen = ref(false)
+const wallTop = ref<HTMLElement | null>(null)
+const knownPhotos = new Map<string, Photo>()
 const preloaded = new Map<string, HTMLImageElement>()
 let navigationDirection: 1 | -1 = 1
 const inAppGate = ref<(InAppBrowser & { link: string }) | null>(null)
@@ -131,7 +143,8 @@ const downloadSelectedCount = computed(() => {
   return overview.value?.status === 'PUBLISHED' && selectionLoaded.value ? selectedIds.value.length : download.selectedCount
 })
 const focusIndex = computed(() => focusPhoto.value ? visiblePhotos.value.findIndex(photo => photo.id === focusPhoto.value!.id) : -1)
-const focusTotal = computed(() => Math.max(paged.total.value, visiblePhotos.value.length))
+// How many photos the wall on screen holds: the server's `total` is always the whole album.
+const wallTotal = computed(() => Math.max(paged.filter.value === 'selected' ? paged.selectedCount.value : paged.total.value, visiblePhotos.value.length))
 const hasPrev = computed(() => focusIndex.value > 0)
 const hasNext = computed(() => focusIndex.value >= 0 && (focusIndex.value < visiblePhotos.value.length - 1 || paged.hasMore.value))
 // Text that is unsaved or being sent keeps the note on screen, unless an unselect is waiting for it.
@@ -144,27 +157,69 @@ function toggleNote() {
   noteOpen.value = !noteOpen.value
   if (noteOpen.value) void nextTick(() => document.getElementById('focus-note')?.focus({ preventScroll: true }))
 }
-function limitReached(): Message {
+const maxSelected = computed(() => {
   const s = overview.value?.settings
-  if (!s || s.limitKind === 'unlimited') return { key: 'gallery.limit.reached.unlimited' }
-  if (s.limitKind === 'range') return { key: 'gallery.limit.reached.range', params: { min: s.limitMin ?? 0, max: s.limitMax ?? 0 } }
-  return { key: 'gallery.limit.reached.count', params: { count: s.limitMax ?? s.limitMin ?? 0 } }
+  return !s || s.limitKind === 'unlimited' || s.limitKind === 'minimum' ? null : s.limitMax ?? s.limitMin
+})
+const limitMessage = computed<Message>(() => maxSelected.value === null
+  ? { key: 'gallery.limit.reached.unlimited' }
+  : { key: 'gallery.dock.full', params: { count: maxSelected.value } })
+function explainLimit() {
+  // The open photo covers the dock, so the viewer's own status line says it.
+  if (focusPhoto.value) { status.value = limitMessage.value; return }
+  limitHit.value = true
+  clearTimeout(limitTimer)
+  limitTimer = setTimeout(() => { limitHit.value = false }, 4000)
 }
-const subtitle = computed(() => {
+// The finalized wall is the final set; picking other photos to download needs the whole album again.
+const finalView = computed(() => !!overview.value?.joined && overview.value.status !== 'PUBLISHED')
+function wallFilter(current: PhotoFilter): PhotoFilter {
+  if (!finalView.value) return current
+  return downloadMode.value === 'basket' && canBasket.value ? 'all' : 'selected'
+}
+const finalCount = computed(() => finalView.value ? overview.value?.download?.selectedCount || paged.selectedCount.value : 0)
+// A7 puts the download of the final set in the page; the header button stands in for every other case.
+const finalDownload = computed(() => finalView.value && canBasket.value && !!overview.value?.download?.selectedCount && downloadMode.value !== 'basket')
+const headerDownload = computed(() => !finalDownload.value && !!(overview.value?.download?.canSelected || overview.value?.download?.canAll))
+const intro = computed(() => {
   const o = overview.value
   if (!o) return ''
-  const date = format.date(o.expiresAt)
-  if (o.status !== 'PUBLISHED') return t('gallery.subtitle.finalized', { date })
-  return paged.total.value ? say('gallery.subtitle.published', { count: paged.total.value, date }) : t('gallery.subtitle.due', { date })
+  if (o.status !== 'PUBLISHED') return t('gallery.final.body')
+  // The deadline is usually weeks away, so the year is written only when it is not this one.
+  const thisYear = new Date(o.expiresAt).getFullYear() === new Date().getFullYear()
+  const date = format.date(o.expiresAt, { day: 'numeric', month: 'long', year: thisYear ? undefined : 'numeric' })
+  const { limitKind, limitMin, limitMax } = o.settings
+  if (limitKind === 'unlimited') return t('gallery.intro.unlimited', { date })
+  if (limitKind === 'range') return say('gallery.intro.range', { min: limitMin ?? 0, max: limitMax ?? 0, date })
+  const count = limitKind === 'minimum' ? limitMin ?? limitMax ?? 0 : limitMax ?? limitMin ?? 0
+  return say(`gallery.intro.${limitKind === 'exact' || limitKind === 'minimum' ? limitKind : 'maximum'}`, { count, date })
 })
-const limitHint = computed(() => {
-  const s = overview.value?.settings
-  if (!s || s.limitKind === 'unlimited') return ''
-  if (s.limitKind === 'range') return say('gallery.limit.hint.range', { min: s.limitMin ?? 0, max: s.limitMax ?? 0 })
-  if (s.limitKind === 'exact') return say('gallery.limit.hint.exact', { count: s.limitMax ?? s.limitMin ?? 0 })
-  if (s.limitKind === 'minimum') return say('gallery.limit.hint.minimum', { count: s.limitMin ?? s.limitMax ?? 0 })
-  return say('gallery.limit.hint.maximum', { count: s.limitMax ?? s.limitMin ?? 0 })
-})
+const dockVisible = computed(() => !!overview.value?.joined && overview.value.status === 'PUBLISHED' && selectionSeen.value)
+const covers = computed(() => selectedIds.value.slice(-3).map((id) => {
+  // Reading the list makes this follow pages as they arrive.
+  const photo = visiblePhotos.value.find(item => item.id === id) ?? knownPhotos.get(id)
+  const direct = photo && !thumbnailState.value[id]
+  return { id, src: direct ? driveThumbnailUrl(photo.sourceFileId, 'w', 160) : `${root}/photos/${id}/image?variant=thumbnail` }
+}))
+
+function scrollToWall() {
+  const top = wallTop.value?.getBoundingClientRect().top ?? 0
+  if (top < 0) window.scrollTo({ top: window.scrollY + top })
+}
+// Waits for the hearts still being saved, so that the server's list of picks includes them.
+function showPicks() {
+  scrollToWall()
+  void selectionQueue.then(() => { filter.value = 'selected' })
+}
+
+async function loadNotes() {
+  if (!overview.value?.joined || overview.value.status !== 'PUBLISHED') return
+  const cycle = overview.value.currentCycle
+  try {
+    const result = await $fetch<{ notes: { photoId: string }[] }>(`${root}/notes`, { timeout: NOTE_WAIT_TIMEOUT, retry: 0 })
+    if (overview.value?.currentCycle === cycle) notedIds.value = new Set(result.notes.map(note => note.photoId))
+  } catch { status.value = NOTES_NOT_LOADED }
+}
 
 async function loadSelection() {
   if (!overview.value?.joined || overview.value.status !== 'PUBLISHED') return
@@ -174,10 +229,11 @@ async function loadSelection() {
   selectionVersion.value = result.version
   if (result.selectedPhotoIds) selectedIds.value = result.selectedPhotoIds
   selectionLoaded.value = true
+  selectionSeen.value = true
 }
 
 async function loadPhotos() {
-  await paged.reset()
+  await paged.reset(wallFilter(paged.filter.value))
   if (paged.error.value) error.value = paged.error.value
 }
 
@@ -185,8 +241,12 @@ async function refreshAlbumState() {
   if (!overview.value) return
   const next = (await $fetch<{ album: Overview }>(`${root}/access`)).album
   const changed = next.status !== overview.value.status || next.currentCycle !== overview.value.currentCycle
+  const reopened = next.status === 'PUBLISHED' && overview.value.status !== 'PUBLISHED'
   overview.value = next
   if (changed) {
+    if (reopened) paged.filter.value = 'all'
+    notedIds.value = new Set()
+    selectionSeen.value = false
     selectionLoaded.value = false
     selectionVersion.value = 0
     selectedIds.value = []
@@ -194,6 +254,7 @@ async function refreshAlbumState() {
     // Reloading would empty the list under the open viewer and lose the customer's place.
     if (focusPhoto.value) photosOutdated = true
     else await loadPhotos()
+    void loadNotes()
   } else await loadSelection()
 }
 
@@ -229,6 +290,8 @@ async function enter() {
     await loadPhotos()
     if (!current()) return
     loading.value = false
+    // Behind the photos: the labels must not delay the first one.
+    void loadNotes()
     await selectionPromise
     if (!current()) return
     if (!paged.error.value && !error.value) {
@@ -259,6 +322,7 @@ async function retryJoin() {
     if (!paged.items.value.length) await loadPhotos()
     selectionLoaded.value = false
     await loadSelection()
+    void loadNotes()
   } catch (cause) { error.value = { cause, action: 'loadAlbum' } }
   finally { busy.value = false }
 }
@@ -275,7 +339,11 @@ function toggle(photo: Photo) {
   const cycle = overview.value?.currentCycle
   const wanted = !selectedSet.value.has(photo.id)
   const noteFirst = !wanted && noteDraft.photoId.value === photo.id && (noteDirty.value || noteState.value === 'saving' || noteRestoring.value)
-  setSelected(photo.id, wanted)
+  // A heart past the limit is not filled ahead of the answer. It is still sent: a pick may have been removed elsewhere.
+  const overLimit = wanted && maxSelected.value !== null && selectedIds.value.length >= maxSelected.value
+  if (!overLimit) setSelected(photo.id, wanted)
+  if (!wanted) limitHit.value = false
+  poppedId.value = wanted && !overLimit ? photo.id : null
   if (noteFirst) heldHearts.add(photo.id)
   pendingSelections.value++
   const job: Promise<void> = selectionQueue.then(async () => {
@@ -301,6 +369,11 @@ function showDownloadSheet() {
   if (downloadMode.value === 'selected' && !downloadPlan.value) void prepareCurrentDownload()
 }
 
+function downloadFinalSet() {
+  if (downloadMode.value !== 'selected') setDownloadMode('selected')
+  showDownloadSheet()
+}
+
 async function prepareCurrentDownload() {
   await prepareDownload(() => selectionQueue)
 }
@@ -324,7 +397,8 @@ async function saveSelection(photoId: string, wanted: boolean, queuedCycle: numb
     }
     trackAnalyticsEvent({ name: 'guest_selection_save_rejected', ...context, cycle: result.cycle, attempt_id, outcome: result.status })
     if (overview.value?.currentCycle !== result.cycle) return
-    status.value = result.status === 'limit_reached' ? limitReached() : CHANGED_ELSEWHERE
+    if (result.status === 'limit_reached') explainLimit()
+    else status.value = CHANGED_ELSEWHERE
   } catch (cause) {
     trackAnalyticsEvent({ name: 'guest_selection_save_failed', ...context, attempt_id, ...normalizeAnalyticsError(cause) })
     if (overview.value?.currentCycle !== queuedCycle) return
@@ -555,6 +629,22 @@ watch(stageEl, element => {
   stageObserver.observe(element)
 })
 
+watch(() => paged.items.value, items => { for (const photo of items) knownPhotos.set(photo.id, photo) })
+watch(downloadMode, () => {
+  const next = wallFilter(paged.filter.value)
+  if (finalView.value) filter.value = next
+})
+// The viewer is where notes change; a settled draft says whether its photo has one.
+watch([noteDraft.photoId, noteState, noteDirty], ([id, state, dirty]) => {
+  if (!id || dirty || (state !== 'idle' && state !== 'saved')) return
+  const has = !!noteText.value.trim()
+  if (has === notedIds.value.has(id)) return
+  const next = new Set(notedIds.value)
+  if (has) next.add(id)
+  else next.delete(id)
+  notedIds.value = next
+})
+
 watch(() => !!focusPhoto.value, open => { if (import.meta.client) document.documentElement.style.overflow = open ? 'hidden' : '' })
 watch(focusSelected, selected => { if (!selected && !noteNeedsAttention.value) noteOpen.value = false })
 watch(noteNeedsAttention, needed => { if (needed) noteOpen.value = true })
@@ -687,6 +777,7 @@ onBeforeUnmount(() => {
   if (pollTimer) clearInterval(pollTimer)
   noteDraft.close()
   clearTimeout(statusTimer)
+  clearTimeout(limitTimer)
   clearTimeout(intentTimer)
   document.removeEventListener('visibilitychange', revealInAppNotice)
   window.removeEventListener('keydown', handleFocusKey)
@@ -702,57 +793,77 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="min-h-dvh bg-canvas text-ink">
-    <SiteHeader />
-    <main class="mx-auto max-w-7xl px-4 pb-28 pt-5 sm:px-8 sm:pt-8">
-      <InAppBrowserNotice v-if="inAppGate && inAppNoticeVisible" :app="inAppGate.app" :platform="inAppGate.platform" :link="inAppGate.link" @continue="continueInApp" @retry="openInBrowser" />
+    <GalleryHeader :downloadable="headerDownload" @download="showDownloadSheet" />
+    <main :class="dockVisible ? 'pb-[calc(11rem+env(safe-area-inset-bottom))]' : 'pb-24'">
+      <div v-if="inAppGate && inAppNoticeVisible" class="px-4 pt-3 sm:px-8">
+        <InAppBrowserNotice :app="inAppGate.app" :platform="inAppGate.platform" :link="inAppGate.link" @continue="continueInApp" @retry="openInBrowser" />
+      </div>
       <div v-else-if="loading" role="status" aria-busy="true" :aria-label="t('gallery.loading.album')">
-        <UiSkeleton class="h-9 w-2/3 max-w-md sm:h-12" />
-        <UiSkeleton class="mt-3 h-4 w-48 max-w-full" />
-        <div class="mt-6 flex justify-end">
-          <UiSkeleton class="h-11 w-40 rounded-full" />
+        <div class="px-4 pt-3 sm:px-8">
+          <UiSkeleton class="h-9 w-2/3 max-w-md sm:h-12" />
+          <UiSkeleton class="mt-3 h-4 w-64 max-w-full" />
+          <div class="mt-4 flex justify-end">
+            <UiSkeleton class="size-11 rounded-full" />
+          </div>
         </div>
-        <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
+        <div class="mt-1 grid grid-cols-2 gap-1 px-1 sm:grid-cols-3 sm:gap-1.5 sm:px-1.5 lg:grid-cols-5">
           <UiPhotoSkeleton v-for="n in 10" :key="n" heart class="aspect-[.8]" />
         </div>
         <span class="sr-only">{{ t('gallery.loading.albumText') }}</span>
       </div>
-      <UiNotice v-else-if="error && !overview" tone="error" class="p-5 sm:p-6">{{ failureText(error) }}</UiNotice>
+      <div v-else-if="error && !overview" class="px-4 pt-4 sm:px-8">
+        <UiNotice tone="error" class="p-5 sm:p-6">{{ failureText(error) }}</UiNotice>
+      </div>
       <template v-else-if="overview">
-        <div class="px-1 sm:px-0">
-          <h1 class="text-2xl font-semibold tracking-tight text-balance break-words sm:text-5xl">{{ overview.title }}</h1>
-          <p class="mt-1.5 text-sm text-muted tabular-nums sm:mt-2">{{ subtitle }}</p>
+        <div class="px-4 pb-1.5 pt-2.5 sm:px-8">
+          <h1 class="text-[2rem] font-bold leading-[1.1] tracking-[-0.03em] text-balance break-words sm:text-[2.75rem]">{{ finalCount ? say('gallery.final.title', { count: finalCount }) : overview.title }}</h1>
+          <p class="mt-2 text-[0.9375rem] leading-normal text-muted tabular-nums">{{ intro }}</p>
         </div>
-        <div v-if="overview.canJoin && error" class="surface mt-6 max-w-md p-5 shadow-sm sm:mt-8 sm:p-6">
+        <div v-if="overview.canJoin && error" class="surface mx-4 mt-4 max-w-md p-5 shadow-sm sm:mx-8 sm:p-6">
           <p role="alert" class="text-sm text-danger">{{ failureText(error) }}</p>
           <UiButton class="mt-4" :loading="busy" @click="retryJoin">{{ t('gallery.retry') }}</UiButton>
         </div>
-        <div v-else-if="overview.canJoin" role="status" aria-busy="true" :aria-label="t('gallery.loading.joining')" class="mt-8 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
+        <div v-else-if="overview.canJoin" role="status" aria-busy="true" :aria-label="t('gallery.loading.joining')" class="mt-4 grid grid-cols-2 gap-1 px-1 sm:grid-cols-3 sm:gap-1.5 sm:px-1.5 lg:grid-cols-5">
           <UiPhotoSkeleton v-for="n in 10" :key="n" heart class="aspect-[.8]" />
           <span class="sr-only">{{ t('gallery.loading.joiningText') }}</span>
         </div>
         <template v-else>
-          <div class="mb-3 mt-5 flex items-center justify-between gap-3 px-1 sm:mb-4 sm:mt-6 sm:px-0">
-            <p class="text-sm font-semibold text-muted">{{ filter === 'selected' ? t('gallery.selectedPhotos') : '' }}</p>
-            <GalleryLayoutSwitch v-model="layout" @changed="next => trackAnalyticsEvent({ name: 'gallery_view_changed', analytics: overview?.analytics, cycle: overview?.currentCycle, actor_type: 'customer', screen_name: 'guest_album', layout: next, surface: 'customer' })" />
+          <div ref="wallTop" />
+          <div v-if="overview.status === 'PUBLISHED'" class="sticky top-0 z-10 mb-1 flex items-center justify-between gap-2 bg-canvas pl-4 pr-2 sm:pl-8 sm:pr-6">
+            <div role="group" :aria-label="t('gallery.tabs.label')" class="flex min-w-0 gap-4 min-[360px]:gap-[1.375rem]">
+              <button type="button" class="focus-ring min-h-[2.875rem] border-b-[3px] text-[0.9375rem] leading-tight" :class="filter === 'all' ? 'border-brand font-bold' : 'border-transparent font-semibold text-muted'" :aria-pressed="filter === 'all'" @click="scrollToWall(); filter = 'all'">{{ t('gallery.tabs.all') }}</button>
+              <button type="button" class="focus-ring min-h-[2.875rem] border-b-[3px] text-[0.9375rem] leading-tight tabular-nums" :class="filter === 'selected' ? 'border-brand font-bold' : 'border-transparent font-semibold text-muted'" :aria-pressed="filter === 'selected'" :disabled="!overview.joined" @click="showPicks">{{ say('gallery.tabs.picks', { count: selectedIds.length }) }}</button>
+            </div>
+            <GalleryLayoutSwitch v-model="layout" compact class="shrink-0" @changed="next => trackAnalyticsEvent({ name: 'gallery_view_changed', analytics: overview?.analytics, cycle: overview?.currentCycle, actor_type: 'customer', screen_name: 'guest_album', layout: next, surface: 'customer' })" />
           </div>
-          <p v-if="overview.status === 'PUBLISHED' && !selectionLoaded" role="status" class="mb-3 px-1 text-xs text-muted sm:px-0">{{ t('gallery.loading.selection') }}</p>
-          <div v-if="!paged.started.value" role="status" :aria-label="t('gallery.loading.photos')" class="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
+          <div v-else-if="finalDownload" class="px-4 pb-4 pt-1.5 sm:px-8">
+            <button type="button" class="focus-ring flex min-h-[3.375rem] w-full items-center justify-center gap-2 rounded-full bg-brand px-6 text-base font-bold text-white sm:w-auto" @click="downloadFinalSet">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-[1.1875rem] shrink-0"><path d="M12 4v11M8 11l4 4 4-4M5 20h14" /></svg>
+              {{ say('gallery.final.download', { count: overview.download?.selectedCount ?? 0 }) }}
+            </button>
+          </div>
+          <div v-else class="h-3" />
+          <p v-if="overview.status === 'PUBLISHED' && !selectionLoaded" role="status" class="px-4 pb-2 text-xs text-muted sm:px-8">{{ t('gallery.loading.selection') }}</p>
+          <div v-if="!paged.started.value" role="status" :aria-label="t('gallery.loading.photos')" class="grid grid-cols-2 gap-1 px-1 sm:grid-cols-3 sm:gap-1.5 sm:px-1.5 lg:grid-cols-5">
             <UiPhotoSkeleton v-for="n in 10" :key="n" heart class="aspect-[.8]" />
           </div>
-          <div v-else-if="!visiblePhotos.length && !paged.loading.value" class="surface p-6 text-center text-muted sm:p-8">{{ failureText(paged.error.value) || t(filter === 'selected' ? 'gallery.empty.selected' : 'gallery.empty.all') }}</div>
+          <div v-else-if="!visiblePhotos.length && !paged.loading.value" class="surface mx-4 p-6 text-center text-muted sm:mx-8 sm:p-8">{{ failureText(paged.error.value) || t(filter === 'selected' ? 'gallery.empty.selected' : 'gallery.empty.all') }}</div>
           <ClientOnly v-else>
             <PhotoGallery
+              class="px-1 sm:px-1.5"
+              compact
               :items="visiblePhotos"
               :layout="layout"
-              :total="paged.total.value"
+              :total="wallTotal"
               :has-more="paged.hasMore.value"
               :loading="paged.loading.value"
-              :caption-height="56"
+              :caption-height="32"
               :label="t('gallery.photo.list')"
               @end="paged.loadMore"
             >
               <template #default="{ item: photo, box, layout: mode, eager, priority }">
                 <PhotoTile
+                  bare
                   :filename="photo.filename"
                   :layout="mode"
                   :box="box"
@@ -762,35 +873,39 @@ onBeforeUnmount(() => {
                   :priority="priority"
                   :failed="thumbnailState[photo.id] === 'failed'"
                   :action-label="t('gallery.photo.open', { name: photo.filename })"
-                  :caption-height="56"
+                  :caption-height="32"
                   @activate="openPhoto(photo)"
                   @error="handleThumbnailError(photo.id)"
                 >
                   <template v-if="overview.status === 'PUBLISHED' || (downloadMode === 'basket' && canBasket)" #action>
                     <div class="flex items-center gap-1">
                       <label v-if="downloadMode === 'basket' && canBasket" class="focus-ring grid min-h-11 min-w-11 place-items-center rounded-full bg-white/95 shadow-sm" :title="t('gallery.photo.basket', { name: photo.filename })"><input type="checkbox" class="size-5 accent-brand" :aria-label="t('gallery.photo.basket', { name: photo.filename })" :checked="downloadBasket.has(photo.id)" @change="toggleBasket(photo.id)"></label>
-                      <button v-if="overview.status === 'PUBLISHED'" type="button" class="focus-ring grid size-11 shrink-0 place-items-center rounded-full border text-lg shadow-sm transition-colors disabled:cursor-wait disabled:opacity-50" :class="selectedSet.has(photo.id) ? 'border-heart bg-heart-soft text-heart' : 'border-line bg-white/90 text-muted'" :aria-label="t(selectedSet.has(photo.id) ? 'gallery.photo.unselect' : 'gallery.photo.select', { name: photo.filename })" :aria-pressed="selectedSet.has(photo.id)" :disabled="!canSelect" @click="toggle(photo)"><UiHeartIcon class="size-5" /></button>
+                      <button v-if="overview.status === 'PUBLISHED'" type="button" class="grid size-11 shrink-0 place-items-center rounded-full text-white transition-[background-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand active:scale-95 disabled:cursor-wait disabled:opacity-50 motion-reduce:transition-none" :class="[selectedSet.has(photo.id) ? 'border-2 border-white bg-heart' : mode === 'list' ? 'border border-line text-muted!' : 'bg-night/40', poppedId === photo.id && 'motion-safe:animate-heart-pop']" :aria-label="t(selectedSet.has(photo.id) ? 'gallery.photo.unselect' : 'gallery.photo.select', { name: photo.filename })" :aria-pressed="selectedSet.has(photo.id)" :disabled="!canSelect" @click="toggle(photo)" @animationend="poppedId = null"><UiHeartIcon :filled="selectedSet.has(photo.id)" :class="selectedSet.has(photo.id) ? 'size-[1.375rem]' : 'size-6'" /></button>
                     </div>
+                  </template>
+                  <template v-if="overview.status === 'PUBLISHED' && selectedSet.has(photo.id) && notedIds.has(photo.id)" #badge>
+                    <span class="block rounded-full bg-white px-2.5 py-1 text-xs font-semibold leading-tight text-brand shadow-sm">{{ t('gallery.note.title') }}</span>
                   </template>
                 </PhotoTile>
               </template>
             </PhotoGallery>
           </ClientOnly>
-          <div v-if="paged.error.value && visiblePhotos.length" role="alert" class="mt-6 flex flex-wrap items-center justify-center gap-2 text-center text-sm text-danger">
+          <div v-if="paged.error.value && visiblePhotos.length" role="alert" class="mt-6 flex flex-wrap items-center justify-center gap-2 px-4 text-center text-sm text-danger">
             {{ failureText(paged.error.value) }}
             <UiButton variant="secondary" size="sm" @click="paged.loadMore">{{ t('gallery.retry') }}</UiButton>
           </div>
         </template>
       </template>
     </main>
-    <div v-if="!focusPhoto && overview && !overview.canJoin" class="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div v-if="!focusPhoto && overview && !overview.canJoin" class="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 px-2.5 pb-[max(.875rem,env(safe-area-inset-bottom))] sm:pb-6">
       <p role="status" aria-live="polite" class="max-w-sm rounded-full bg-ink/90 px-4 py-2 text-center text-sm text-white shadow-lg transition-opacity motion-reduce:transition-none" :class="status ? 'opacity-100' : 'opacity-0'">{{ statusText }}</p>
-      <SelectionIsland :can-select="canSelect" :selected-count="selectedIds.length" :status="overview.status" :limit-hint="limitHint" :filter-selected="filter === 'selected'" :download="overview.download" :basket-count="downloadBasket.size" @toggle-filter="filter = filter === 'selected' ? 'all' : 'selected'" @download="showDownloadSheet" />
+      <button v-if="downloadBasket.size" type="button" class="focus-ring pointer-events-auto min-h-11 rounded-full border border-brand bg-white px-5 text-sm font-semibold text-brand shadow-lg tabular-nums" @click="showDownloadSheet">{{ say('gallery.island.basket', { count: downloadBasket.size }) }}</button>
+      <SelectionDock v-if="dockVisible" :count="selectedIds.length" :max="maxSelected" :limit-text="messageText(limitMessage)" :covers="covers" :full="limitHit" :can-review="selectionLoaded" @review="showPicks" />
     </div>
     <div v-if="focusPhoto" class="fixed inset-0 z-30 flex flex-col overscroll-contain bg-night text-white sm:flex-row" role="dialog" aria-modal="true" :aria-label="focusPhoto.filename">
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
         <div class="flex items-center gap-3 px-3 pt-[max(.5rem,env(safe-area-inset-top))] pb-2 sm:px-5 sm:py-3">
-          <p class="shrink-0 text-sm font-semibold tabular-nums text-white/90">{{ focusIndex + 1 }} / {{ focusTotal }}</p>
+          <p class="shrink-0 text-sm font-semibold tabular-nums text-white/90">{{ focusIndex + 1 }} / {{ wallTotal }}</p>
           <h2 class="min-w-0 flex-1 truncate text-sm text-white/70" :title="focusPhoto.filename">{{ focusPhoto.filename }}</h2>
           <label v-if="downloadMode === 'basket' && canBasket" class="grid size-11 shrink-0 place-items-center rounded-full bg-white/10" :title="t('gallery.photo.basket', { name: focusPhoto.filename })"><input type="checkbox" class="size-5 accent-brand" :aria-label="t('gallery.photo.basket', { name: focusPhoto.filename })" :checked="downloadBasket.has(focusPhoto.id)" @change="toggleBasket(focusPhoto.id)"></label>
           <button v-if="overview?.download?.canSingle" type="button" :aria-label="t('gallery.viewer.downloadNamed', { name: focusPhoto.filename })" :aria-busy="singleSaving || singleStatus === 'loading'" :disabled="singleSaving" class="relative grid size-11 shrink-0 place-items-center rounded-full text-xl hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white disabled:cursor-wait" :title="t(singleStatus === 'ready' ? 'gallery.viewer.originalReady' : 'gallery.viewer.download')" @click="saveSingle(focusPhoto.id)">

@@ -19,6 +19,8 @@
   --color-warn-soft: #fff8e9;
   --color-warn-line: #e9d6b3;
   --color-night: #121612;
+  /* The heart on the dark green selection dock. */
+  --color-heart-bright: #ffb9c5;
   /* Logo gold; homepage accent only. */
   --color-gold: #e8ac22;
 
@@ -31,6 +33,17 @@
   --animate-hero-drift: hero-drift 18s ease-in-out infinite alternate;
   --animate-hero-twinkle: hero-twinkle 3.6s ease-in-out infinite;
 
+  /* Customer gallery: a chosen heart, and the dock explaining the limit. Always applied through `motion-safe:`. */
+  --animate-heart-pop: heart-pop 220ms cubic-bezier(0.23, 1, 0.32, 1);
+  --animate-dock-up: dock-up 260ms cubic-bezier(0.32, 0.72, 0, 1);
+
+  @keyframes heart-pop {
+    0% { transform: scale(0.8); }
+    60% { transform: scale(1.12); }
+  }
+  @keyframes dock-up {
+    from { opacity: 0; transform: translateY(12px); }
+  }
   @keyframes hero-rise {
     from { opacity: 0; transform: translateY(14px); }
   }

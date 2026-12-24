@@ -31,6 +31,12 @@ export function gridColumns(containerWidth: number, minCellWidth: number, gap: n
   return Math.max(minColumns, Math.floor((containerWidth + gap) / (minCellWidth + gap)))
 }
 
+/** A stored choice wins; otherwise a phone shows whole photos in two columns and a wider screen fills rows. */
+export function initialGalleryLayout(stored: unknown, screenWidth: number): GalleryLayout {
+  if (isGalleryLayout(stored)) return stored
+  return screenWidth < 640 ? 'masonry' : 'justified'
+}
+
 // Uniform cells; `extraHeight` reserves the caption under each image.
 export function gridRows(count: number, containerWidth: number, columns: number, gap: number, cellRatio: number, extraHeight: number): LayoutRow[] {
   if (count === 0 || containerWidth <= 0) return []

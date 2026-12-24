@@ -19,7 +19,7 @@ test('an open customer tab sees the retained set when the studio reopens selecti
     return route.continue()
   })
   await page.goto(`/album/${albumId}`)
-  await expect(page.getByText('Bộ ảnh đã chốt', { exact: false })).toBeVisible()
+  await expect(page.getByText('Studio đã chốt bộ ảnh này', { exact: false })).toBeVisible()
   status = 'PUBLISHED'
   cycle = 2
   await expect(page.getByRole('button', { name: 'Bỏ chọn A.jpg' })).toBeVisible({ timeout: 10_000 })

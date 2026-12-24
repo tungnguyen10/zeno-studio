@@ -1,5 +1,4 @@
 {
-  "selectedPhotos": "Selected photos",
   "retry": "Try again",
   "loading": {
     "album": "Opening album",
@@ -9,21 +8,8 @@
     "photos": "Loading photos",
     "selection": "Syncing your selection…"
   },
-  "subtitle": {
-    "published": "{count} photo · Expires {date} | {count} photos · Expires {date}",
-    "due": "Expires {date}",
-    "finalized": "Selection finalized · Expires {date}"
-  },
   "limit": {
-    "hint": {
-      "range": "Choose {min}–{max} photos",
-      "exact": "Choose exactly {count} photo | Choose exactly {count} photos",
-      "minimum": "Choose at least {count} photo | Choose at least {count} photos",
-      "maximum": "Choose up to {count} photo | Choose up to {count} photos"
-    },
     "reached": {
-      "range": "You’ve reached the limit of {min}–{max} photos",
-      "count": "You’ve reached the limit of {count} photo | You’ve reached the limit of {count} photos",
       "unlimited": "You’ve reached the selection limit"
     }
   },
@@ -45,7 +31,8 @@
     "justified": "Justified rows",
     "grid": "Grid",
     "masonry": "Masonry",
-    "list": "List"
+    "list": "List",
+    "change": "Change layout"
   },
   "viewer": {
     "close": "Close photo",
@@ -102,7 +89,8 @@
     "syncPending": "Your selection isn’t synced yet. Retrying…",
     "unselectBlocked": "Couldn’t unselect because the note isn’t saved.",
     "changedElsewhere": "The selection changed on another device. It has been synced.",
-    "openNotCounted": "This album visit couldn’t be added to the studio’s statistics."
+    "openNotCounted": "This album visit couldn’t be added to the studio’s statistics.",
+    "notesNotLoaded": "Couldn’t load your notes."
   },
   "missingToken": "This link is missing its access code. Ask the sender or the studio for the full link.",
   "island": {
@@ -197,5 +185,30 @@
     "continue": "Continue here",
     "copyFailed": "Couldn’t copy automatically. Press and hold the link below to copy it:",
     "copiedHelp": "Link copied. Paste it into Safari or Chrome to open the album."
+  },
+  "tabs": {
+    "label": "Photos shown",
+    "all": "All photos",
+    "picks": "Your picks {count}"
+  },
+  "intro": {
+    "unlimited": "Choose your photos by {date}. Every tap saves by itself.",
+    "range": "Choose {min}–{max} photos by {date}. Every tap saves by itself.",
+    "exact": "Choose exactly {count} photo by {date}. Every tap saves by itself. | Choose exactly {count} photos by {date}. Every tap saves by itself.",
+    "minimum": "Choose at least {count} photo by {date}. Every tap saves by itself. | Choose at least {count} photos by {date}. Every tap saves by itself.",
+    "maximum": "Choose up to {count} photo by {date}. Every tap saves by itself. | Choose up to {count} photos by {date}. Every tap saves by itself."
+  },
+  "final": {
+    "title": "Your {count} final photo | Your {count} final photos",
+    "body": "The studio finalized this selection. To change something, message the studio.",
+    "download": "Download {count} photo | Download {count} photos"
+  },
+  "dock": {
+    "label": "Your selection",
+    "empty": "Tap a heart to choose",
+    "chosen": "{count} photo chosen | {count} photos chosen",
+    "chosenOf": "{count} of {max} chosen",
+    "full": "All {count} chosen. Remove one to add another.",
+    "review": "Review"
   }
 }

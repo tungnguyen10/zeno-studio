@@ -199,7 +199,7 @@ test('iOS saves many selected photos to Photos in batches of 12 and keeps ZIP as
     return route.continue()
   })
   await page.goto(`/album/${albumId}`)
-  await page.getByRole('button', { name: 'Tải xuống' }).click()
+  await page.getByRole('button', { name: 'Tải 13 ảnh' }).click()
   await page.getByRole('button', { name: 'Chuẩn bị tải 13 ảnh' }).click()
   await page.getByRole('button', { name: 'Lưu ảnh 1–12 vào Ảnh' }).click()
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __shared: File[][] }).__shared.map(files => files.length)))).toEqual([12])
@@ -249,7 +249,7 @@ test('selected originals are prefetched to disk cache so saving needs no new dow
     return (await cache.keys()).length
   })).toBe(2)
 
-  await page.getByRole('button', { name: 'Tải xuống' }).click()
+  await page.getByRole('button', { name: 'Tải 2 ảnh' }).click()
   await page.getByRole('button', { name: 'Lưu 2 ảnh vào Ảnh' }).click()
   await expect.poll(() => sharedFiles(page)).toEqual([{ name: 'cached-1.jpg', bytes: [7, 8, 9] }])
   expect(await page.evaluate(() => (window as unknown as { __shared: File[][] }).__shared[0]!.map(file => file.name))).toEqual(['cached-1.jpg', 'cached-2.jpg'])
@@ -294,7 +294,7 @@ test('download basket stays independent of saved hearts and shows a bounded plan
   await expect(page.getByRole('button', { name: 'Tải xuống' })).toBeFocused()
 })
 
-test('finalized Island uses the Studio snapshot count and selected label', async ({ page }) => {
+test('a finalized album uses the Studio snapshot count and selected label', async ({ page }) => {
   await page.route('https://drive.google.com/thumbnail**', route => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg }))
   await page.route(`**/api/album/${albumId}/**`, route => {
     const path = new URL(route.request().url()).pathname
@@ -308,8 +308,8 @@ test('finalized Island uses the Studio snapshot count and selected label', async
     return route.continue()
   })
   await page.goto(`/album/${albumId}`)
-  await expect(page.getByText('3 ảnh đã chốt')).toBeVisible()
-  await page.getByRole('button', { name: 'Tải xuống' }).click()
+  await expect(page.getByRole('heading', { name: '3 ảnh đã chốt của bạn' })).toBeVisible()
+  await page.getByRole('button', { name: 'Tải 3 ảnh' }).click()
   await expect(page.getByRole('button', { name: 'Tải bộ ảnh đã chốt' })).toBeVisible()
 })
 

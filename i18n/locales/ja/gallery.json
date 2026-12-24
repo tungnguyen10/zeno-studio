@@ -1,5 +1,4 @@
 {
-  "selectedPhotos": "選んだ写真",
   "retry": "再試行",
   "loading": {
     "album": "アルバムを開いています",
@@ -9,21 +8,8 @@
     "photos": "写真を読み込んでいます",
     "selection": "選択内容を同期しています…"
   },
-  "subtitle": {
-    "published": "{count}枚・期限 {date}",
-    "due": "期限 {date}",
-    "finalized": "選択確定済み・期限 {date}"
-  },
   "limit": {
-    "hint": {
-      "range": "{min}～{max}枚を選んでください",
-      "exact": "ちょうど{count}枚を選んでください",
-      "minimum": "{count}枚以上を選んでください",
-      "maximum": "{count}枚まで選べます"
-    },
     "reached": {
-      "range": "上限（{min}～{max}枚）に達しました",
-      "count": "上限の{count}枚に達しました",
       "unlimited": "選択の上限に達しました"
     }
   },
@@ -45,7 +31,8 @@
     "justified": "行をそろえる",
     "grid": "グリッド",
     "masonry": "段違い",
-    "list": "リスト"
+    "list": "リスト",
+    "change": "表示を変更"
   },
   "viewer": {
     "close": "写真を閉じる",
@@ -102,7 +89,8 @@
     "syncPending": "選択内容をまだ同期できていません。再試行しています…",
     "unselectBlocked": "メモが保存されていないため、選択を解除できません。",
     "changedElsewhere": "別の端末で選択内容が変更されたため、同期しました。",
-    "openNotCounted": "今回の閲覧をスタジオの集計に記録できませんでした。"
+    "openNotCounted": "今回の閲覧をスタジオの集計に記録できませんでした。",
+    "notesNotLoaded": "メモを読み込めませんでした。"
   },
   "missingToken": "このリンクにはアクセスコードがありません。送り主かスタジオに完全なリンクを依頼してください。",
   "island": {
@@ -197,5 +185,30 @@
     "continue": "このまま続ける",
     "copyFailed": "自動でコピーできませんでした。下のリンクを長押ししてコピーしてください。",
     "copiedHelp": "リンクをコピーしました。SafariかChromeに貼り付けてアルバムを開いてください。"
+  },
+  "tabs": {
+    "label": "表示する写真",
+    "all": "すべて",
+    "picks": "選んだ写真 {count}"
+  },
+  "intro": {
+    "unlimited": "{date}までに写真を選んでください。選択は自動で保存されます。",
+    "range": "{date}までに{min}～{max}枚選んでください。選択は自動で保存されます。",
+    "exact": "{date}までにちょうど{count}枚選んでください。選択は自動で保存されます。",
+    "minimum": "{date}までに{count}枚以上選んでください。選択は自動で保存されます。",
+    "maximum": "{date}までに{count}枚まで選べます。選択は自動で保存されます。"
+  },
+  "final": {
+    "title": "確定した{count}枚の写真",
+    "body": "スタジオがこの選択を確定しました。変更したい場合はスタジオに連絡してください。",
+    "download": "{count}枚をダウンロード"
+  },
+  "dock": {
+    "label": "選んだ写真の状況",
+    "empty": "ハートをタップして選ぶ",
+    "chosen": "{count}枚選択中",
+    "chosenOf": "{count} / {max}枚",
+    "full": "{count}枚すべて選びました。追加するには1枚外してください。",
+    "review": "確認する"
   }
 }

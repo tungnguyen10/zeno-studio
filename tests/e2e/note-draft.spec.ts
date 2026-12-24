@@ -14,12 +14,13 @@ type NoteBody = { text: string; expectedVersion: number; expectedCycle?: number 
 async function mockAlbum(page: Page, selected: string[] = [photoA, photoB], fillers = 0) {
   const ids = [photoA, photoB, ...Array.from({ length: fillers }, (_, index) => `44444444-4444-4444-8444-${String(index).padStart(12, '0')}`)]
   ids.slice(2).forEach((id, index) => { names[id] = `F${index}.jpg` })
+  const emptyNotes = Object.fromEntries(ids.map(id => [id, { body: '', version: 0 }]))
   const server = {
     status: 'PUBLISHED',
     cycle: 1,
     selected: new Set(selected),
     selectionVersion: 0,
-    notes: { [photoA]: { body: '', version: 0 }, [photoB]: { body: '', version: 0 } } as Record<string, { body: string; version: number }>,
+    notes: emptyNotes as Record<string, { body: string; version: number }>,
     noteReadFails: false,
     notePutStatus: 200,
     noteDelay: 0,
@@ -52,6 +53,7 @@ async function mockAlbum(page: Page, selected: string[] = [photoA, photoB], fill
     if (path.endsWith('/photos')) server.photoReads++
     if (path.endsWith('/photos')) return json({ items: ids.map((id, index) => ({ id, sourceFileId: `drive-${index}`, filename: names[id], width: 800, height: 1000, status: 'READY', sortOrder: index, selected: server.selected.has(id) })), nextCursor: null, total: ids.length, selectedCount: server.selected.size })
     if (path.endsWith('/selection')) return json({ version: server.selectionVersion, selectedPhotoIds: [...server.selected] })
+    if (path.endsWith('/notes')) return json({ notes: [] })
     const id = path.split('/').pop()!
     if (path.includes('/selection/')) {
       const wanted = (request.postDataJSON() as { selected: boolean }).selected

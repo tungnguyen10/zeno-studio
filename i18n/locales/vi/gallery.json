@@ -1,5 +1,4 @@
 {
-  "selectedPhotos": "Ảnh đã chọn",
   "retry": "Thử lại",
   "loading": {
     "album": "Đang mở album",
@@ -9,21 +8,8 @@
     "photos": "Đang tải ảnh",
     "selection": "Đang đồng bộ lựa chọn…"
   },
-  "subtitle": {
-    "published": "{count} ảnh · Hạn {date}",
-    "due": "Hạn {date}",
-    "finalized": "Bộ ảnh đã chốt · Hạn {date}"
-  },
   "limit": {
-    "hint": {
-      "range": "Chọn từ {min}–{max} ảnh",
-      "exact": "Cần chọn đúng {count} ảnh",
-      "minimum": "Chọn ít nhất {count} ảnh",
-      "maximum": "Chọn tối đa {count} ảnh"
-    },
     "reached": {
-      "range": "Đã đạt giới hạn {min}–{max} ảnh",
-      "count": "Đã đạt giới hạn {count} ảnh",
       "unlimited": "Đã đạt giới hạn chọn ảnh"
     }
   },
@@ -45,7 +31,8 @@
     "justified": "Hàng đều",
     "grid": "Lưới",
     "masonry": "So le",
-    "list": "Danh sách"
+    "list": "Danh sách",
+    "change": "Đổi cách xem"
   },
   "viewer": {
     "close": "Đóng ảnh",
@@ -102,7 +89,8 @@
     "syncPending": "Chưa đồng bộ được lựa chọn. Đang thử lại…",
     "unselectBlocked": "Chưa bỏ chọn được vì ghi chú chưa lưu.",
     "changedElsewhere": "Lựa chọn đã thay đổi ở thiết bị khác. Đã đồng bộ lại.",
-    "openNotCounted": "Không ghi được lượt mở album vào thống kê studio."
+    "openNotCounted": "Không ghi được lượt mở album vào thống kê studio.",
+    "notesNotLoaded": "Chưa tải được ghi chú của bạn."
   },
   "missingToken": "Link thiếu mã truy cập, hãy xin lại link đầy đủ từ người gửi hoặc studio",
   "island": {
@@ -197,5 +185,30 @@
     "continue": "Tiếp tục ở đây",
     "copyFailed": "Không sao chép được tự động. Nhấn giữ link dưới đây để sao chép:",
     "copiedHelp": "Đã sao chép link. Dán vào Safari/Chrome để mở album."
+  },
+  "tabs": {
+    "label": "Ảnh đang xem",
+    "all": "Tất cả ảnh",
+    "picks": "Ảnh bạn chọn {count}"
+  },
+  "intro": {
+    "unlimited": "Chọn ảnh bạn thích trước ngày {date}. Mỗi lần chạm đều tự lưu.",
+    "range": "Chọn từ {min}–{max} ảnh trước ngày {date}. Mỗi lần chạm đều tự lưu.",
+    "exact": "Chọn đúng {count} ảnh trước ngày {date}. Mỗi lần chạm đều tự lưu.",
+    "minimum": "Chọn ít nhất {count} ảnh trước ngày {date}. Mỗi lần chạm đều tự lưu.",
+    "maximum": "Chọn tối đa {count} ảnh trước ngày {date}. Mỗi lần chạm đều tự lưu."
+  },
+  "final": {
+    "title": "{count} ảnh đã chốt của bạn",
+    "body": "Studio đã chốt bộ ảnh này. Muốn thay đổi, bạn hãy nhắn cho studio.",
+    "download": "Tải {count} ảnh"
+  },
+  "dock": {
+    "label": "Lựa chọn của bạn",
+    "empty": "Chạm tim để chọn ảnh",
+    "chosen": "{count} ảnh đã chọn",
+    "chosenOf": "{count}/{max} ảnh đã chọn",
+    "full": "Đã chọn đủ {count} ảnh. Bỏ một ảnh để chọn ảnh khác.",
+    "review": "Xem lại"
   }
 }

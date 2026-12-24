@@ -61,7 +61,7 @@ test('customer opens album, saves a selection and an independent note', async ({
   await expect(page).toHaveURL(`/album/${albumId}?token=${'a'.repeat(43)}`)
   await expect.poll(() => driveSizes).toContain('w320')
   await page.getByRole('button', { name: 'Chọn Ảnh A.JPG' }).click()
-  await expect(page.getByText('1 ảnh đã chọn')).toBeVisible()
+  await expect(page.getByText('1/5 ảnh đã chọn')).toBeVisible()
   await page.getByRole('button', { name: 'Mở ảnh Ảnh A.JPG' }).click()
   await expect.poll(() => driveSizes).toContain('w640')
   expect(driveSizes).not.toContain('w1280')
@@ -100,7 +100,8 @@ test('shows an explicit failure in the gallery and Focus when Drive images fail'
 
 const responsiveCases = [
   { name: 'mobile', viewport: { width: 390, height: 800 }, deviceScaleFactor: 3, expected: 'w640' },
-  { name: 'tablet', viewport: { width: 820, height: 1100 }, deviceScaleFactor: 2, expected: 'w640' },
+  // The wall runs to the screen edge, so a tablet now fits four narrower columns.
+  { name: 'tablet', viewport: { width: 820, height: 1100 }, deviceScaleFactor: 2, expected: 'w480' },
   { name: 'desktop', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, expected: 'w320' },
 ]
 

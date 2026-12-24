@@ -7,9 +7,9 @@ const lineIos = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWeb
 const vietnamese = /[àáâãèéêìíòóôõùúýăđĩũơư\u1EA0-\u1EF9]/iu
 
 const languages = [
-  { language: 'en', browser: 'en-US', select: 'Select A.jpg', picked: '1 photo selected', open: 'Open photo A.jpg', chosen: 'Selected', note: 'Retouching note', saved: 'Note saved', close: 'Close photo', download: 'Download', sheet: 'Download originals', prepare: 'Prepare 1 photo', part: 'Download part 1', line: 'Open in default browser' },
-  { language: 'vi', browser: 'vi-VN', select: 'Chọn A.jpg', picked: '1 ảnh đã chọn', open: 'Mở ảnh A.jpg', chosen: 'Đã chọn', note: 'Ghi chú chỉnh sửa', saved: 'Đã lưu ghi chú', close: 'Đóng ảnh', download: 'Tải xuống', sheet: 'Tải ảnh gốc', prepare: 'Chuẩn bị tải 1 ảnh', part: 'Tải phần 1', line: 'Mở bằng trình duyệt mặc định' },
-  { language: 'ja', browser: 'ja-JP', select: 'A.jpgを選ぶ', picked: '1枚選択中', open: '写真A.jpgを開く', chosen: '選択中', note: 'レタッチのメモ', saved: 'メモを保存しました', close: '写真を閉じる', download: 'ダウンロード', sheet: '元の写真をダウンロード', prepare: '1枚のダウンロードを準備', part: 'パート1をダウンロード', line: 'デフォルトのブラウザで開く' },
+  { language: 'en', browser: 'en-US', select: 'Select A.jpg', picked: '1 of 5 chosen', open: 'Open photo A.jpg', chosen: 'Selected', note: 'Retouching note', saved: 'Note saved', close: 'Close photo', download: 'Download', sheet: 'Download originals', prepare: 'Prepare 1 photo', part: 'Download part 1', line: 'Open in default browser' },
+  { language: 'vi', browser: 'vi-VN', select: 'Chọn A.jpg', picked: '1/5 ảnh đã chọn', open: 'Mở ảnh A.jpg', chosen: 'Đã chọn', note: 'Ghi chú chỉnh sửa', saved: 'Đã lưu ghi chú', close: 'Đóng ảnh', download: 'Tải xuống', sheet: 'Tải ảnh gốc', prepare: 'Chuẩn bị tải 1 ảnh', part: 'Tải phần 1', line: 'Mở bằng trình duyệt mặc định' },
+  { language: 'ja', browser: 'ja-JP', select: 'A.jpgを選ぶ', picked: '1 / 5枚', open: '写真A.jpgを開く', chosen: '選択中', note: 'レタッチのメモ', saved: 'メモを保存しました', close: '写真を閉じる', download: 'ダウンロード', sheet: '元の写真をダウンロード', prepare: '1枚のダウンロードを準備', part: 'パート1をダウンロード', line: 'デフォルトのブラウザで開く' },
 ]
 
 const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
@@ -32,6 +32,7 @@ async function mockAlbum(page: Page, limitReached = false) {
       selected = true
       return json(route, { status: 'saved', cycle: 1, changed: true, version: 1, selected: true, count: 1 })
     }
+    if (path.endsWith('/notes')) return json(route, { notes: [] })
     if (path.includes('/notes/')) return request.method() === 'GET'
       ? json(route, { body: '', version: 0 })
       : json(route, { status: 'saved', cycle: 1, changed: true, version: 1, body: 'Brighter' })
@@ -100,9 +101,9 @@ test.describe('a message already on screen', () => {
     await mockAlbum(page, true)
     await page.goto(`/album/${albumId}`)
     await page.getByRole('button', { name: 'Select A.jpg', exact: true }).click()
-    await expect(page.getByRole('status').filter({ hasText: 'You’ve reached the limit of 5 photos' })).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: 'All 5 chosen. Remove one to add another.' })).toBeVisible()
     await page.getByRole('banner').getByRole('combobox', { name: 'Language' }).click()
     await page.getByRole('option', { name: '日本語' }).click()
-    await expect(page.getByRole('status').filter({ hasText: '上限の5枚に達しました' })).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: '5枚すべて選びました' })).toBeVisible()
   })
 })

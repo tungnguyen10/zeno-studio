@@ -17,11 +17,15 @@ const props = withDefaults(defineProps<{
   pressed?: boolean
   highlighted?: boolean
   captionHeight: number
+  /** The customer's wall: photos without frames or names over them, the action at the bottom right. */
+  bare?: boolean
 }>(), { interactive: true })
 const emit = defineEmits<{ activate: []; error: [] }>()
 const { t } = useI18n()
 
-const overlayCaption = computed(() => props.layout === 'justified' || props.layout === 'masonry')
+const wall = computed(() => props.layout === 'justified' || props.layout === 'masonry')
+const overlayCaption = computed(() => wall.value && !props.bare)
+const unframed = computed(() => props.bare && props.layout !== 'list')
 const imageWidth = computed(() => (props.layout === 'list' ? 64 : props.box.width))
 const sizes = computed(() => `${Math.max(1, Math.round(imageWidth.value))}px`)
 const loaded = ref(false)
@@ -30,19 +34,19 @@ watch(() => props.src, () => { loaded.value = false })
 
 <template>
   <div
-    class="relative flex size-full overflow-hidden border bg-white transition-[border-color,box-shadow]"
+    class="relative flex size-full overflow-hidden transition-[border-color,box-shadow]"
     :class="[
       interactive && 'group',
       layout === 'list' ? 'flex-row items-center gap-3 rounded-2xl p-2' : 'flex-col',
-      overlayCaption ? 'rounded-xl' : layout === 'grid' ? 'rounded-2xl' : '',
-      highlighted ? 'border-brand ring-2 ring-brand' : 'border-line',
+      unframed ? 'rounded-[3px]' : overlayCaption ? 'rounded-xl bg-white' : layout === 'grid' ? 'rounded-2xl bg-white' : 'bg-white',
+      highlighted ? 'border border-brand ring-2 ring-brand' : !unframed && 'border border-line',
     ]"
   >
     <component
       :is="interactive ? 'button' : 'div'"
       :type="interactive ? 'button' : undefined"
       class="photo-placeholder relative block shrink-0 overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-brand"
-      :class="layout === 'list' ? 'h-20 w-16 rounded-lg' : 'w-full flex-1'"
+      :class="layout === 'list' ? 'h-20 w-16 rounded-lg' : ['w-full flex-1', unframed && 'rounded-[3px]']"
       :data-loading="!loaded && !failed ? '' : undefined"
       :aria-label="interactive ? actionLabel : undefined"
       :aria-pressed="interactive ? pressed : undefined"
@@ -67,18 +71,21 @@ watch(() => props.src, () => { loaded.value = false })
       >
       <span v-if="overlayCaption" class="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/60 to-transparent px-2 pb-1.5 pt-6 text-left text-xs text-white transition-opacity" :class="interactive ? 'hidden opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 sm:block' : 'block opacity-100'">{{ filename }}</span>
     </component>
-    <div v-if="layout === 'grid'" class="flex shrink-0 items-center justify-between gap-2 px-3" :style="{ height: `${captionHeight}px` }">
+    <div v-if="layout === 'grid'" class="flex shrink-0 items-center justify-between gap-2" :class="bare ? 'px-1' : 'px-3'" :style="{ height: `${captionHeight}px` }">
       <span class="min-w-0 truncate text-xs" :title="filename" translate="no">{{ filename }}</span>
-      <slot name="action" />
+      <slot v-if="!bare" name="action" />
     </div>
     <div v-else-if="layout === 'list'" class="flex min-w-0 flex-1 items-center justify-between gap-3 pr-1">
       <span class="min-w-0 truncate text-sm font-medium" :title="filename" translate="no">{{ filename }}</span>
       <slot name="action" />
     </div>
-    <div v-else class="absolute right-1.5 top-1.5">
+    <div v-else-if="!bare" class="absolute right-1.5 top-1.5">
       <slot name="action" />
     </div>
-    <div class="pointer-events-none absolute left-2 top-2">
+    <div v-if="unframed" class="absolute right-1.5" :style="{ bottom: `${(layout === 'grid' ? captionHeight : 0) + 6}px` }">
+      <slot name="action" />
+    </div>
+    <div class="pointer-events-none absolute left-2" :class="unframed ? '' : 'top-2'" :style="unframed ? { bottom: `${(layout === 'grid' ? captionHeight : 0) + 14}px` } : undefined">
       <slot name="badge" />
     </div>
   </div>
