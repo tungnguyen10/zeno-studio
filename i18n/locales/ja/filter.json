@@ -1,0 +1,238 @@
+{
+  "page": {
+    "title": "写真リストでファイルを照合",
+    "description": "お客様が選んだ写真の名前を貼り付けると、パソコンのフォルダーからRAW/JPEGを探し、該当ファイルをコピー先にコピーします。",
+    "factsLabel": "安全についての約束",
+    "facts": {
+      "copyOnly": "コピーのみ。元のファイルは削除しません",
+      "local": "ファイルはパソコンの外に出ません",
+      "findRaw": "JPG名からRAWを自動で検索"
+    },
+    "toStudio": "スタジオへ",
+    "albumTitle": "元写真の照合",
+    "albumDocumentTitle": "元写真の照合 — Zeno Studio",
+    "back": "確定した写真",
+    "loading": "確定した写真を読み込み中…"
+  },
+  "panel": {
+    "versionSummary": "版{version} · {count}枚 · コピーのみ。元写真は変更しません",
+    "unsupported": "このブラウザはフォルダーの選択とコピーに対応していません。macOSまたはWindowsのChromeかEdgeで照合してください。",
+    "unsupportedAlbum": "リストとメモの書き出しはできます。",
+    "downloadNames": "ファイル名をダウンロード（TXT）",
+    "downloadNotes": "メモをダウンロード（CSV）",
+    "downloadReport": "レポートをダウンロード（CSV）",
+    "names": {
+      "title": "写真リスト",
+      "description": "お客様が選んだファイル名を、アルバム・メッセージ・表計算シートから貼り付けてください。JPG名でも同じ名前のRAWが見つかります。",
+      "label": "探すファイル名",
+      "clear": "消去",
+      "paste": "クリップボードから貼り付け",
+      "count": "{count}件",
+      "duplicates": "重複{count}件を除外",
+      "separators": "改行・カンマ・セミコロンで区切る",
+      "clipboardEmpty": "クリップボードが空です。先にファイル名のリストをコピーしてください。",
+      "clipboardDenied": "ブラウザがクリップボードの読み取りを許可しませんでした。下の欄をクリックして⌘VまたはCtrl+Vを押してください。"
+    },
+    "guide": {
+      "title": "使い方",
+      "choose": "{button}を押すか、フォルダーをドラッグします。自動でスキャンして照合します。",
+      "review": "{filter}で、見つからない写真・同名ファイル・不明な拡張子を確認します。",
+      "copy": "画面下の{button}を押します。写真とメモは{folder}に保存されます。",
+      "copyButton": "コピー"
+    },
+    "manifest": {
+      "title": "確定リスト",
+      "unit": "枚",
+      "summary": "版{version} · メモあり{count}枚",
+      "names": "ファイル名を表示"
+    }
+  },
+  "source": {
+    "title": "元写真のフォルダーを選択",
+    "descriptionAlbum": "確定した写真リストは読み込み済みです。元写真のフォルダーを選ぶと、自動でスキャンして照合します。",
+    "description": "元写真のフォルダーを選ぶと、自動でスキャンしてファイル名リストと照合します。",
+    "choose": "元写真フォルダーを選択",
+    "chooseOther": "別のフォルダーを選択",
+    "reuse": "前回のフォルダーを使う：",
+    "readOnlyPick": "読み取り専用で開く",
+    "dropZone": "元写真フォルダーのドロップ領域",
+    "dropNow": "ドロップするとスキャンを開始します",
+    "dropHint": "または元写真フォルダーをここにドラッグ",
+    "awaitingNames": "照合結果を見るには、手順1でファイル名を貼り付けてください。",
+    "current": "元フォルダー：",
+    "readOnly": "読み取り専用",
+    "rescan": "再スキャン",
+    "forget": "このフォルダーを忘れる",
+    "scanning": "{count}件をスキャン中…",
+    "stop": "スキャンを中止",
+    "advanced": "詳細オプション",
+    "summaryDefault": "JPGリスト → RAW",
+    "summaryCustom": "カスタム",
+    "fileType": "ファイル形式",
+    "types": {
+      "raw": "RAW（すべての拡張子）",
+      "jpeg": "JPEG",
+      "all": "RAW + JPEG",
+      "custom": "カスタム"
+    },
+    "matchBy": "照合方法",
+    "matchStem": "拡張子を除く名前（JPG → RAW）",
+    "matchFull": "ファイル名全体",
+    "extensions": "写真の拡張子",
+    "sidecar": "一致した写真の.xmpサイドカーもコピー",
+    "preserve": "コピー時に元のフォルダー構成を保つ"
+  },
+  "destination": {
+    "saveTo": "保存先：",
+    "collapse": "閉じる",
+    "change": "変更",
+    "legend": "ファイルの保存先を選択",
+    "auto": "自動：",
+    "relative": "元フォルダー内のサブフォルダー",
+    "picker": "別のフォルダー",
+    "relativeLabel": "相対パス",
+    "choose": "別の保存先を選択",
+    "readOnly": "元フォルダーは読み取り専用です。コピーするには「別のフォルダー」に切り替えてください。",
+    "none": "フォルダー未選択"
+  },
+  "preview": {
+    "title": "確認してコピー",
+    "incomplete": "スキャン結果が不完全な可能性があります。",
+    "unknownCopied": "不明な拡張子の{count}件はRAWとしてコピーします：",
+    "unknownCheck": "RAW写真でない場合は確認してください。",
+    "unknownSkipped": "RAWがあるためスキップ",
+    "missing": "{count}枚が見つかりません。コピー時はスキップします。",
+    "copyList": "リストをコピー",
+    "listCopied": "見つからない{count}件の名前をコピーしました。",
+    "listCopyFailed": "クリップボードにコピーできませんでした。CSVレポートをダウンロードしてください。",
+    "unresolved": "同名ファイルの写真があと{count}枚、選択が必要です。",
+    "ambiguousHelp": "同じ名前が複数のサブフォルダーにあります。下で写真ごとに選ぶか、優先するフォルダーを指定してください。",
+    "preferFolder": "優先フォルダー",
+    "rootFolder": "（最上位フォルダー）",
+    "folderOption": "{folder}（{count}枚）",
+    "skipRemaining": "残りをすべてスキップ",
+    "folderAssigned": "次のフォルダーから{count}枚を割り当てました：",
+    "filterLabel": "照合結果の絞り込み",
+    "filters": {
+      "review": "要確認",
+      "all": "すべて",
+      "matched": "一致",
+      "missing": "未検出",
+      "ambiguous": "要選択",
+      "unknown": "不明な拡張子"
+    },
+    "empty": "この項目はありません。",
+    "listLabel": "照合結果",
+    "unknownBadge": "不明な拡張子",
+    "matchedWith": "一致先",
+    "notFound": "見つかりません",
+    "sameName": "同名ファイル{count}件",
+    "chooseFile": "ファイルを選ぶかスキップ",
+    "skipFile": "このファイルをスキップ",
+    "previous": "前へ",
+    "next": "次へ",
+    "page": "{page} / {total}ページ",
+    "conflictsTitle": "保存先にある同名ファイルはスキップします。その他の重複は名前を変えてください",
+    "rename": "必要なら保存先の名前を変更"
+  },
+  "conflict": {
+    "invalidName": "保存先の名前が無効です",
+    "duplicate": "複数のファイルが同じ保存先の名前になります",
+    "exists": "保存先にすでにあります"
+  },
+  "action": {
+    "copy": "{count}ファイルをコピー",
+    "copySkipping": "{count}ファイルをコピー · 未検出{missing}枚はスキップ",
+    "matched": "一致{count}枚",
+    "files": "{count}ファイル",
+    "missing": "未検出{count}",
+    "ambiguous": "要選択{count}",
+    "existing": "保存先に既存{count}件",
+    "blocking": "要修正の競合{count}件",
+    "blocker": {
+      "unsupported": "このブラウザはフォルダーのコピーに対応していません。",
+      "unresolved": "要選択の名前は、ファイルを選ぶかスキップしてください。",
+      "conflicts": "競合している保存先の名前を修正してください。",
+      "empty": "コピーできる一致ファイルがまだありません。",
+      "noDestination": "コピーの前に別の保存先を選択してください。",
+      "readOnly": "読み取り専用の場合は別の保存先を選択してください。"
+    },
+    "progress": "{done}/{total}ファイル",
+    "progressLabel": "コピーの進行状況",
+    "done": "完了{count}",
+    "skipped": "スキップ{count}",
+    "failed": "失敗{count}",
+    "cancelled": "未実行{count}",
+    "reports": "保存先のレポート：",
+    "partial": "途中のファイルはそのまま残ります。その写真をコピーするには、別の保存先を選んで再スキャンしてください。",
+    "stop": "中止",
+    "retry": "失敗・未実行のファイルを再試行",
+    "previous": "前回のコピー：完了{copied} · スキップ{skipped} · 失敗{failed} · 未実行{cancelled}",
+    "previousReport": "前回のレポートをダウンロード"
+  },
+  "message": {
+    "scanning": "ファイル名をスキャン中…",
+    "scanned": "{count}件をスキャンしました。",
+    "scanStopped": "スキャンを中止しました。",
+    "copied": "コピー{copied}件、スキップ{skipped}件、失敗{failed}件。",
+    "reportNotWritten": "レポートを保存先に書き込めませんでした：{reason}。このページからダウンロードできます。",
+    "matchFailed": "照合できませんでした：{reason}",
+    "checkFailed": "保存先フォルダーを確認できませんでした：{reason}",
+    "statsFailed": "照合は完了しましたが、統計を記録できませんでした。",
+    "cannotReopen": "フォルダー「{name}」を開き直せませんでした。もう一度選択してください。",
+    "folderGone": "フォルダー「{name}」が見つかりません。もう一度選択してください。",
+    "dropFolder": "元写真のフォルダーごとドロップしてください。",
+    "dropDenied": "フォルダー「{name}」を使う権限がありません。",
+    "dropOne": "ドロップできる元写真フォルダーは1つだけです。",
+    "sourceReadOnly": "元フォルダーは読み取り専用です。別の保存先を選択してください。",
+    "needWrite": "保存先フォルダーを作成するには「{name}」への書き込み権限が必要です。許可するか、「別のフォルダー」を選択してください。"
+  },
+  "error": {
+    "chooseSource": "元フォルダーを選択できませんでした",
+    "openSource": "元フォルダーを開けませんでした",
+    "useDropped": "ドロップしたフォルダーを使えませんでした",
+    "chooseDestination": "保存先フォルダーを選択できませんでした",
+    "scan": "元フォルダーをスキャンできませんでした。",
+    "copy": "コピーできませんでした",
+    "path": "無効なパスです"
+  },
+  "reason": {
+    "unknown": "不明なエラー"
+  },
+  "code": {
+    "path": {
+      "notRelative": "元フォルダー内のパスだけを入力してください。",
+      "invalidName": "macOSまたはWindowsで使えないフォルダー名です。"
+    },
+    "source": {
+      "noRead": "元ファイルを読み取る権限がありません"
+    },
+    "destination": {
+      "noWrite": "保存先フォルダーに書き込む権限がありません",
+      "notChosen": "保存先フォルダーが選択されていません",
+      "sameAsSource": "元フォルダーとは別の保存先を選ぶか、サブフォルダーを使ってください。"
+    },
+    "copy": {
+      "exists": "保存先に同じファイルがあります",
+      "stopped": "コピー前に中止しました",
+      "sameFile": "元と保存先が同じファイルです",
+      "sizeMismatch": "コピーしたファイルのサイズが一致しません",
+      "failed": "ファイルをコピーできませんでした"
+    },
+    "scan": {
+      "depth": "{path}をスキップしました：64階層を超えています。",
+      "unreadable": "{path}を読み取れませんでした。"
+    },
+    "report": {
+      "ambiguousSkipped": "要選択のファイルをスキップしました",
+      "unknownSkipped": "RAWがあるためスキップ"
+    },
+    "browser": {
+      "notAllowed": "ブラウザにフォルダーやファイルを使う権限がありません",
+      "notFound": "ファイルまたはフォルダーが見つかりません（移動か削除された可能性があります）",
+      "locked": "ファイルまたはフォルダーがロックされていて変更できません",
+      "diskFull": "保存先ディスクの空き容量が足りません",
+      "notReadable": "ファイルを読み取れません。ドライブとアクセス権を確認してください"
+    }
+  }
+}
