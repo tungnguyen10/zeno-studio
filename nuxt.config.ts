@@ -3,6 +3,9 @@ import { LOCALES, LOCALIZED_PATHS } from './shared/i18n/locale'
 
 export default defineNuxtConfig({
   compatibilityDate: '2026-10-13',
+  // The browser suites turn DevTools off: it leaves a rejection unhandled when a test navigates mid-load,
+  // and Nuxt's dev error overlay then shows it in every connected tab. `npm run dev` keeps it.
+  devtools: { enabled: process.env.ZENO_DEVTOOLS !== 'off' },
   modules: ['@pinia/nuxt'],
   hooks: {
     // Dynamic chunks are prefetched by default, which would download every language on every page.
