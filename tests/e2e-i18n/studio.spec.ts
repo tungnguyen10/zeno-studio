@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
+import shareMessages from '../../i18n/share-messages.json' with { type: 'json' }
 
 const studioId = '22222222-2222-4222-8222-222222222222'
 const inDays = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString()
@@ -142,6 +143,35 @@ for (const language of albumPages) {
       await dialog.getByRole('button', { name: language.create }).click()
       await expect(dialog.getByRole('alert')).toContainText(language.drive)
       if (foreign) expect(await vietnameseLeft(page)).toEqual([])
+    })
+  })
+}
+
+for (const [browser, names, greeting] of [
+  ['en-US', { panel: 'Link and QR code', copy: 'Copy link with a message' }, 'en'],
+  ['ja-JP', { panel: 'リンクとQRコード', copy: 'メッセージ付きでリンクをコピー' }, 'ja'],
+] as const) {
+  test.describe(`client message from the studio in ${browser}`, () => {
+    test.use({ locale: browser })
+
+    test('is written in the language on screen', async ({ page }) => {
+      await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { Object.assign(window, { copied: text }) } } }))
+      await page.route(url => url.pathname.startsWith('/api/'), route => {
+        const path = new URL(route.request().url()).pathname
+        if (path === '/api/auth/get-session') return json(route, { user: { id: 'u', name: 'Owner', email: 'owner@example.com', emailVerified: true }, session: { id: 's', userId: 'u' } })
+        if (path === '/api/studio') return json(route, { studios: [{ id: studioId, name: 'Zed', role: 'owner' }] })
+        if (path.endsWith('/albums')) return json(route, { albums: [albums[3]] })
+        if (path.endsWith('/share')) return json(route, { customerToken: 'a'.repeat(43) })
+        return json(route, { isAdmin: false })
+      })
+      await page.goto('/studio?view=all')
+      await hydrated(page)
+      await page.getByRole('button', { name: new RegExp(names.panel) }).first().click()
+      await page.getByRole('dialog').getByRole('button', { name: names.copy }).click()
+      const template = (shareMessages as Record<string, { invite: string }>)[greeting]!.invite
+      const link = `${new URL(page.url()).origin}/album/a4?token=${'a'.repeat(43)}`
+      await expect.poll(() => page.evaluate(() => (window as unknown as { copied?: string }).copied))
+        .toBe(template.replace('{title}', 'Vy').replace('{link}', link))
     })
   })
 }

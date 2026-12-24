@@ -68,8 +68,9 @@ test('keeps the form', async ({ page }) => {
   await choose(page, '日本語')
   await expect(page).toHaveURL(/\/ja\/create$/)
   await expect(html(page)).toHaveAttribute('lang', 'ja')
-  await expect(title).toHaveValue('Mai & Quang')
+  // First: a reloaded page would have lost the title too, and this says why.
   expect(await page.evaluate(() => (window as TestWindow).sameDocument)).toBe(true)
+  await expect(title).toHaveValue('Mai & Quang')
 })
 
 test('keeps the scroll position', async ({ page }) => {

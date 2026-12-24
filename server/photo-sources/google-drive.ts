@@ -1,6 +1,5 @@
+import { DRIVE_ID as driveId, parseDriveFolderLink } from '../../shared/domain/drive-link'
 import type { FolderReference, PhotoPage, PhotoSourceAdapter, SourcePhoto } from './photo-source'
-
-const driveId = /^[A-Za-z0-9_-]{3,}$/
 
 function isTrustedThumbnailLink(input: string): boolean {
   try {
@@ -26,14 +25,9 @@ async function errorReason(response: Response): Promise<string | undefined> {
 }
 
 export function parseGoogleDriveFolderLink(input: string): FolderReference {
-  let url: URL
-  try { url = new URL(input) } catch { throw new InvalidDriveFolderLinkError('Google Drive folder link không hợp lệ') }
-  if (url.protocol !== 'https:' || url.hostname !== 'drive.google.com') throw new InvalidDriveFolderLinkError('Google Drive folder link không hợp lệ')
-  const folderId = url.pathname.match(/^\/drive(?:\/u\/\d+)?\/folders\/([A-Za-z0-9_-]+)/)?.[1]
-    ?? (url.pathname === '/drive/u/0/folders' ? url.searchParams.get('id') : null)
-  if (!folderId || !driveId.test(folderId)) throw new InvalidDriveFolderLinkError('Google Drive folder link không hợp lệ')
-  const resourceKey = url.searchParams.get('resourcekey') ?? undefined
-  return { folderId, ...(resourceKey ? { resourceKey } : {}) }
+  const folder = parseDriveFolderLink(input)
+  if (!folder) throw new InvalidDriveFolderLinkError('Google Drive folder link không hợp lệ')
+  return folder
 }
 
 interface DriveFile {

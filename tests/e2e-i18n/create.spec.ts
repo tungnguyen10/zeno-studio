@@ -246,3 +246,38 @@ for (const language of ['en', 'vi', 'ja'] as const) {
     expect(await page.locator('main').innerText()).not.toMatch(/\bcreate\.|\berrors\./)
   })
 }
+
+const HOME = {
+  en: { path: '/' },
+  vi: { path: '/vi' },
+  ja: { path: '/ja' },
+} as const
+
+for (const language of ['en', 'vi', 'ja'] as const) {
+  test(`a link pasted on the ${language} homepage reaches the create form and no address`, async ({ page }) => {
+    const seen: string[] = []
+    page.on('request', request => seen.push(`${request.url()} ${request.postData() ?? ''}`))
+    page.on('framenavigated', frame => seen.push(frame.url()))
+    await page.goto(HOME[language].path)
+    const hero = page.locator('section[aria-labelledby="hero-title"]')
+    const submit = hero.locator('button[type="submit"]')
+    await expect(submit).toBeEnabled()
+    await hero.locator('input[type="url"]').fill(folderLink)
+    await submit.click()
+    await expect(page).toHaveURL(new RegExp(`${PATHS[language]}$`))
+    await expect(page.getByLabel(COPY[language].link)).toHaveValue(folderLink)
+    expect(seen.join('\n')).not.toContain('folder123')
+  })
+}
+
+for (const language of ['en', 'ja'] as const) {
+  test(`the ${language} hero fits a 320 px screen`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.goto(HOME[language].path)
+    await expect(page.locator('section[aria-labelledby="hero-title"] button[type="submit"]')).toBeEnabled()
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().map(animation => animation.finished)))
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+    const headline = (await page.getByRole('heading', { level: 1 }).boundingBox())!
+    expect(headline.x + headline.width).toBeLessThanOrEqual(320)
+  })
+}

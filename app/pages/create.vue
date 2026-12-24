@@ -1,18 +1,22 @@
 <script setup lang="ts">
 import { newAnalyticsAttemptId, trackAnalyticsEvent } from '~/lib/analytics-events'
-import { computed, nextTick, onMounted, ref, shallowRef, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeMount, onMounted, ref, shallowRef, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { AnalyticsIdentity } from '~~/shared/domain/analytics'
 import { photoCountBucket, normalizeAnalyticsError } from '~/lib/analytics-model'
 import { errorCodeOf, type Failure } from '~/lib/error-code'
 import type { ErrorCode } from '~~/shared/domain/error-codes'
 import { publicPage } from '~~/shared/site'
+import { withDriveScheme } from '~~/shared/domain/drive-link'
 import { formatDate, formatNumber } from '~~/shared/i18n/format'
 
 const title = ref('')
-const folderUrl = ref('')
+// A link pasted on the homepage arrives in memory, once: it must never be part of an address.
+const draft = useDriveLinkDraft()
+const folderUrl = ref(withDriveScheme(draft.value))
+draft.value = ''
 // Added as the text arrives, so the browser's URL check passes however the form is submitted.
-watch(folderUrl, value => { if (/^drive\.google\.com\//i.test(value)) folderUrl.value = `https://${value}` })
+watch(folderUrl, value => { folderUrl.value = withDriveScheme(value) })
 const expiresInDays = ref<15 | 30>(15)
 const { t } = useI18n()
 const { key: pageKey } = publicPage('/create')
@@ -48,6 +52,18 @@ const createdSummary = computed(() => t('create.result.summary', {
 }, createdPhotos.value))
 const createdAnalytics = ref<AnalyticsIdentity>()
 const resultSection = ref<HTMLElement>()
+// What was typed before the page was interactive is still in the server's fields: keep it.
+const nuxtApp = useNuxtApp()
+const typed = { title: '', folderUrl: '' }
+onBeforeMount(() => {
+  if (!nuxtApp.isHydrating) return
+  typed.title = document.querySelector<HTMLInputElement>('input[name="album-title"]')?.value ?? ''
+  typed.folderUrl = document.querySelector<HTMLInputElement>('input[name="folder-url"]')?.value ?? ''
+})
+onMounted(() => {
+  if (typed.title && !title.value) title.value = typed.title
+  if (typed.folderUrl && !folderUrl.value) folderUrl.value = typed.folderUrl
+})
 onMounted(() => { hydrated.value = true; trackAnalyticsEvent({ name: 'album_creation_started', creation_flow: 'guest', actor_type: 'guest_admin', screen_name: 'album_create', entry_point: 'quick_create_page' }) })
 
 async function create() {

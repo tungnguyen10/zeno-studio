@@ -30,15 +30,6 @@
     from { opacity: 0; transform: translateY(-6px) scale(0.96); }
   }
 
-  /* Homepage hero motion; always applied through `motion-safe:`. */
-  --animate-hero-rise: hero-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  --animate-hero-pop: hero-pop 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  --animate-hero-draw: hero-draw 0.9s cubic-bezier(0.65, 0, 0.35, 1) 0.7s both;
-  --animate-hero-heart: hero-heart 7s ease-out infinite both;
-  --animate-hero-spin: hero-spin 60s linear infinite;
-  --animate-hero-drift: hero-drift 18s ease-in-out infinite alternate;
-  --animate-hero-twinkle: hero-twinkle 3.6s ease-in-out infinite;
-
   /* Customer gallery: a chosen heart, and the dock explaining the limit. Always applied through `motion-safe:`. */
   --animate-heart-pop: heart-pop 220ms cubic-bezier(0.23, 1, 0.32, 1);
   --animate-dock-up: dock-up 260ms cubic-bezier(0.32, 0.72, 0, 1);
@@ -50,31 +41,11 @@
   @keyframes dock-up {
     from { opacity: 0; transform: translateY(12px); }
   }
-  @keyframes hero-rise {
-    from { opacity: 0; transform: translateY(14px); }
-  }
-  @keyframes hero-pop {
-    from { opacity: 0; transform: translateY(28px); }
-  }
-  @keyframes hero-draw {
-    from { stroke-dashoffset: 1; }
-    to { stroke-dashoffset: 0; }
-  }
-  @keyframes hero-heart {
-    0% { opacity: 0; transform: translateY(0) scale(0.6); }
-    15% { opacity: 0.9; }
-    70% { opacity: 0.5; }
-    100% { opacity: 0; transform: translateY(-130px) scale(1.15) rotate(14deg); }
-  }
-  @keyframes hero-spin {
-    to { transform: rotate(360deg); }
-  }
-  @keyframes hero-drift {
-    to { transform: translate3d(-48px, 32px, 0) scale(1.08); }
-  }
-  @keyframes hero-twinkle {
-    0%, 100% { opacity: 0.25; transform: scale(0.7) rotate(0deg); }
-    50% { opacity: 1; transform: scale(1) rotate(45deg); }
+
+  /* The homepage story's progress bar; its length is the time a scene is shown. */
+  --animate-story-bar: story-bar 4000ms linear;
+  @keyframes story-bar {
+    from { transform: scaleX(0); }
   }
 }
 
@@ -96,9 +67,12 @@ button, a, summary, [role="button"] { touch-action: manipulation; }
 button { cursor: pointer; }
 button:disabled, [aria-disabled="true"] { cursor: not-allowed; opacity: 0.55; }
 button[aria-busy="true"] { cursor: progress; }
-:where(button, a[href], summary, [role="button"]):focus-visible {
-  outline: 2px solid var(--color-brand);
-  outline-offset: 2px;
+/* In the base layer, so that a control on a dark surface can choose a lighter ring. */
+@layer base {
+  :where(button, a[href], summary, [role="button"]):focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
 }
 [id] { scroll-margin-top: 5rem; }
 ::selection { background: #dfedc8; }
@@ -118,6 +92,13 @@ button[aria-busy="true"] { cursor: progress; }
 @media (hover: none) and (pointer: coarse) and (prefers-reduced-motion: reduce) {
   :where(button:not(:disabled), a[href], summary, [role="button"]):active { transform: none; }
   :where(button:not(:disabled), a[href], summary, [role="button"]) { transition-duration: 0ms; }
+}
+
+/* A narrow screen with scripting, where the homepage story folds its five steps into one panel. */
+@custom-variant compact-story {
+  @media (width < 64rem) and (scripting: enabled) {
+    @slot;
+  }
 }
 
 @utility focus-ring {

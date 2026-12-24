@@ -33,6 +33,7 @@ const emit = defineEmits<{ published: [] }>()
 // Tokens are stored hashed server-side and can't be re-read, so cache the resolved link here
 // to avoid minting a new customer token every time the studio reopens this page.
 const { t } = useI18n()
+const { locale } = useAppLocale()
 const storageKey = `zeno-studio:album-link:${props.albumId}`
 
 const link = ref('')
@@ -147,7 +148,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
 const messageCopied = ref(false)
 
 async function copyMessage() {
-  messageCopied.value = await copy(buildShareMessage({ albumTitle: props.albumTitle, link: link.value }), t('studio.share.messageCopied'), true, 'message')
+  messageCopied.value = await copy(buildShareMessage({ albumTitle: props.albumTitle, link: link.value, locale: locale.value }), t('studio.share.messageCopied'), true, 'message')
   if (messageCopied.value) copied.value = false
 }
 
