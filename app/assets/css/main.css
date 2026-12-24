@@ -67,9 +67,12 @@ button, a, summary, [role="button"] { touch-action: manipulation; }
 button { cursor: pointer; }
 button:disabled, [aria-disabled="true"] { cursor: not-allowed; opacity: 0.55; }
 button[aria-busy="true"] { cursor: progress; }
-:where(button, a[href], summary, [role="button"]):focus-visible {
-  outline: 2px solid var(--color-brand);
-  outline-offset: 2px;
+/* In the base layer, so that a control on a dark surface can choose a lighter ring. */
+@layer base {
+  :where(button, a[href], summary, [role="button"]):focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
 }
 [id] { scroll-margin-top: 5rem; }
 ::selection { background: #dfedc8; }

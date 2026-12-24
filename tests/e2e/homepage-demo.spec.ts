@@ -504,6 +504,29 @@ test.describe('homepage story', () => {
   })
 })
 
+test('keyboard focus is white on the dark sections, and hearts appear one after another', async ({ page }) => {
+  await page.clock.install()
+  await open(page)
+  await watchStory(page)
+  const white = 'rgb(255, 255, 255)'
+  await step(page, 1).focus()
+  await page.keyboard.press('Tab')
+  await expect(step(page, 2)).toBeFocused()
+  await expect(step(page, 2)).toHaveCSS('outline-color', white)
+  await expect(step(page, 2)).toHaveCSS('outline-style', 'solid')
+  await page.keyboard.press('Enter')
+  const hearts = story(page).getByTestId('story-card').locator('span')
+  for (const [index, delay] of ['0.52s', '0.65s', '0.78s'].entries()) await expect(hearts.nth(index)).toHaveCSS('transition-delay', delay)
+  for (const locator of [
+    story(page).getByRole('button', { name: 'Phát minh họa' }),
+    story(page).getByRole('link'),
+    page.getByRole('region', { name: 'Gửi album đầu tiên hôm nay' }).getByRole('link', { name: 'Tạo album' }),
+  ]) {
+    await locator.focus()
+    await expect(locator).toHaveCSS('outline-color', white)
+  }
+})
+
 test.describe('homepage lower sections', () => {
   test('offer two ways to start, the questions and a last call to create', async ({ page }) => {
     await open(page)

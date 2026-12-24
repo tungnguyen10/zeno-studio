@@ -31,10 +31,13 @@ const WIDE = [
   [at(86, 122, 0.38), at(86, 244, 0.38), at(86, 366, 0.38)],
   [at(86, 122, 0.38), at(86, 244, 0.38), at(86, 366, 0.38)],
 ]
-const HEART_DELAY = ['delay-[520ms]', 'delay-[650ms]', 'delay-[780ms]']
+// Set only while something appears, so it leaves at once.
+const delay = (shown: boolean, ms: number) => ({ '--delay': shown ? `${ms}ms` : '0ms' })
+const CARD_DELAY = ['0ms', '50ms', '90ms']
+const HEART_DELAY = [520, 650, 780]
 const NOTE_PLACE = ['left-0 lg:left-0', 'left-[119.5px] lg:left-[220px]', 'left-[239px] lg:left-[440px]']
 const ROW_PLACE = ['top-[82px] lg:top-[122px]', 'top-[190px] lg:top-[244px]', 'top-[298px] lg:top-[366px]']
-const TICK_DELAY = ['delay-200', 'delay-[360ms]', 'delay-[520ms]']
+const TICK_DELAY = [200, 360, 520]
 
 const scene = ref(0)
 const playing = ref(true)
@@ -106,10 +109,10 @@ onBeforeUnmount(() => {
                   :key="index"
                   data-testid="story-card"
                   class="card absolute left-0 top-0 h-[188px] w-[150px] origin-top-left [transform:var(--narrow)] lg:h-[250px] lg:w-[200px] lg:[transform:var(--wide)]"
-                  :style="{ '--narrow': NARROW[scene]![index], '--wide': WIDE[scene]![index] }"
+                  :style="{ '--narrow': NARROW[scene]![index], '--wide': WIDE[scene]![index], '--delay': CARD_DELAY[index] }"
                 >
                   <img :src="photo.src" alt="" loading="lazy" draggable="false" class="block size-full rounded-xl bg-line object-cover object-[50%_25%]">
-                  <span class="beat absolute bottom-2.5 right-2.5 grid size-12 place-items-center rounded-full border-2 border-white bg-heart text-white" :class="[HEART_DELAY[index], scene !== 2 && 'scale-80 opacity-0']">
+                  <span class="beat absolute bottom-2.5 right-2.5 grid size-12 place-items-center rounded-full border-2 border-white bg-heart text-white" :class="scene !== 2 && 'scale-80 opacity-0'" :style="delay(scene === 2, HEART_DELAY[index]!)">
                     <UiHeartIcon filled class="size-6" />
                   </span>
                 </div>
@@ -140,7 +143,7 @@ onBeforeUnmount(() => {
                     <strong class="text-base font-semibold tabular-nums lg:text-[19px]">{{ filename(photo) }}</strong>
                     <span data-note class="text-sm leading-snug text-muted lg:text-base">{{ note(photo) }}</span>
                   </span>
-                  <span class="beat grid size-[34px] flex-none place-items-center rounded-full bg-tint text-brand" :class="[TICK_DELAY[index], scene !== 4 && 'scale-80 opacity-0']">
+                  <span class="beat grid size-[34px] flex-none place-items-center rounded-full bg-tint text-brand" :class="scene !== 4 && 'scale-80 opacity-0'" :style="delay(scene === 4, TICK_DELAY[index]!)">
                     <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10" /></svg>
                   </span>
                 </div>
@@ -205,8 +208,8 @@ onBeforeUnmount(() => {
   .bubble { max-width: 330px; padding: 12px 18px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .card { transition: transform 760ms cubic-bezier(.77, 0, .175, 1); }
+  .card { transition: transform 760ms cubic-bezier(.77, 0, .175, 1) var(--delay); }
   .layer { transition: opacity 320ms ease; }
-  .beat { transition: transform 260ms cubic-bezier(.23, 1, .32, 1), scale 260ms cubic-bezier(.23, 1, .32, 1), opacity 200ms ease; }
+  .beat { transition: transform 260ms cubic-bezier(.23, 1, .32, 1), scale 260ms cubic-bezier(.23, 1, .32, 1), opacity 200ms ease; transition-delay: var(--delay); }
 }
 </style>
