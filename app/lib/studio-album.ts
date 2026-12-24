@@ -1,6 +1,7 @@
 import type { AlbumStatus } from '~~/shared/domain/album-status'
 
 import type { AnalyticsIdentity } from '~~/shared/domain/analytics'
+import type { SelectionLimit } from '~~/shared/domain/selection'
 
 export interface StudioAlbum {
   analytics?: AnalyticsIdentity
@@ -11,6 +12,10 @@ export interface StudioAlbum {
   photoCount: number
   selectedCount: number
   selectionLimit: number | null
+  limitKind: SelectionLimit['kind']
+  limitMin: number | null
+  noteCount: number
+  previewPhotos: { id: string; sourceFileId: string }[]
   latestVersionNumber: number | null
   archivedAt: string | null
 }

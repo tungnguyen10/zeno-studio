@@ -1,3 +1,36 @@
 {
-  "createFirstAlbum": "Tạo album đầu tiên"
+  "createFirstAlbum": "Tạo album đầu tiên",
+  "status": {
+    "DRAFT": "Nháp",
+    "PUBLISHED": "Khách đang chọn",
+    "FINALIZED": "Đã chốt",
+    "DELIVERED": "Đã bàn giao",
+    "EXPIRED": "Hết hạn"
+  },
+  "filter": {
+    "all": "Tất cả"
+  },
+  "workflow": {
+    "draft": "Nháp",
+    "picking": "Khách chọn ảnh",
+    "finalized": "Đã chốt · Lọc file"
+  },
+  "step": {
+    "publish": "Xuất bản",
+    "share": "Chia sẻ link khách hàng",
+    "finalize": "Xem & chốt ảnh",
+    "results": "Xem kết quả",
+    "detail": "Chi tiết"
+  },
+  "hint": {
+    "expired": "Album đã hết hạn",
+    "publishToShare": "Xuất bản để lấy link gửi khách",
+    "awaitingPublish": "Chờ quản lý xuất bản",
+    "waiting": "Chờ khách chọn ảnh",
+    "chosen": "Khách đã chọn {count} ảnh",
+    "chosenOfLimit": "Khách đã chọn {count}/{limit} ảnh",
+    "finalized": "Đã chốt; xem kết quả hoặc lọc file",
+    "finalizedVersion": "Đã chốt phiên bản {version}; xem kết quả hoặc lọc file",
+    "delivered": "Bộ ảnh lịch sử; xem kết quả hoặc lọc file đã chốt"
+  }
 }

@@ -120,7 +120,6 @@
   "server/utils/require-studio-user.ts",
   "server/utils/result-export.ts",
   "server/utils/studio-api.ts",
-  "shared/domain/album-status.ts",
   "shared/domain/destination-path.ts",
   "shared/domain/share-message.ts",
   "shared/site.ts"

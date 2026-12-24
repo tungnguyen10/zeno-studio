@@ -1,3 +1,36 @@
 {
-  "createFirstAlbum": "最初のアルバムを作成"
+  "createFirstAlbum": "最初のアルバムを作成",
+  "status": {
+    "DRAFT": "下書き",
+    "PUBLISHED": "お客様が選択中",
+    "FINALIZED": "確定済み",
+    "DELIVERED": "納品済み",
+    "EXPIRED": "期限切れ"
+  },
+  "filter": {
+    "all": "すべて"
+  },
+  "workflow": {
+    "draft": "下書き",
+    "picking": "お客様が写真を選択",
+    "finalized": "確定済み · ファイル抽出"
+  },
+  "step": {
+    "publish": "公開する",
+    "share": "お客様用リンクを共有",
+    "finalize": "確認して確定",
+    "results": "結果を見る",
+    "detail": "詳細"
+  },
+  "hint": {
+    "expired": "アルバムの期限が切れました",
+    "publishToShare": "公開するとお客様に送るリンクを取得できます",
+    "awaitingPublish": "管理者の公開待ちです",
+    "waiting": "お客様の写真選択を待っています",
+    "chosen": "お客様が選んだ写真：{count}枚",
+    "chosenOfLimit": "お客様が選んだ写真：{count}/{limit}枚",
+    "finalized": "確定済みです。結果の確認やファイルの抽出ができます",
+    "finalizedVersion": "バージョン{version}を確定しました。結果の確認やファイルの抽出ができます",
+    "delivered": "過去の写真セットです。結果の確認や確定ファイルの抽出ができます"
+  }
 }

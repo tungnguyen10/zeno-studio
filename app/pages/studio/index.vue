@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { trackAnalyticsEvent } from '~/lib/analytics-events'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { Failure } from '~/lib/error-code'
 import { ALBUM_FILTERS, countByFilter, filterAlbums, sortAlbums, type AlbumFilter, type AlbumSort } from '~~/shared/domain/album-status'
 import type { AlbumManageAction, StudioAlbum } from '~/lib/studio-album'
@@ -8,6 +9,7 @@ import { useStudioStore } from '~/stores/studio'
 import { publicPage } from '~~/shared/site'
 
 const { locale, localePath } = useAppLocale()
+const { t } = useI18n()
 const studioPage = publicPage('/studio')
 useSeoMeta({ title: studioPage.title, description: studioPage.description, ogTitle: studioPage.title, ogDescription: studioPage.description })
 
@@ -162,7 +164,7 @@ function afterCreate() {
             </div>
             <div role="group" aria-label="Lọc album theo trạng thái" class="flex flex-wrap gap-1.5">
               <button v-for="item in filters" :key="item.value" type="button" :aria-pressed="filter === item.value" class="focus-ring inline-flex min-h-10 items-center gap-1.5 rounded-full border pl-3 pr-1.5 text-sm font-semibold transition-colors" :class="filter === item.value ? 'border-brand bg-brand text-white' : 'border-line bg-white hover:bg-tint'" @click="filter = item.value">
-                {{ item.label }}
+                {{ t(item.labelKey) }}
                 <span class="grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs tabular-nums" :class="filter === item.value ? 'bg-white/20' : 'bg-tint text-muted'">{{ counts[item.value] }}</span>
               </button>
             </div>

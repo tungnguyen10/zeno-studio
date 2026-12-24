@@ -4,7 +4,7 @@ import type { Failure } from '~/lib/error-code'
 import type { SelectionLimit } from '~~/shared/domain/selection'
 import type { StudioAlbum } from '~/lib/studio-album'
 
-const props = defineProps<{ studioId: string; album: StudioAlbum | null }>()
+const props = defineProps<{ studioId: string; album: Pick<StudioAlbum, 'id' | 'title' | 'status'> | null }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ changed: [] }>()
 

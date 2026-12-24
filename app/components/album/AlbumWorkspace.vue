@@ -3,9 +3,10 @@ import type { AnalyticsIdentity } from '~~/shared/domain/analytics'
 import { normalizeAnalyticsError } from '~/lib/analytics-model'
 import { newAnalyticsAttemptId, trackAnalyticsEvent } from '~/lib/analytics-events'
 import { computed, onMounted, ref, shallowRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { Failure } from '~/lib/error-code'
 import type { DownloadSettings } from '~~/shared/domain/download-policy'
-import { ALBUM_STATUS_LABELS, effectiveStatus, type AlbumStatus } from '~~/shared/domain/album-status'
+import { ALBUM_STATUS_KEYS, effectiveStatus, type AlbumStatus } from '~~/shared/domain/album-status'
 import { driveFitSrcset, driveGridSrc, driveGridSrcset, driveThumbnailUrl } from '~/lib/drive-image'
 import type { GalleryLayout } from '~/lib/gallery-layout'
 import { usePagedPhotos, type PhotoFilter, type PhotoPageResponse } from '~/composables/usePagedPhotos'
@@ -53,6 +54,7 @@ const filterTabs = computed(() => {
   if (w.hasResults) tabs.push({ id: 'previous', label: currentStatus.value === 'PUBLISHED' ? 'Bộ chốt trước' : 'Bộ đã chốt', count: w.previousCount })
   return tabs
 })
+const { t } = useI18n()
 const format = useLocaleFormat()
 const expiresLabel = computed(() => workspace.value ? format.date(workspace.value.expiresAt) : '')
 // The expiry job deletes album data 30 days after the customer link expires (db/migrations/004_expiry.sql).
@@ -65,7 +67,7 @@ const downloadSummary = computed(() => {
   return d.availableWhen === 'after_finalize' ? 'Khách tải ảnh gốc sau khi chốt' : 'Khách được tải ảnh gốc'
 })
 const chosenCount = computed(() => (workspace.value?.selectedCount ?? 0) - excluded.value.size + included.value.size)
-const statusLabel = computed(() => currentStatus.value ? ALBUM_STATUS_LABELS[currentStatus.value] : '')
+const statusLabel = computed(() => currentStatus.value ? t(ALBUM_STATUS_KEYS[currentStatus.value]) : '')
 const limitLabel = computed(() => {
   const s = workspace.value?.settings
   if (!s || s.limitKind === 'unlimited') return 'Không giới hạn'

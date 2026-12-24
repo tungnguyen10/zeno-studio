@@ -19,10 +19,11 @@ const workspace = ref<Workspace | null>(null)
 const workspaceView = useTemplateRef<{ reload: () => Promise<void> }>('workspaceView')
 const reloadWorkspace = () => workspaceView.value?.reload()
 const status = computed(() => workspace.value ? effectiveStatus({ status: workspace.value.status as AlbumStatus, expiresAt: workspace.value.expiresAt }) : null)
-// The edit and delete dialogs take the list's album shape.
-const album = computed<StudioAlbum | null>(() => workspace.value && {
+// The edit and delete dialogs take the list's album shape, without what only the list draws.
+const album = computed<Omit<StudioAlbum, 'noteCount' | 'previewPhotos'> | null>(() => workspace.value && {
   id: workspace.value.id, title: workspace.value.title, status: workspace.value.status as AlbumStatus, expiresAt: workspace.value.expiresAt,
   photoCount: workspace.value.photoCount, selectedCount: workspace.value.selectedCount, selectionLimit: workspace.value.settings.limitMax,
+  limitKind: workspace.value.settings.limitKind as StudioAlbum['limitKind'], limitMin: workspace.value.settings.limitMin,
   latestVersionNumber: null, archivedAt: workspace.value.archivedAt ?? null,
 })
 const manageItems = computed(() => store.canManage && status.value ? albumManageItems(status.value, !!workspace.value?.archivedAt) : [])

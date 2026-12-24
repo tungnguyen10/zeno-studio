@@ -1,3 +1,36 @@
 {
-  "createFirstAlbum": "Create your first album"
+  "createFirstAlbum": "Create your first album",
+  "status": {
+    "DRAFT": "Draft",
+    "PUBLISHED": "Client is choosing",
+    "FINALIZED": "Finalized",
+    "DELIVERED": "Delivered",
+    "EXPIRED": "Expired"
+  },
+  "filter": {
+    "all": "All"
+  },
+  "workflow": {
+    "draft": "Draft",
+    "picking": "Client chooses photos",
+    "finalized": "Finalized · Filter files"
+  },
+  "step": {
+    "publish": "Publish",
+    "share": "Share client link",
+    "finalize": "Review & finalize",
+    "results": "View results",
+    "detail": "Details"
+  },
+  "hint": {
+    "expired": "This album has expired",
+    "publishToShare": "Publish to get the link for your client",
+    "awaitingPublish": "Waiting for a manager to publish",
+    "waiting": "Waiting for the client to choose",
+    "chosen": "Photos chosen by the client: {count}",
+    "chosenOfLimit": "Photos chosen by the client: {count}/{limit}",
+    "finalized": "Finalized; view the results or filter files",
+    "finalizedVersion": "Version {version} finalized; view the results or filter files",
+    "delivered": "Past photo set; view the results or filter the finalized files"
+  }
 }

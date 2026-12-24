@@ -1,28 +1,30 @@
 import { compareText } from '../i18n/format'
 import type { Locale } from '../i18n/locale'
+import { canFinalizeSelection, type SelectionLimit } from './selection'
 
 export type AlbumStatus = 'DRAFT' | 'PUBLISHED' | 'FINALIZED' | 'EXPIRED' | 'DELIVERED'
 export type AlbumFilter = 'all' | AlbumStatus
 export type AlbumSort = 'newest' | 'name' | 'expiry'
 
-export const ALBUM_STATUS_LABELS: Record<AlbumStatus, string> = {
-  DRAFT: 'Nháp',
-  PUBLISHED: 'Khách đang chọn',
-  FINALIZED: 'Đã chốt',
-  DELIVERED: 'Đã bàn giao',
-  EXPIRED: 'Hết hạn',
+// Text lives in the dictionaries: this module only names the keys.
+export const ALBUM_STATUS_KEYS: Record<AlbumStatus, string> = {
+  DRAFT: 'studio.status.DRAFT',
+  PUBLISHED: 'studio.status.PUBLISHED',
+  FINALIZED: 'studio.status.FINALIZED',
+  DELIVERED: 'studio.status.DELIVERED',
+  EXPIRED: 'studio.status.EXPIRED',
 }
 
-export const ALBUM_FILTERS: ReadonlyArray<{ value: AlbumFilter; label: string }> = [
-  { value: 'all', label: 'Tất cả' },
-  { value: 'DRAFT', label: ALBUM_STATUS_LABELS.DRAFT },
-  { value: 'PUBLISHED', label: ALBUM_STATUS_LABELS.PUBLISHED },
-  { value: 'FINALIZED', label: ALBUM_STATUS_LABELS.FINALIZED },
-  { value: 'DELIVERED', label: ALBUM_STATUS_LABELS.DELIVERED },
-  { value: 'EXPIRED', label: ALBUM_STATUS_LABELS.EXPIRED },
+export const ALBUM_FILTERS: ReadonlyArray<{ value: AlbumFilter; labelKey: string }> = [
+  { value: 'all', labelKey: 'studio.filter.all' },
+  { value: 'DRAFT', labelKey: ALBUM_STATUS_KEYS.DRAFT },
+  { value: 'PUBLISHED', labelKey: ALBUM_STATUS_KEYS.PUBLISHED },
+  { value: 'FINALIZED', labelKey: ALBUM_STATUS_KEYS.FINALIZED },
+  { value: 'DELIVERED', labelKey: ALBUM_STATUS_KEYS.DELIVERED },
+  { value: 'EXPIRED', labelKey: ALBUM_STATUS_KEYS.EXPIRED },
 ]
 
-export const WORKFLOW_STEPS = ['Nháp', 'Khách chọn ảnh', 'Đã chốt · Lọc file'] as const
+export const WORKFLOW_STEP_KEYS = ['studio.workflow.draft', 'studio.workflow.picking', 'studio.workflow.finalized'] as const
 
 export const EXPIRY_WARNING_DAYS = 3
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -53,17 +55,17 @@ export function workflowStepIndex(status: AlbumStatus): number | null {
 
 export type NextStepKind = 'publish' | 'share' | 'finalize' | 'results' | 'detail'
 
-export const NEXT_STEP_LABELS: Record<NextStepKind, string> = {
-  publish: 'Xuất bản',
-  share: 'Chia sẻ link khách hàng',
-  finalize: 'Xem & chốt ảnh',
-  results: 'Xem kết quả',
-  detail: 'Chi tiết',
+export const NEXT_STEP_KEYS: Record<NextStepKind, string> = {
+  publish: 'studio.step.publish',
+  share: 'studio.step.share',
+  finalize: 'studio.step.finalize',
+  results: 'studio.step.results',
+  detail: 'studio.step.detail',
 }
 
 export interface NextStep {
   kind: NextStepKind
-  hint: string
+  hint: { key: string; params: Record<string, number> }
 }
 
 export interface NextStepInput {
@@ -73,30 +75,86 @@ export interface NextStepInput {
   latestVersionNumber: number | null
 }
 
+function step(kind: NextStepKind, hint: string, params: Record<string, number> = {}): NextStep {
+  return { kind, hint: { key: `studio.hint.${hint}`, params } }
+}
+
 export function nextStep(album: NextStepInput, can: { publish: boolean; share: boolean }): NextStep {
   switch (album.status) {
     case 'EXPIRED':
-      return { kind: 'detail', hint: 'Album đã hết hạn' }
+      return step('detail', 'expired')
     case 'DRAFT':
-      return can.publish
-        ? { kind: 'publish', hint: 'Xuất bản để lấy link gửi khách' }
-        : { kind: 'detail', hint: 'Chờ quản lý xuất bản' }
-    case 'PUBLISHED': {
+      return can.publish ? step('publish', 'publishToShare') : step('detail', 'awaitingPublish')
+    case 'PUBLISHED':
       if (album.selectedCount > 0) {
-        const limit = album.selectionLimit === null ? '' : `/${album.selectionLimit}`
-        return { kind: 'finalize', hint: `Khách đã chọn ${album.selectedCount}${limit} ảnh` }
+        return album.selectionLimit === null
+          ? step('finalize', 'chosen', { count: album.selectedCount })
+          : step('finalize', 'chosenOfLimit', { count: album.selectedCount, limit: album.selectionLimit })
       }
-      return { kind: can.share ? 'share' : 'detail', hint: 'Chờ khách chọn ảnh' }
-    }
+      return step(can.share ? 'share' : 'detail', 'waiting')
     case 'FINALIZED':
-      return { kind: 'results', hint: album.latestVersionNumber ? `Đã chốt phiên bản ${album.latestVersionNumber}; xem kết quả hoặc lọc file` : 'Đã chốt; xem kết quả hoặc lọc file' }
+      return album.latestVersionNumber
+        ? step('results', 'finalizedVersion', { version: album.latestVersionNumber })
+        : step('results', 'finalized')
     case 'DELIVERED':
-      return { kind: 'results', hint: 'Bộ ảnh lịch sử; xem kết quả hoặc lọc file đã chốt' }
+      return step('results', 'delivered')
   }
 }
 
+export interface ReadinessInput extends AlbumTiming {
+  archivedAt: string | Date | null
+  selectedCount: number
+  // Upper bound of the selection limit, or null when there is none.
+  selectionLimit: number | null
+  limitKind: SelectionLimit['kind']
+  limitMin: number | null
+}
+
+function limitRule({ limitKind, limitMin, selectionLimit }: ReadinessInput): SelectionLimit {
+  if (limitKind === 'unlimited') return { kind: limitKind }
+  if (limitKind === 'range') return { kind: limitKind, min: limitMin!, max: selectionLimit! }
+  return { kind: limitKind, count: limitKind === 'minimum' ? limitMin! : selectionLimit! }
+}
+
+export function isExpiringSoon(album: AlbumTiming, now: Date = new Date()): boolean {
+  return effectiveStatus(album, now) === 'PUBLISHED' && daysLeft(album.expiresAt, now) <= EXPIRY_WARNING_DAYS
+}
+
+/** The studio can finalize now and has a reason to: the list is full or the deadline is near. */
+export function isReadyToFinalize(album: ReadinessInput, now: Date = new Date()): boolean {
+  if (effectiveStatus(album, now) !== 'PUBLISHED' || album.archivedAt || album.selectedCount < 1) return false
+  if (!canFinalizeSelection(limitRule(album), album.selectedCount)) return false
+  const full = album.selectionLimit !== null && album.selectedCount >= album.selectionLimit
+  return full || isExpiringSoon(album, now)
+}
+
+/** The ten frames of an album strip. `total` is null when there is no upper limit to measure against. */
+export function stripFrames(album: { selectedCount: number; selectionLimit: number | null }): { filled: number; total: 10 | null } {
+  const { selectedCount, selectionLimit } = album
+  if (!selectionLimit) return { filled: Math.min(10, selectedCount), total: null }
+  // The last frame means the limit is reached, so rounding up must not fill it early.
+  const filled = selectedCount >= selectionLimit ? 10 : Math.min(9, Math.ceil(selectedCount * 10 / selectionLimit))
+  return { filled, total: 10 }
+}
+
+/** Expects the list's newest-first order, which `finished` keeps. Archived albums are left out. */
+export function groupAlbums<T extends ReadinessInput>(albums: ReadonlyArray<T>, now: Date = new Date()): { ready: T[]; waiting: T[]; finished: T[] } {
+  const ready: T[] = []
+  const waiting: T[] = []
+  const finished: T[] = []
+  for (const album of albums) {
+    if (album.archivedAt) continue
+    const status = effectiveStatus(album, now)
+    if (status !== 'DRAFT' && status !== 'PUBLISHED') finished.push(album)
+    else if (isReadyToFinalize(album, now)) ready.push(album)
+    else waiting.push(album)
+  }
+  const nearestFirst = (a: T, b: T) => new Date(a.expiresAt).getTime() - new Date(b.expiresAt).getTime()
+  return { ready: ready.sort(nearestFirst), waiting: waiting.sort(nearestFirst), finished }
+}
+
 function fold(value: string): string {
-  return value.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/đ/g, 'd').trim()
+  return value.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/\u0111/g, 'd').trim()
 }
 
 export function countByFilter(albums: ReadonlyArray<AlbumTiming>, now: Date = new Date()): Record<AlbumFilter, number> {

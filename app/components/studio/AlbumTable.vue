@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ALBUM_STATUS_LABELS, EXPIRY_WARNING_DAYS, NEXT_STEP_LABELS, daysLeft, effectiveStatus, nextStep } from '~~/shared/domain/album-status'
+import { useI18n } from 'vue-i18n'
+import { ALBUM_STATUS_KEYS, EXPIRY_WARNING_DAYS, NEXT_STEP_KEYS, daysLeft, effectiveStatus, nextStep } from '~~/shared/domain/album-status'
 import { STATUS_BADGE_CLASSES, albumManageItems, expiryLabel, selectionProgress, type AlbumManageAction, type StudioAlbum } from '~/lib/studio-album'
 
 const props = defineProps<{ albums: StudioAlbum[]; studioId: string; canManage: boolean; canShare: boolean }>()
 const emit = defineEmits<{ published: []; manage: [action: AlbumManageAction, album: StudioAlbum] }>()
 
+const { t } = useI18n()
 const format = useLocaleFormat()
 const dateOptions = { timeZone: 'Asia/Ho_Chi_Minh', day: 'numeric', month: 'numeric', year: 'numeric' } as const
 
@@ -46,8 +48,8 @@ const rows = computed(() => props.albums.map(album => {
             <span class="mt-0.5 block text-xs text-muted tabular-nums">{{ row.album.photoCount }} ảnh</span>
           </th>
           <td class="w-72 px-4 py-4">
-            <span class="inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold" :class="STATUS_BADGE_CLASSES[row.status]">{{ ALBUM_STATUS_LABELS[row.status] }}</span>
-            <span class="mt-1 block text-xs text-pretty text-muted">{{ row.step.hint }}<template v-if="row.selection && row.step.kind !== 'finalize'"> · {{ row.selection.text }}</template></span>
+            <span class="inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold" :class="STATUS_BADGE_CLASSES[row.status]">{{ t(ALBUM_STATUS_KEYS[row.status]) }}</span>
+            <span class="mt-1 block text-xs text-pretty text-muted">{{ t(row.step.hint.key, row.step.hint.params) }}<template v-if="row.selection && row.step.kind !== 'finalize'"> · {{ row.selection.text }}</template></span>
             <span v-if="row.selection?.percent != null" aria-hidden="true" class="mt-1.5 block h-1.5 w-40 overflow-hidden rounded-full bg-tint"><span class="block h-full rounded-full bg-brand-soft" :style="{ width: `${row.selection.percent}%` }" /></span>
           </td>
           <td class="whitespace-nowrap px-4 py-4 tabular-nums">
@@ -57,11 +59,11 @@ const rows = computed(() => props.albums.map(album => {
           <td class="px-5 py-3">
             <div class="ml-auto flex w-max items-center justify-end gap-2">
               <template v-if="!row.album.archivedAt">
-                <UiButton v-if="row.step.kind === 'finalize'" :to="row.detailTo" size="sm">{{ NEXT_STEP_LABELS.finalize }}</UiButton>
-                <UiButton v-else-if="row.step.kind === 'results'" :to="`/studio/albums/${row.album.id}/results?studio=${studioId}`" size="sm">{{ NEXT_STEP_LABELS.results }}</UiButton>
+                <UiButton v-if="row.step.kind === 'finalize'" :to="row.detailTo" size="sm">{{ t(NEXT_STEP_KEYS.finalize) }}</UiButton>
+                <UiButton v-else-if="row.step.kind === 'results'" :to="`/studio/albums/${row.album.id}/results?studio=${studioId}`" size="sm">{{ t(NEXT_STEP_KEYS.results) }}</UiButton>
                 <StudioAlbumShareActions screen-name="studio_home" compact :album-title="row.album.title" :primary="row.step.kind === 'publish' || row.step.kind === 'share'" :studio-id="studioId" :album-id="row.album.id" :analytics="row.album.analytics" :photo-count="row.album.photoCount" :status="row.status" :can-publish="canManage" :can-share="canShare" @published="emit('published')" />
               </template>
-              <UiButton v-if="row.showDetail" :to="row.detailTo" variant="secondary" size="sm">Chi tiết</UiButton>
+              <UiButton v-if="row.showDetail" :to="row.detailTo" variant="secondary" size="sm">{{ t(NEXT_STEP_KEYS.detail) }}</UiButton>
               <UiMenu v-if="row.menu.length" icon-only :label="`Tùy chọn ${row.album.title}`" :items="row.menu" @select="emit('manage', $event, row.album)" />
             </div>
           </td>
