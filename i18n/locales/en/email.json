@@ -1,5 +1,10 @@
 {
   "resetPassword": {
-    "subject": "Reset your password"
+    "subject": "Reset your password",
+    "body": "Open this link to reset your password: {link}"
+  },
+  "verification": {
+    "subject": "Verify your email",
+    "body": "Open this link to verify your email: {link}"
   }
 }

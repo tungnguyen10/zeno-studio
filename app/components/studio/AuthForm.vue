@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { authClient } from '~/lib/auth-client'
 import { AuthError, type Failure } from '~/lib/error-code'
 
@@ -12,31 +13,32 @@ const email = ref('')
 const password = ref('')
 const name = ref('')
 const busy = ref(false)
-const feedback = shallowRef<string | Failure>('')
+const { t } = useI18n()
+// A notice is kept as a key and a failure as it came, so what is on screen follows a language change.
+const feedback = shallowRef<{ key: string } | Failure | null>(null)
 const { failureText } = useErrorText()
-const feedbackText = computed(() => typeof feedback.value === 'string' ? feedback.value : failureText(feedback.value))
+const feedbackText = computed(() => !feedback.value ? '' : 'key' in feedback.value ? t(feedback.value.key) : failureText(feedback.value))
 const hydrated = ref(false)
-const heading = computed(() => mode.value === 'login' ? 'Chào mừng trở lại' : mode.value === 'register' ? 'Bắt đầu với studio của bạn' : 'Lấy lại mật khẩu')
 
 onMounted(() => { hydrated.value = true })
 
 function switchMode(value: Mode) {
   mode.value = value
-  feedback.value = ''
+  feedback.value = null
 }
 
 async function submit() {
   busy.value = true
-  feedback.value = ''
+  feedback.value = null
   try {
     if (mode.value === 'register') {
       const result = await authClient.signUp.email({ name: name.value.trim(), email: email.value.trim(), password: password.value, callbackURL: props.next })
       if (result.error) throw new AuthError(result.error)
-      feedback.value = 'Nếu email này có tài khoản chưa xác minh, bạn sẽ nhận được liên kết xác minh.'
+      feedback.value = { key: 'auth.account.verifySent' }
     } else if (mode.value === 'recovery') {
       const result = await authClient.requestPasswordReset({ email: email.value.trim(), redirectTo: '/studio/reset-password' })
       if (result.error) throw new AuthError(result.error)
-      feedback.value = 'Nếu email tồn tại, bạn sẽ nhận được liên kết đặt lại mật khẩu.'
+      feedback.value = { key: 'auth.account.resetSent' }
     } else {
       const result = await authClient.signIn.email({ email: email.value.trim(), password: password.value })
       if (result.error) throw new AuthError(result.error)
@@ -49,11 +51,11 @@ async function submit() {
 async function resendVerification() {
   if (busy.value || !email.value.trim()) return
   busy.value = true
-  feedback.value = ''
+  feedback.value = null
   try {
     const result = await authClient.sendVerificationEmail({ email: email.value.trim(), callbackURL: props.next })
     if (result.error) throw new AuthError(result.error)
-    feedback.value = 'Nếu email này có tài khoản chưa xác minh, bạn sẽ nhận được liên kết xác minh. Hãy kiểm tra cả thư spam.'
+    feedback.value = { key: 'auth.account.resent' }
   } catch (cause) { feedback.value = { cause, action: 'auth' } }
   finally { busy.value = false }
 }
@@ -65,28 +67,28 @@ const textButton = 'focus-ring min-h-11 rounded text-sm font-medium text-brand u
 
 <template>
   <div>
-    <div role="group" aria-label="Chế độ tài khoản" class="flex rounded-full bg-tint p-1 text-sm font-semibold">
-      <button type="button" :disabled="!hydrated" :aria-pressed="mode === 'login'" :class="[tab, mode === 'login' ? 'bg-white text-brand shadow-sm' : 'text-muted']" @click="switchMode('login')">Đăng nhập</button>
-      <button type="button" :disabled="!hydrated" :aria-pressed="mode === 'register'" :class="[tab, mode === 'register' ? 'bg-white text-brand shadow-sm' : 'text-muted']" @click="switchMode('register')">Tạo tài khoản</button>
+    <div role="group" :aria-label="t('auth.account.modes')" class="flex rounded-full bg-tint p-1 text-sm font-semibold">
+      <button type="button" :disabled="!hydrated" :aria-pressed="mode === 'login'" :class="[tab, mode === 'login' ? 'bg-white text-brand shadow-sm' : 'text-muted']" @click="switchMode('login')">{{ t('auth.account.signIn') }}</button>
+      <button type="button" :disabled="!hydrated" :aria-pressed="mode === 'register'" :class="[tab, mode === 'register' ? 'bg-white text-brand shadow-sm' : 'text-muted']" @click="switchMode('register')">{{ t('auth.account.register') }}</button>
     </div>
-    <h2 class="mt-6 text-2xl font-semibold tracking-tight text-balance sm:mt-8 sm:text-3xl">{{ heading }}</h2>
-    <p class="mt-2 text-sm leading-6 text-pretty text-muted">{{ mode === 'recovery' ? 'Nhập email để nhận liên kết đặt lại mật khẩu.' : 'Dùng email của bạn để tiếp tục công việc với Zeno Studio.' }}</p>
+    <h2 class="mt-6 text-2xl font-semibold tracking-tight text-balance sm:mt-8 sm:text-3xl">{{ t(`auth.account.heading.${mode}`) }}</h2>
+    <p class="mt-2 text-sm leading-6 text-pretty text-muted">{{ t(mode === 'recovery' ? 'auth.account.recoveryIntro' : 'auth.account.intro') }}</p>
     <form class="mt-6 space-y-4 sm:mt-7" @submit.prevent="submit">
-      <label v-if="mode === 'register'" class="block text-sm font-semibold">Tên studio hoặc tên của bạn
-        <UiInput v-model="name" required name="name" autocomplete="name" :class="input" placeholder="Studio An Nhiên…" />
+      <label v-if="mode === 'register'" class="block text-sm font-semibold">{{ t('auth.account.name') }}
+        <UiInput v-model="name" required name="name" autocomplete="name" :class="input" :placeholder="t('auth.account.namePlaceholder')" />
       </label>
-      <label class="block text-sm font-semibold">Email
+      <label class="block text-sm font-semibold">{{ t('auth.account.email') }}
         <UiInput v-model="email" required type="email" name="email" autocomplete="email" spellcheck="false" autocapitalize="off" :class="input" placeholder="you@studio.vn" />
       </label>
-      <label v-if="mode !== 'recovery'" class="block text-sm font-semibold">Mật khẩu
-        <UiInput v-model="password" required type="password" name="password" minlength="8" :autocomplete="mode === 'login' ? 'current-password' : 'new-password'" :class="input" placeholder="Tối thiểu 8 ký tự" />
+      <label v-if="mode !== 'recovery'" class="block text-sm font-semibold">{{ t('auth.account.password') }}
+        <UiInput v-model="password" required type="password" name="password" minlength="8" :autocomplete="mode === 'login' ? 'current-password' : 'new-password'" :class="input" :placeholder="t('auth.account.passwordHint')" />
       </label>
-      <UiButton type="submit" block class="min-h-12" :disabled="!hydrated" :loading="busy">{{ busy ? 'Đang xử lý…' : mode === 'login' ? 'Đăng nhập' : mode === 'register' ? 'Tạo tài khoản' : 'Gửi liên kết' }}</UiButton>
+      <UiButton type="submit" block class="min-h-12" :disabled="!hydrated" :loading="busy">{{ t(busy ? 'auth.account.busy' : mode === 'login' ? 'auth.account.signIn' : mode === 'register' ? 'auth.account.register' : 'auth.account.sendLink') }}</UiButton>
     </form>
     <p v-if="feedback" class="mt-4 rounded-xl bg-tint p-4 text-sm text-brand" role="status">{{ feedbackText }}</p>
     <div class="mt-3 flex flex-col items-start">
-      <button v-if="mode !== 'recovery'" type="button" :disabled="busy || !email.trim()" :class="textButton" @click="resendVerification">Gửi lại email xác minh</button>
-      <button type="button" :class="textButton" @click="switchMode(mode === 'recovery' ? 'login' : 'recovery')">{{ mode === 'recovery' ? 'Quay lại đăng nhập' : 'Quên mật khẩu?' }}</button>
+      <button v-if="mode !== 'recovery'" type="button" :disabled="busy || !email.trim()" :class="textButton" @click="resendVerification">{{ t('auth.account.resend') }}</button>
+      <button type="button" :class="textButton" @click="switchMode(mode === 'recovery' ? 'login' : 'recovery')">{{ t(mode === 'recovery' ? 'auth.account.back' : 'auth.account.forgot') }}</button>
     </div>
   </div>
 </template>

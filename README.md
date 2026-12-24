@@ -70,7 +70,9 @@ Kiểm download với Drive thật: migrate **Neon test branch riêng** qua `db:
 | `en,vi,ja` | Tiếng Anh | Tiếng Việt | Tiếng Nhật | Hiện |
 | `en,vi` | Tiếng Anh | Tiếng Việt | 404 | Hiện, không có tiếng Nhật |
 
-Chỉ `/`, `/create` và `/tools/file-filter` có đường dẫn theo ngôn ngữ. Hiện mới dịch header, footer, bộ chọn và gợi ý ngôn ngữ; nội dung trang vẫn là tiếng Việt, nên giữ Production ở `vi` đến khi phát hành V2.
+Chỉ `/`, `/create` và `/tools/file-filter` có đường dẫn theo ngôn ngữ. Đã dịch header, footer, bộ chọn và gợi ý ngôn ngữ, câu báo lỗi, các màn studio (danh sách, trang album, đăng nhập, đặt lại mật khẩu, lời mời, thành viên, thống kê, thống kê toàn nền tảng) và email xác minh, đặt lại mật khẩu; một số trang khác vẫn là tiếng Việt, nên giữ Production ở `vi` đến khi phát hành V2.
+
+Email dùng ngôn ngữ trong cookie `zeno_lang_studio` của người gửi yêu cầu; không có hoặc không hợp lệ thì dùng ngôn ngữ mặc định.
 
 **Cảnh báo:** sau khi đã phát hành nhiều ngôn ngữ, quay lại `vi` làm hỏng các URL `/vi` và `/ja` đã được công cụ tìm kiếm lập chỉ mục (`/vi` chỉ còn chuyển tạm về `/`, `/ja` trả 404).
 

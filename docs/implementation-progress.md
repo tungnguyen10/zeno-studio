@@ -77,3 +77,8 @@ Kiểm chứng tại máy ngày 24/12: `npm ci`, `npm run typecheck`, `npm run b
 - Kiểm chứng lại ngày 24/12: `npm run typecheck`, `npm run build` đạt; Vitest 70 file/418 test; E2E Chromium 219 đạt, 51 bỏ qua; `test:e2e:analytics` 51 đạt, 1 bỏ qua; `test:e2e:i18n` Chromium và WebKit 74/74 (37 mỗi trình duyệt). **Chưa rõ nguyên nhân:** 2 lượt i18n đầy đủ trong lúc sửa mỗi lượt trượt một bài Chromium khác nhau (`stays in place on private pages…` và `keeps the query and hash`), đều vì danh sách ngôn ngữ đóng hoặc không mở. Sau đó 11 lượt liên tiếp đạt, gồm 3 lượt xóa cache rồi build trước như CI; không ghi được trace của lần trượt.
 - **Hiệu năng:** benchmark gallery (dev server, mạng giả lập, median 3 lượt) ảnh đầu mobile 867 → 872 ms, desktop 841 → 843 ms; số request và byte ảnh không đổi. JavaScript tải ban đầu (entry và import tĩnh, gzip) tăng từ 89.920 lên 113.861 byte (+23,9 kB), kể cả khi chỉ bật `vi`; riêng file entry 34.023 → 57.154 byte. Số JS đo lại sau các sửa trên; benchmark gallery chưa đo lại.
 - Chưa chạy: `mobile-chrome`, kiểm trên thiết bị thật và các bài live Neon/Drive.
+
+## Màn studio đa ngôn ngữ (V2, PR 5) — 24/12/2026
+
+Trên branch `feat/v2-studio-screens`, chưa deploy. Danh sách album theo việc cần làm, trang album mới, đăng nhập, đặt lại mật khẩu, lời mời, thành viên, thống kê studio và toàn nền tảng, email xác minh và đặt lại mật khẩu (tiêu đề, HTML và bản chữ) đã có en/vi/ja. Cột ghi chú trong thống kê studio đếm mọi ghi chú của album. `page_title` gửi GA4 giữ nguyên tiếng Việt. Test không gửi email thật; chưa kiểm tra email trên SMTP và hộp thư thật.
+
