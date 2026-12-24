@@ -611,7 +611,14 @@ for (const surface of ['studio', 'guest_admin'] as const) {
         await page.goto(`/${prefix}/albums/${workflowAlbumId}?studio=${studioId}&token=${workflowToken}`)
         await expect.poll(async () => (await views(page)).length).toBe(1)
         if (action === 'reopen') await page.getByRole('button', { name: 'Thao tác khác' }).click()
-        await page.getByRole('button', { name: action === 'finalize' ? 'Chốt 1 ảnh' : 'Mở vòng chọn mới', exact: true }).evaluate(button => { (button as HTMLButtonElement).click(); (button as HTMLButtonElement).click() })
+        const trigger = page.getByRole('button', { name: action === 'finalize' ? 'Chốt 1 ảnh' : 'Mở vòng chọn mới', exact: true })
+        // Finalizing asks first, so the double press that matters is the one on the dialog's button.
+        if (action === 'finalize') {
+          await trigger.click()
+          expect(await events(page, 'selection_finalize_submitted')).toEqual([])
+        }
+        const submit = action === 'finalize' ? page.getByRole('dialog').getByRole('button', { name: 'Chốt 1 ảnh' }) : trigger
+        await submit.evaluate(button => { (button as HTMLButtonElement).click(); (button as HTMLButtonElement).click() })
         await expect.poll(() => writes).toBe(1)
         releaseWrite!()
         const eventName = action === 'finalize' ? 'selection_finalized' : 'selection_reopened'

@@ -21,7 +21,7 @@ async function openResults(page: Page) {
     (document.querySelector('#__nuxt') as (Element & { __vue_app__?: { $nuxt: { isHydrating: boolean } } }) | null)?.__vue_app__?.$nuxt.isHydrating === false)
   return {
     exported,
-    trigger: page.getByRole('button', { name: 'Xuất danh sách / ghi chú' }),
+    trigger: page.getByRole('button', { name: 'Export', exact: true }),
     first: page.getByRole('button', { name: 'TXT', exact: true }),
     second: page.getByRole('button', { name: 'Selection CSV' }),
     last: page.getByRole('button', { name: 'Notes TXT' }),
@@ -130,13 +130,13 @@ test('a press on the trigger closes the open menu', async ({ page, isMobile }) =
 
 // UiSelect keeps no focusout handler, so the same press does not close its list early.
 test('a mouse click chooses a select option and the trigger closes the list', async ({ page }) => {
-  const { first } = await openExportMenu(page)
-  await page.keyboard.press('Escape')
-  await expect(first).toBeHidden()
-  const select = page.getByRole('combobox', { name: 'Ghi chú' })
+  await page.goto('/create')
+  await page.waitForFunction(() =>
+    (document.querySelector('#__nuxt') as (Element & { __vue_app__?: { $nuxt: { isHydrating: boolean } } }) | null)?.__vue_app__?.$nuxt.isHydrating === false)
+  const select = page.getByRole('combobox', { name: 'Album duration' })
   await select.click()
-  await page.getByRole('option', { name: 'Có ghi chú', exact: true }).click()
-  await expect(select).toHaveText('Có ghi chú')
+  await page.getByRole('option', { name: '30 days', exact: true }).click()
+  await expect(select).toContainText('30 days')
   await select.click()
   await select.click()
   await expect(page.getByRole('listbox')).toBeHidden()

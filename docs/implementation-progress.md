@@ -98,6 +98,14 @@ Kiểm chứng tại máy ngày 24/12: `npm run typecheck`, `npm run build` đ�
 - Trang "Ảnh đã chọn": xem lại, sửa ghi chú, bỏ ảnh và hoàn tác; khách mở tin nhắn soạn sẵn để báo studio đã chọn xong.
 - Giỏ tải ảnh chỉ bị xóa khi khách mất quyền tải; vé hết hạn hoặc danh sách đổi thì giữ ảnh đã tick và lập lại kế hoạch tải.
 - Chưa thử trên iPhone, Android, Zalo và LINE thật.
+## Chốt có xác nhận và màn kết quả (V2, PR 6) — 24/12/2026
+
+Theo [plan](./superpowers/plans/2026-12-24-results-and-filter.md), Task 1, trên branch `feat/v2-results`, chưa deploy.
+
+- **Đã chạy được:** Studio và trang quản trị khách hỏi lại trước khi chốt, gửi kèm số ảnh đã xác nhận; nếu khách vừa đổi số ảnh đã chọn thì không chốt (`selection.changed`), tải lại album và báo lý do. Màn kết quả mở ở ảnh có ghi chú, hiện ảnh Drive cho cả album khách, cuộn theo trang và đã có en/vi/ja.
+- **Sửa sau review:** so cả phiên bản danh sách của khách (`selection_lists.version`), nên khách đổi một ảnh lấy một ảnh khác cũng không chốt được; phần Studio tự thêm/bỏ được giữ lại qua lần tải lại và đối chiếu với lựa chọn mới.
+- **Khác khung thiết kế:** hộp xác nhận có nút × của `UiModal`; đầu trang kết quả chưa có menu cài đặt album.
+
 ## Bộ lọc file đa ngôn ngữ (V2, PR 6, Task 2) — 24/12/2026
 
 Theo [plan](./superpowers/plans/2026-12-24-results-and-filter.md), Task 2, trên branch `feat/v2-file-filter`, chưa deploy.

@@ -314,7 +314,7 @@ test.describe('studio overview', () => {
     }))
     await page.route(`**/api/studio/${studioId}/albums/${id}/photos?*`, route => json(route, { items: [], nextCursor: null, total: 0, selectedCount: 0 }))
     const versionId = 'd0000000-0000-4000-8000-000000000001'
-    await page.route(`**/api/studio/${studioId}/albums/${id}/results*`, route => json(route, { selectionVersionId: versionId, versionNumber: 1, finalizedAt: '2026-10-17T00:00:00Z', total: 1, notesCount: 0, items: [{ photoId: 'p', filename: '01.jpg', notes: [] }], nextCursor: null }))
+    await page.route(`**/api/studio/${studioId}/albums/${id}/results*`, route => json(route, { title: 'Vy & Khoa', selectionVersionId: versionId, versionNumber: 1, finalizedAt: '2026-10-17T00:00:00Z', total: 1, notesCount: 0, items: [{ photoId: 'p', filename: '01.jpg', notes: [] }], nextCursor: null }))
     await page.route(`**/api/studio/${studioId}/albums/${id}/selections/${versionId}/filter-manifest`, route => json(route, { albumId: id, selectionVersionId: versionId, versionNumber: 1, finalizedAt: '2026-10-17T00:00:00Z', items: [{ photoId: 'p', originalFilename: '01.jpg', notes: [] }] }))
     await openOverview(page, studio, 'owner', '/studio?view=all&status=FINALIZED&q=vy&sort=name')
     const expectSameList = async () => {
@@ -330,7 +330,7 @@ test.describe('studio overview', () => {
     await page.getByRole('link', { name: 'Lọc ảnh gốc' }).click()
     await expect(page).toHaveURL(new RegExp(`/albums/${id}/filter`))
     await page.getByRole('link', { name: '← Ảnh đã chốt' }).click()
-    await page.getByRole('link', { name: '← Chi tiết album' }).click()
+    await page.getByRole('link', { name: '← Vy & Khoa' }).click()
     await page.getByRole('link', { name: '← Album' }).click()
     await expectSameList()
   })

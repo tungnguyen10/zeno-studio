@@ -1,25 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { ResultSummary } from '~/lib/album-results'
 
-const props = defineProps<{
-  summary: ResultSummary
-}>()
-
+const props = defineProps<{ summary: ResultSummary }>()
+const { t } = useI18n()
 const format = useLocaleFormat()
-const finalizedLabel = computed(() => format.date(props.summary.finalizedAt, { dateStyle: 'medium', timeStyle: 'short' }))
+const finalizedLabel = computed(() => format.date(props.summary.finalizedAt, { dateStyle: 'long', timeStyle: 'short' }))
 </script>
 
 <template>
-  <div class="surface mt-4 p-4 shadow-sm sm:mt-5 sm:rounded-3xl sm:p-6">
-    <div class="min-w-0">
-      <p class="text-xs font-bold uppercase tracking-[.16em] text-brand-soft">Bộ ảnh đã chốt</p>
-      <ul class="mt-3 flex flex-wrap gap-2 text-sm font-medium tabular-nums">
-        <li class="rounded-full bg-tint px-3 py-1.5">Phiên bản {{ summary.versionNumber }}</li>
-        <li class="rounded-full bg-tint px-3 py-1.5">{{ summary.total }} ảnh</li>
-        <li class="rounded-full bg-tint px-3 py-1.5">{{ summary.notesCount }} ảnh có ghi chú</li>
-      </ul>
-      <p class="mt-3 text-sm text-muted">Chốt <time :datetime="summary.finalizedAt">{{ finalizedLabel }}</time></p>
-    </div>
+  <div>
+    <h1 class="text-3xl font-bold leading-tight tracking-tight text-balance sm:text-4xl">{{ t('results.title', summary.total) }}</h1>
+    <i18n-t keypath="results.finalized" tag="p" scope="global" class="mt-2 text-[15px] leading-relaxed text-pretty text-muted">
+      <template #date><time :datetime="summary.finalizedAt">{{ finalizedLabel }}</time></template>
+      <template #version>{{ summary.versionNumber }}</template>
+    </i18n-t>
   </div>
 </template>

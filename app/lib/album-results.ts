@@ -1,4 +1,8 @@
-export type ResultSummary = { selectionVersionId: string; finalizedAt: string; versionNumber: number; total: number; notesCount: number }
+import type { ExportItem } from '~~/shared/domain/export'
+
+export type ResultSummary = { title: string; selectionVersionId: string; finalizedAt: string; versionNumber: number; total: number; notesCount: number }
+export type ResultItem = ExportItem & { sourceFileId: string; width: number | null; height: number | null }
+export type NotesFilter = 'all' | 'with' | 'without'
 
 export const RESULT_EXPORTS = [
   { key: 'filenames-txt', label: 'TXT', filename: 'filenames.txt' },

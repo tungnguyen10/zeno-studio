@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 const studioId = '33333333-3333-4333-8333-333333333333'
 const albumId = '44444444-4444-4444-8444-444444444444'
@@ -81,7 +81,8 @@ for (const { name, viewport } of viewports) {
       await page.getByRole('button', { name: /Tất cả/ }).click()
       await page.getByRole('button', { name: `Chốt ${replacement.filename}` }).click()
       await page.getByRole('button', { name: 'Chốt 1 ảnh' }).click()
-      await expect.poll(() => finalizeBody).toEqual({ include: [replacement.id], exclude: [prior.id] })
+      await page.getByRole('dialog').getByRole('button', { name: 'Chốt 1 ảnh' }).click()
+      await expect.poll(() => finalizeBody).toEqual({ include: [replacement.id], exclude: [prior.id], expectedCount: 1 })
     })
 
     test('shows a skeleton, then the photo gallery with filters, layouts and finalize adjustments', async ({ page }) => {
@@ -125,7 +126,8 @@ for (const { name, viewport } of viewports) {
       await page.getByRole('button', { name: 'Khách đã chọn 4' }).click()
       await expect(page.getByRole('list', { name: 'Ảnh trong album' }).getByRole('listitem')).toHaveCount(4)
       await page.getByRole('button', { name: 'Chốt 4 ảnh' }).click()
-      await expect.poll(() => finalizeBody).toEqual({ include: [photos[2]!.id], exclude: [photos[0]!.id] })
+      await page.getByRole('dialog').getByRole('button', { name: 'Chốt 4 ảnh' }).click()
+      await expect.poll(() => finalizeBody).toEqual({ include: [photos[2]!.id], exclude: [photos[0]!.id], expectedCount: 4 })
     })
   })
 }
@@ -223,3 +225,135 @@ for (const scenario of [
     await expect(page.getByRole('button', { name: 'Thao tác khác' })).toHaveCount(scenario.name === 'expired' ? 1 : 0)
   })
 }
+
+async function openPublished(page: Page, over: { limit?: Record<string, unknown>; finalize?: () => { status: number; body: unknown }; guest?: boolean } = {}) {
+  const state = { finalized: [] as unknown[], loads: 0, changed: false, expired: false, version: 7, picks: null as Set<string> | null }
+  const picked = () => photos.map(photo => ({ ...photo, selected: state.picks ? state.picks.has(photo.id) : photo.selected }))
+  const root = over.guest ? `/api/guest/albums/${albumId}` : `/api/studio/${studioId}/albums/${albumId}`
+  await page.route('https://drive.google.com/thumbnail**', route => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg }))
+  await page.route(`**${root}`, route => {
+    state.loads++
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      id: albumId, title: 'Mochi', status: 'PUBLISHED', expiresAt: state.expired ? '2020-01-01T00:00:00Z' : '2030-01-01T00:00:00Z', canFinalize: !state.expired, hasResults: false, previousCount: 0,
+      settings: over.limit ?? { limitKind: 'maximum', limitMin: null, limitMax: 20 }, photoCount: photos.length, selectedCount: state.expired ? 0 : state.picks?.size ?? (state.changed ? 5 : 4), noteCount: 0, selectionVersion: state.version,
+    }) })
+  })
+  await page.route(`**${root}/photos?*`, route => {
+    const params = new URL(route.request().url()).searchParams
+    const matching = params.get('filter') === 'selected' ? picked().filter(photo => photo.selected) : picked()
+    // The largest page is what reading every pick asks for; answer it in pieces so the cursor is followed.
+    const size = params.get('limit') === '200' ? 2 : matching.length
+    const start = Number(params.get('cursor') ?? 0)
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: matching.slice(start, start + size), nextCursor: start + size < matching.length ? String(start + size) : null, total: photos.length, selectedCount: state.picks?.size ?? 4 }) })
+  })
+  await page.route(`**${root}/finalize`, route => {
+    state.finalized.push(route.request().postDataJSON())
+    const answer = over.finalize?.() ?? { status: 200, body: { versionNumber: 1, count: 4, cycle: 1 } }
+    return route.fulfill({ status: answer.status, contentType: 'application/json', body: JSON.stringify(answer.body) })
+  })
+  await page.goto(over.guest ? `/guest/albums/${albumId}` : `/studio/albums/${albumId}?studio=${studioId}`)
+  return state
+}
+
+test.describe('confirming before finalizing', () => {
+  const trigger = (page: Page) => page.getByRole('button', { name: 'Chốt 4 ảnh' })
+  const dialog = (page: Page) => page.getByRole('dialog', { name: 'Chốt album “Mochi”?' })
+
+  test('the button opens a dialog and sends nothing; Cancel and Escape send nothing', async ({ page }) => {
+    const state = await openPublished(page)
+    await trigger(page).click()
+    await expect(dialog(page)).toContainText('Đã chọn 4 ảnh, giới hạn 20')
+    await expect(dialog(page)).toContainText('Sau khi chốt, khách không đổi được lựa chọn, trừ khi bạn mở vòng chọn mới.')
+    await expect(dialog(page).locator('img')).toHaveCount(4)
+    await dialog(page).getByRole('button', { name: 'Hủy' }).click()
+    await expect(dialog(page)).toBeHidden()
+    await expect(trigger(page)).toBeFocused()
+    await trigger(page).click()
+    await page.keyboard.press('Escape')
+    await expect(dialog(page)).toBeHidden()
+    await expect(trigger(page)).toBeFocused()
+    expect(state.finalized).toEqual([])
+  })
+
+  test('shows six photos and counts the rest', async ({ page }) => {
+    await openPublished(page)
+    await page.getByRole('button', { name: `Tất cả ${photos.length}` }).click()
+    for (const photo of photos.filter(photo => !photo.selected).slice(0, 4)) await page.getByRole('button', { name: `Chốt ${photo.filename}` }).click()
+    await page.getByRole('button', { name: 'Chốt 8 ảnh' }).click()
+    await expect(dialog(page).locator('img')).toHaveCount(6)
+    await expect(dialog(page)).toContainText('+2')
+  })
+
+  test('confirming sends the count once and cannot be closed while busy', async ({ page }) => {
+    const state = await openPublished(page)
+    let release = () => {}
+    const held = new Promise<void>(resolve => { release = resolve })
+    await page.route(`**/api/studio/${studioId}/albums/${albumId}/finalize`, async route => { await held; await route.fallback() })
+    await trigger(page).click()
+    const confirm = dialog(page).getByRole('button', { name: /^(Chốt 4 ảnh|Đang chốt…)$/ })
+    await confirm.evaluate(button => { (button as HTMLButtonElement).click(); (button as HTMLButtonElement).click() })
+    await expect(confirm).toBeDisabled()
+    await expect(dialog(page).getByRole('button', { name: 'Hủy' })).toBeDisabled()
+    await expect(dialog(page).getByRole('button', { name: 'Đóng' })).toBeDisabled()
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await page.mouse.click(5, 5)
+    await expect(dialog(page)).toBeVisible()
+    release()
+    await expect(page.getByText('Đã chốt phiên bản 1.')).toBeVisible()
+    await expect(dialog(page)).toBeHidden()
+    expect(state.finalized).toEqual([{ include: [], exclude: [], expectedCount: 4, expectedVersion: 7 }])
+  })
+
+  test('when the client changed the picks, closes, reloads and says why', async ({ page }) => {
+    const state = await openPublished(page, { finalize: () => { state.changed = true; return { status: 409, body: { data: { code: 'selection.changed' } } } } })
+    await trigger(page).click()
+    await dialog(page).getByRole('button', { name: 'Chốt 4 ảnh' }).click()
+    await expect(page.getByRole('alert')).toHaveText('Khách vừa đổi ảnh đã chọn nên chưa chốt. Hãy xem lại rồi chốt.')
+    await expect(dialog(page)).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Chốt 5 ảnh' })).toBeVisible()
+    expect(state.loads).toBe(2)
+  })
+
+  test('keeps the studio’s own adjustments across that reload, matched against the new picks', async ({ page }) => {
+    const id = (index: number) => photos[index]!.id
+    let refused = false
+    const state = await openPublished(page, { finalize: () => {
+      if (refused) return { status: 200, body: { versionNumber: 1, count: 5, cycle: 1 } }
+      refused = true
+      // The client picks 1 and 4 themselves, and drops 3.
+      state.picks = new Set([0, 1, 4, 6, 9].map(id))
+      state.version = 9
+      return { status: 409, body: { data: { code: 'selection.changed' } } }
+    } })
+    await page.getByRole('button', { name: `Tất cả ${photos.length}` }).click()
+    for (const index of [0, 3, 1, 2]) await page.getByRole('button', { name: `Chốt ${photos[index]!.filename}` }).click()
+    await trigger(page).click()
+    await dialog(page).getByRole('button', { name: 'Chốt 4 ảnh' }).click()
+    await expect(page.getByRole('alert')).toBeVisible()
+    await expect(dialog(page)).toBeHidden()
+    // 5 picks, still without 0 and still with 2.
+    await page.getByRole('button', { name: 'Chốt 5 ảnh' }).click()
+    await dialog(page).getByRole('button', { name: 'Chốt 5 ảnh' }).click()
+    await expect.poll(() => state.finalized.length).toBe(2)
+    expect(state.finalized[1]).toEqual({ include: [id(2)], exclude: [id(0)], expectedCount: 5, expectedVersion: 9 })
+  })
+
+  test('names the broken limit and cannot be confirmed', async ({ page }) => {
+    const state = await openPublished(page, { limit: { limitKind: 'exact', limitMin: null, limitMax: 10 } })
+    await trigger(page).click()
+    await expect(dialog(page)).toContainText('Đã chọn 4 ảnh, giới hạn đúng 10 ảnh')
+    await expect(dialog(page)).toContainText('Chưa chốt được: album yêu cầu đúng 10 ảnh.')
+    await expect(dialog(page).getByRole('button', { name: 'Chốt 4 ảnh' })).toBeDisabled()
+    expect(state.finalized).toEqual([])
+  })
+
+  test('a guest album that expired while open falls back to all its photos', async ({ page }) => {
+    const state = await openPublished(page, { guest: true, finalize: () => { state.expired = true; return { status: 409, body: { data: { code: 'selection.changed' } } } } })
+    await trigger(page).click()
+    await dialog(page).getByRole('button', { name: 'Chốt 4 ảnh' }).click()
+    await expect(page.getByRole('navigation', { name: 'Lọc ảnh' }).getByRole('button')).toHaveText(['Tất cả'])
+    await expect(page.getByRole('button', { name: 'Tất cả' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('list', { name: 'Ảnh trong album' }).getByRole('listitem').first()).toBeVisible()
+  })
+})
