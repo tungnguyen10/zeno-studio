@@ -103,7 +103,7 @@ Detailed server/API instructions: `.agents/instructions/server-api.instructions.
 - Database migrations: `npm run db:migrate` (direct owner URL from `.env`).
 - Live checks (`test:neon`, `test:*-neon`, `test:studio-http`, `test:drive-*`, `measure:*`) hit real Neon/Drive and need test-branch variables from `README.md`; run only when asked.
 - Lint: no lint script is defined.
-- CI order (`.github/workflows/ci.yml`): `typecheck`, `test`, `build`, Chromium E2E, Chromium multi-language E2E (`test:e2e:i18n`); live Neon checks run only when test secrets are set.
+- CI order (`.github/workflows/ci.yml`): `typecheck`, `test`, `build`, Chromium E2E, multi-language E2E (`test:e2e:i18n`) on Chromium and WebKit; live Neon checks run only when test secrets are set.
 
 ## Skills
 

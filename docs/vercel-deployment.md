@@ -44,7 +44,7 @@ Gate Neon test branch tạm ngày 26/10 đã đạt: migration 021–023, SHA-25
 
 ## Ngôn ngữ (`NUXT_PUBLIC_LOCALES`)
 
-Biến liệt kê ngôn ngữ đang bật; ngôn ngữ đầu tiên là mặc định.
+Biến liệt kê ngôn ngữ đang bật; ngôn ngữ đầu tiên là mặc định. Thay đổi biến môi trường trên Vercel chỉ có hiệu lực sau khi redeploy; deployment đang chạy giữ giá trị cũ.
 
 | `NUXT_PUBLIC_LOCALES` | `/` | `/vi` | `/ja` | Bộ chọn ngôn ngữ |
 | --- | --- | --- | --- | --- |

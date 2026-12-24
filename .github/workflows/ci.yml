@@ -19,9 +19,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e -- --project=chromium
-      - run: npm run test:e2e:i18n -- --project=chromium
+      - run: npm run test:e2e:i18n -- --project=chromium --project=webkit
       - run: npm run test:neon
         if: env.NUXT_DATABASE_TEST_URL != '' && env.NUXT_DATABASE_TEST_DIRECT_URL != ''
       - run: npm run test:auth-neon

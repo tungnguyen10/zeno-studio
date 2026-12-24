@@ -62,7 +62,7 @@ Kiểm download với Drive thật: migrate **Neon test branch riêng** qua `db:
 
 ## Ngôn ngữ
 
-`NUXT_PUBLIC_LOCALES` liệt kê ngôn ngữ đang bật (`en`, `vi`, `ja`, cách nhau bằng dấu phẩy); ngôn ngữ đầu tiên là mặc định. Giá trị được đọc lúc server chạy, đổi không cần sửa code.
+`NUXT_PUBLIC_LOCALES` liệt kê ngôn ngữ đang bật (`en`, `vi`, `ja`, cách nhau bằng dấu phẩy); ngôn ngữ đầu tiên là mặc định. Giá trị được đọc lúc server chạy, đổi không cần sửa code. Trên Vercel, thay đổi biến môi trường chỉ có hiệu lực sau khi redeploy.
 
 | `NUXT_PUBLIC_LOCALES` | `/` | `/vi` | `/ja` | Bộ chọn ngôn ngữ |
 | --- | --- | --- | --- | --- |
