@@ -32,8 +32,6 @@
   "app/components/studio/AuthForm.vue",
   "app/components/studio/CreateAlbumDialog.vue",
   "app/components/studio/StudioHeader.vue",
-  "app/components/ui/Modal.vue",
-  "app/components/ui/Select.vue",
   "app/composables/useAlbumDownload.ts",
   "app/composables/useLinkCopy.ts",
   "app/composables/useLocalPhotoFilter.ts",

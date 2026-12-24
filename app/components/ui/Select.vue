@@ -1,5 +1,6 @@
 <script setup lang="ts" generic="T extends string | number | undefined">
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 export interface SelectOption<Value extends string | number | undefined> {
   value: Value
@@ -21,6 +22,7 @@ const trigger = ref<HTMLButtonElement | null>(null)
 const open = ref(false)
 const active = ref(0)
 const listId = useId()
+const { t } = useI18n()
 let typed = ''
 let typedAt = 0
 const listStyle = ref<Record<string, string>>({})
@@ -157,7 +159,7 @@ onBeforeUnmount(() => {
       @click="toggle"
       @keydown="onKeydown"
     >
-      <span class="min-w-0 truncate">{{ selected?.label ?? 'Chọn…' }}</span>
+      <span class="min-w-0 truncate">{{ selected?.label ?? t('common.ui.select') }}</span>
       <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="size-4 shrink-0 text-muted transition-transform motion-reduce:transition-none" :class="open && 'rotate-180'"><path d="M5.2 7.2a.75.75 0 0 1 1.06 0L10 10.94l3.74-3.74a.75.75 0 1 1 1.06 1.06l-4.27 4.27a.75.75 0 0 1-1.06 0L5.2 8.26a.75.75 0 0 1 0-1.06Z" /></svg>
     </button>
     <ul v-if="open" :id="listId" role="listbox" :aria-label="label" :style="listStyle" class="fixed z-50 overflow-y-auto overscroll-contain rounded-xl border border-line-strong bg-white p-1 shadow-xl">
