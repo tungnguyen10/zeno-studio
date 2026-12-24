@@ -3,7 +3,9 @@ import { fileURLToPath } from 'node:url'
 import { createI18n } from 'vue-i18n'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadMessages } from '../../i18n/messages'
+import { ERROR_CODES } from '../../shared/domain/error-codes'
 import { LOCALES, type Locale } from '../../shared/i18n/locale'
+import { ACTION_KEYS } from '../../app/lib/error-code'
 
 const localesDir = fileURLToPath(new URL('../../i18n/locales', import.meta.url))
 const groupsOnDisk = (locale: Locale) => readdirSync(`${localesDir}/${locale}`)
@@ -46,6 +48,12 @@ describe.each(LOCALES)('%s dictionary', (locale) => {
       expect(placeholders(message), `${locale} ${key}`).toEqual(placeholders(flat.en[key]!))
       expect(message.trim(), `${locale} ${key}`).not.toBe('')
     }
+  })
+
+  it('has a sentence for exactly every error code and action', () => {
+    const under = (prefix: string) => Object.keys(flat[locale]).filter(key => key.startsWith(prefix)).map(key => key.slice(prefix.length)).sort()
+    expect(under('errors.code.')).toEqual([...ERROR_CODES].sort())
+    expect(under('errors.action.')).toEqual([...ACTION_KEYS].sort())
   })
 
   it('formats every message with vue-i18n', () => {
