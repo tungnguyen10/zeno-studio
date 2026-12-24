@@ -106,7 +106,7 @@ async function request(action: 'publish' | 'share') {
       emit('published')
     }
   } catch (cause) {
-    // Getting a link has no sentence of its own; `auth` is the neutral one.
+    // Getting a link has no sentence of its own; `generic` is the neutral one.
     message.value = { failure: { cause, action: action === 'publish' ? 'publish' : 'generic' }, tone: 'error' }
   } finally { busy.value = null }
 }
