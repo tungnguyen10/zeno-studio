@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import { LocalError, type ActionKey, type Failure } from '~/lib/error-code'
 import { STUDIO_ROLE_LABELS, useStudioStore, type StudioRole } from '~/stores/studio'
 
 useSeoMeta({ title: 'Thành viên studio — Zeno Studio' })
@@ -19,7 +20,10 @@ const inviteRoleOptions = computed(() => store.studio?.role === 'owner' ? member
 const inviteLink = ref('')
 const busy = ref(false)
 const loaded = ref(false)
-const feedback = ref('')
+const feedback = shallowRef<string | Failure>('')
+const { failureText } = useErrorText()
+const feedbackText = computed(() => typeof feedback.value === 'string' ? feedback.value : failureText(feedback.value))
+const fail = (cause: unknown, action: ActionKey) => { feedback.value = { cause, action } }
 const pending = ref<Pending | null>(null)
 const confirmOpen = ref(false)
 const confirmCopy = computed(() => pending.value?.kind === 'invitation'
@@ -31,17 +35,17 @@ async function load() {
   feedback.value = ''
   try {
     await store.ensureStudios(typeof route.query.studio === 'string' ? route.query.studio : null)
-    if (store.error) throw new Error(store.error)
+    if (store.error) { feedback.value = store.error; return }
     const selected = store.studio
-    if (!selected) throw new Error('Bạn chưa có studio.')
-    if (!store.canManage) throw new Error('Bạn không có quyền quản lý thành viên của studio này.')
+    if (!selected) throw new LocalError('Bạn chưa có studio.')
+    if (!store.canManage) throw new LocalError('Bạn không có quyền quản lý thành viên của studio này.')
     const [memberResult, invitationResult] = await Promise.all([
       $fetch<{ members: Member[] }>(`/api/studio/${selected.id}/members`),
       $fetch<{ invitations: Invitation[] }>(`/api/studio/${selected.id}/invitations`),
     ])
     members.value = memberResult.members
     invitations.value = invitationResult.invitations
-  } catch (error) { feedback.value = error instanceof Error ? error.message : 'Không thể tải thành viên.' }
+  } catch (cause) { fail(cause, 'loadMembers') }
   finally { busy.value = false; loaded.value = true }
 }
 
@@ -58,7 +62,7 @@ async function createInvitation() {
     inviteLink.value = `${window.location.origin}/studio/invite?token=${encodeURIComponent(result.invitation.token)}`
     inviteEmail.value = ''
     await load()
-  } catch (error) { feedback.value = error instanceof Error ? error.message : 'Không thể tạo lời mời.' }
+  } catch (cause) { fail(cause, 'invite') }
   finally { busy.value = false }
 }
 
@@ -74,7 +78,7 @@ async function changeRole(member: Member, role: InviteRole) {
   try {
     await $fetch(`/api/studio/${studio.id}/members/${encodeURIComponent(member.userId)}`, { method: 'PATCH', body: { role } })
     await load()
-  } catch (error) { feedback.value = error instanceof Error ? error.message : 'Không thể đổi vai trò.' }
+  } catch (cause) { fail(cause, 'member') }
   finally { busy.value = false }
 }
 
@@ -102,7 +106,7 @@ async function confirmPending() {
     if (action.kind === 'member') await $fetch(`/api/studio/${studio.id}/members/${encodeURIComponent(action.member.userId)}`, { method: 'DELETE' })
     else await $fetch(`/api/studio/${studio.id}/invitations/${action.invitation.id}`, { method: 'DELETE' })
     await load()
-  } catch (error) { feedback.value = error instanceof Error ? error.message : action.kind === 'member' ? 'Không thể thu hồi quyền.' : 'Không thể thu hồi lời mời.' }
+  } catch (cause) { fail(cause, action.kind === 'member' ? 'member' : 'invite') }
   finally { busy.value = false }
 }
 
@@ -154,7 +158,7 @@ const dangerButton = 'focus-ring min-h-11 shrink-0 rounded-full px-4 text-sm fon
       </div>
 
       <div v-if="feedback" role="status" class="mt-5 rounded-xl bg-tint p-4 text-sm sm:mt-6">
-        <p>{{ feedback }}</p>
+        <p>{{ feedbackText }}</p>
         <NuxtLink v-if="loaded && !store.canManage" to="/studio" class="focus-ring mt-2 inline-flex min-h-11 items-center rounded font-semibold text-brand underline underline-offset-4">Về trang studio</NuxtLink>
       </div>
 

@@ -1,5 +1,5 @@
 import { useI18n } from 'vue-i18n'
-import { authErrorKey, errorCodeOf, type ActionKey } from '~/lib/error-code'
+import { AuthError, LocalError, authErrorKey, errorCodeOf, type ActionKey, type Failure } from '~/lib/error-code'
 
 /**
  * Sentences for failures, in the language on screen. Keep the failure and call these from the
@@ -10,6 +10,8 @@ export function useErrorText() {
   const actionText = (action: ActionKey) => t(`errors.action.${action}`)
 
   function errorText(cause: unknown, action: ActionKey): string {
+    if (cause instanceof LocalError) return cause.text
+    if (cause instanceof AuthError) return authErrorText(cause.error, action)
     const code = errorCodeOf(cause)
     return code ? t(`errors.code.${code}`) : actionText(action)
   }
@@ -20,5 +22,8 @@ export function useErrorText() {
     return key ? t(key) : actionText(action)
   }
 
-  return { errorText, authErrorText }
+  /** For a kept failure; empty when there is none. */
+  const failureText = (failure: Failure | null | undefined) => failure ? errorText(failure.cause, failure.action) : ''
+
+  return { errorText, authErrorText, failureText }
 }

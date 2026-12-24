@@ -1,4 +1,5 @@
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { CodedError, LocalError, errorCodeOf, type Failure } from '~/lib/error-code'
 
 export type DownloadMode = 'selected' | 'basket' | 'all'
 export type FileTicket = { photoId: string; ticket: string; sizeBytes: number }
@@ -7,14 +8,17 @@ export type ClientDownloadPart = { index: number; format: 'file' | 'zip'; filena
 export type ClientDownloadPlan = { kind: DownloadMode; cycle: number; totalFiles: number; totalBytes: number;
   parts: ClientDownloadPart[]; unavailable: Array<{ photoId: string; reason: string }> }
 export type SaveBatch = { index: number; start: number; items: FileTicket[]; bytes: number }
-export type SaveBatchState = { status: 'loading' | 'ready' | 'saved' | 'error'; loaded: number; message?: string }
+export type SaveBatchState = { status: 'loading' | 'ready' | 'saved' | 'error'; loaded: number; failure?: Failure }
+/** A progress sentence, or a failure with the ZIP part it happened in. */
+export type TransferNotice = string | (Failure & { part?: number })
 
 const maxShareBytes = 48 * 1024 * 1024
 const batchMaxFiles = 12
 // One prepared batch in RAM keeps phones cool; the rest waits on disk in Cache Storage.
 const batchesAhead = 1
 const prefetchDelayMs = 300
-class TooLargeError extends Error {}
+class TooLargeError extends LocalError {}
+const localFailure = (text: string): Failure => ({ cause: new LocalError(text), action: 'download' })
 type SaveHandle = { createWritable(): Promise<{ write(data: Uint8Array): Promise<void>; close(): Promise<void>; abort(): Promise<void> }> }
 
 function responseFilename(response: Response): string {
@@ -33,7 +37,7 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
   const sheetOpen = ref(false)
   const plan = ref<ClientDownloadPlan | null>(null)
   const busy = ref(false)
-  const error = ref('')
+  const error = shallowRef<Failure | null>(null)
   const preparedFiles = ref<File[]>([])
   const shareReady = ref(false)
   const shareStatus = ref('')
@@ -41,8 +45,8 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
   const transferPart = ref<number | null>(null)
   const transferBytes = ref(0)
   const completedParts = ref<Set<number>>(new Set())
-  const failedParts = ref<Record<number, string>>({})
-  const transferMessage = ref('')
+  const failedParts = shallowRef<Record<number, Failure>>({})
+  const transferMessage = shallowRef<TransferNotice>('')
   let activeController: AbortController | null = null
   const objectUrls = new Set<string>()
   const shareEligible = computed(() => !!plan.value && plan.value.totalFiles > 0 &&
@@ -53,22 +57,22 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
   function invalidateRights() {
     clearBasket()
     clearPrepared()
-    error.value = 'Quyền tải đã thay đổi. Vui lòng mở lại album để kiểm tra.'
+    error.value = localFailure('Quyền tải đã thay đổi. Vui lòng mở lại album để kiểm tra.')
     transferMessage.value = error.value
     void onForbidden?.()
   }
   async function assertResponse(response: Response) {
-    if (response.status === 403) { invalidateRights(); throw new Error('Quyền tải đã thay đổi') }
+    if (response.status === 403) { invalidateRights(); throw new LocalError('Quyền tải đã thay đổi') }
     if (response.ok) return
-    if (response.status === 429) throw new Error('Đã đạt giới hạn tải. Vui lòng thử lại sau.')
-    const body = await response.json().catch(() => null) as { statusMessage?: string; message?: string } | null
-    throw new Error(body?.statusMessage || body?.message || 'Không tải được ảnh gốc từ Drive')
+    const code = errorCodeOf(await response.json().catch(() => null)) ?? (response.status === 429 ? 'download.limited' : null)
+    if (code) throw new CodedError(code)
+    throw new Error(`HTTP ${response.status}`)
   }
   async function boundedFile(response: Response, signal: AbortSignal, remainingBytes: number): Promise<File> {
     await assertResponse(response)
     const length = Number(response.headers.get('content-length'))
     if (Number.isFinite(length) && length > remainingBytes) throw new TooLargeError('Ảnh vượt giới hạn chia sẻ trên thiết bị')
-    if (!response.body) throw new Error('Drive không trả về ảnh gốc')
+    if (!response.body) throw new LocalError('Drive không trả về ảnh gốc')
     const reader = response.body.getReader()
     const chunks: Uint8Array[] = []
     let count = 0
@@ -81,7 +85,7 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
         chunks.push(item.value)
       }
     } finally { reader.releaseLock() }
-    if (signal.aborted) throw new Error('Đã dừng chuẩn bị ảnh')
+    if (signal.aborted) throw new LocalError('Đã dừng chuẩn bị ảnh')
     return new File(chunks as BlobPart[], responseFilename(response), { type: response.headers.get('content-type') || 'application/octet-stream' })
   }
 
@@ -94,14 +98,14 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
     clearPrepared()
   }
   function clearBasket() { basket.value = new Set(); plan.value = null; clearPrepared() }
-  function setMode(next: DownloadMode) { mode.value = next; plan.value = null; clearPrepared(); error.value = '' }
-  function openSheet() { sheetOpen.value = true; error.value = '' }
+  function setMode(next: DownloadMode) { mode.value = next; plan.value = null; clearPrepared(); error.value = null }
+  function openSheet() { sheetOpen.value = true; error.value = null }
   function closeSheet() { sheetOpen.value = false; clearPrepared() }
 
   async function prepare(beforeSelected?: () => Promise<void>) {
     if (busy.value || (mode.value === 'basket' && !basket.value.size)) return
     busy.value = true
-    error.value = ''
+    error.value = null
     plan.value = null
     clearPrepared()
     completedParts.value = new Set()
@@ -116,7 +120,7 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
       if (photosMode.value) void pumpBatches()
     } catch (cause) {
       if ((cause as { statusCode?: number } | null)?.statusCode === 403) invalidateRights()
-      error.value = cause instanceof Error ? cause.message : 'Không lập được kế hoạch tải ảnh'
+      error.value = { cause, action: 'download' }
     } finally { busy.value = false }
   }
 
@@ -141,7 +145,7 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
       if (!shareReady.value) transferMessage.value = 'Trình duyệt này không hỗ trợ chia sẻ file. Hãy mở Safari/Chrome hoặc tải ZIP bên dưới.'
     } catch (cause) {
       clearPrepared()
-      if (!activeController.signal.aborted) transferMessage.value = cause instanceof Error ? cause.message : 'Không chuẩn bị được ảnh gốc'
+      if (!activeController.signal.aborted) transferMessage.value = { cause, action: 'download' }
     } finally { activeController = null; transferBusy.value = false }
   }
 
@@ -159,7 +163,7 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
 
   const single = ref<{ photoId: string; status: 'loading' | 'ready' | 'error'; file?: File } | null>(null)
   const singleSaving = ref(false)
-  const singleMessage = ref('')
+  const singleMessage = shallowRef<string | Failure>('')
   const sharePrompt = ref(false)
   const previewUrl = ref('')
   let singleController: AbortController | null = null
@@ -238,7 +242,7 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
         window.location.assign(`${apiRoot}/photos/${photoId}/download`)
         return
       }
-      singleMessage.value = cause instanceof Error ? cause.message : 'Không tải được ảnh gốc'
+      singleMessage.value = { cause, action: 'download' }
       return
     } finally { singleSaving.value = false }
     if (single.value?.photoId !== photoId) return
@@ -346,7 +350,7 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
           setBatch(next.index, { status: 'ready', loaded: files.length })
         } catch (cause) {
           if (controller.signal.aborted) return
-          setBatch(next.index, { status: 'error', loaded: 0, message: cause instanceof Error ? cause.message : 'Không tải được ảnh gốc' })
+          setBatch(next.index, { status: 'error', loaded: 0, failure: { cause, action: 'download' } })
         }
       }
     } finally { if (batchController === controller) batchController = null }
@@ -356,7 +360,7 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
     const files = batchFiles.get(index)
     if (!files) return
     if (!canShareFiles(files)) {
-      setBatch(index, { status: 'error', loaded: 0, message: 'Trình duyệt này không lưu được nhiều ảnh. Hãy mở link bằng Safari.' })
+      setBatch(index, { status: 'error', loaded: 0, failure: localFailure('Trình duyệt này không lưu được nhiều ảnh. Hãy mở link bằng Safari.') })
       return
     }
     navigator.share({ files }).then(() => {
@@ -396,7 +400,7 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
       const response = await fetch(`${apiRoot}/download/zip`, { method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ ticket: part.ticket }), signal: activeController.signal })
       await assertResponse(response)
-      if (!response.body) throw new Error('Drive không trả về phần ZIP')
+      if (!response.body) throw new LocalError('Drive không trả về phần ZIP')
       writable = await handle?.createWritable()
       const chunks: Uint8Array[] = []
       const reader = response.body.getReader()
@@ -405,7 +409,7 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
           const item = await reader.read()
           if (item.done) break
           transferBytes.value += item.value.byteLength
-          if (!writable && transferBytes.value > 104 * 1024 * 1024) { await reader.cancel(); throw new Error('Phần ZIP vượt giới hạn bộ nhớ') }
+          if (!writable && transferBytes.value > 104 * 1024 * 1024) { await reader.cancel(); throw new LocalError('Phần ZIP vượt giới hạn bộ nhớ') }
           if (writable) await writable.write(item.value)
           else chunks.push(item.value)
         }
@@ -421,9 +425,9 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
       await writable?.abort().catch(() => {})
       if (activeController.signal.aborted) transferMessage.value = 'Đã dừng tải. Giỏ ảnh vẫn được giữ.'
       else {
-        const message = cause instanceof Error ? cause.message : 'Tải phần ZIP thất bại'
-        failedParts.value = { ...failedParts.value, [index]: message }
-        transferMessage.value = `Phần ${index + 1} lỗi: ${message}`
+        const failure: Failure = { cause, action: 'download' }
+        failedParts.value = { ...failedParts.value, [index]: failure }
+        transferMessage.value = { ...failure, part: index }
       }
     } finally { activeController = null; transferBusy.value = false; transferPart.value = null }
   }

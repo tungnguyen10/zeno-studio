@@ -8,6 +8,7 @@ const versionId = typeof route.query.version === 'string' ? route.query.version 
 const apiRoot = `/api/studio/${studioId}/albums/${albumId}`
 const reportMatch = (counts: FileMatchCounts) => $fetch(`${apiRoot}/file-match`, { method: 'POST', body: counts }).then(() => {})
 const { data: manifest, error, status } = useFetch<FilterManifest>(`${apiRoot}/selections/${versionId}/filter-manifest`, { server: false })
+const { errorText } = useErrorText()
 useSeoMeta({ title: 'Lọc ảnh gốc — Zeno Studio' })
 </script>
 
@@ -18,7 +19,7 @@ useSeoMeta({ title: 'Lọc ảnh gốc — Zeno Studio' })
       <UiPageHeader title="Lọc ảnh gốc" />
       <ClientOnly>
         <p v-if="status === 'pending'" class="mt-6 text-muted" role="status">Đang tải bộ ảnh đã chốt…</p>
-        <UiNotice v-else-if="error" tone="error" class="mt-6">Không tải được bộ ảnh đã chốt: {{ error.statusMessage || error.message }}</UiNotice>
+        <UiNotice v-else-if="error" tone="error" class="mt-6">{{ errorText(error, 'loadResults') }}</UiNotice>
         <LocalFilterPanel v-else-if="manifest" mode="album" :manifest="manifest" :report-match="reportMatch" :storage-key="`album:${albumId}`" />
         <template #fallback><p class="mt-6 text-muted" role="status">Đang tải bộ ảnh đã chốt…</p></template>
       </ClientOnly>

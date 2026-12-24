@@ -168,7 +168,7 @@ test.describe('create album dialog', () => {
   test('shows the server error and keeps the form', async ({ page }) => {
     await signIn(page)
     await page.route(`**/api/studio/${studioId}/albums`, route => route.request().method() === 'POST'
-      ? json(route, { statusMessage: 'Thư mục Drive không có ảnh có thể sử dụng' }, 400)
+      ? json(route, { statusMessage: 'Thư mục Drive không có ảnh có thể sử dụng', data: { code: 'drive.empty' } }, 400)
       : json(route, { albums: [] }))
     await page.goto('/studio')
     await page.getByRole('button', { name: 'Tạo album đầu tiên' }).click()

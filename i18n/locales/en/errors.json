@@ -27,7 +27,7 @@
       "titleInvalid": "Enter an album name of 1 to 150 characters.",
       "limitInvalid": "The selection limit isn't valid. Check the numbers and try again.",
       "expiryInvalid": "Choose an album duration of 15 or 30 days.",
-      "detailsInvalid": "Check the album details, including the name and Drive link, and try again.",
+      "detailsInvalid": "Some album details are missing or invalid. Check them and try again.",
       "notFound": "We couldn't find this album. Check the link or reload your album list.",
       "expired": "This album has expired or doesn't exist. Check the link, or reload the page to see its current status.",
       "unavailable": "This album is no longer available. Reload the page to see its current status.",
@@ -72,8 +72,8 @@
       "notAllowed": "Downloading these photos isn't allowed. Contact the studio if you need them.",
       "waitingForFinalize": "The studio allows downloads only after the current selection is finalized.",
       "ticketInvalid": "This download is invalid or has expired. Start the download again.",
-      "changed": "The photos changed after this download was prepared. Start the download again.",
-      "empty": "There are no photos available to download.",
+      "changed": "The selection or photos changed after this download was prepared. Start the download again.",
+      "empty": "There are no photos available to download. Reload the page to see the current photos.",
       "tooLarge": "There are too many photos for one download. Download fewer at a time.",
       "originalUnavailable": "Couldn't get the original photo from Google Drive. Try again later or contact the studio.",
       "limited": "You've reached the download limit. Try again later."
@@ -81,7 +81,7 @@
     "analytics": {
       "unavailable": "The report isn't available right now. Try again later.",
       "busy": "Too many requests right now. Try again in a few minutes.",
-      "disabled": "View counting isn't turned on."
+      "disabled": "View counting isn't turned on. You can keep using the album as usual."
     },
     "server": {
       "notConfigured": "This feature isn't ready yet. Try again later or contact the administrator."

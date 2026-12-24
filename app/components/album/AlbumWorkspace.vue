@@ -2,7 +2,8 @@
 import type { AnalyticsIdentity } from '~~/shared/domain/analytics'
 import { normalizeAnalyticsError } from '~/lib/analytics-model'
 import { newAnalyticsAttemptId, trackAnalyticsEvent } from '~/lib/analytics-events'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, shallowRef } from 'vue'
+import type { Failure } from '~/lib/error-code'
 import type { DownloadSettings } from '~~/shared/domain/download-policy'
 import { ALBUM_STATUS_LABELS, effectiveStatus, type AlbumStatus } from '~~/shared/domain/album-status'
 import { driveFitSrcset, driveGridSrc, driveGridSrcset, driveThumbnailUrl } from '~/lib/drive-image'
@@ -27,12 +28,13 @@ const included = ref(new Set<string>())
 const excluded = ref(new Set<string>())
 const loading = ref(true)
 const busy = ref(false)
-const error = ref('')
+const error = shallowRef<Failure | null>(null)
+const { failureText } = useErrorText()
 const message = ref('')
 const downloadSettings = ref<DownloadSettings>({ enabled: false, allowSingle: true, allowSelected: true, allowAll: false, availableWhen: 'anytime' })
 const savingDownloadSettings = ref(false)
 const downloadOpen = ref(false)
-const downloadError = ref('')
+const downloadError = shallowRef<Failure | null>(null)
 const thumbnailFallback = ref<Record<string, 'proxy' | 'failed'>>({})
 const layout = useGalleryLayout('zeno-studio-gallery-layout')
 const paged = usePagedPhotos<Photo>(params => $fetch<PhotoPageResponse<Photo>>(`${props.apiRoot}/photos`, { query: { limit: params.limit, filter: params.filter, ...(params.cursor ? { cursor: params.cursor } : {}) } }))
@@ -86,7 +88,7 @@ function toggle(photo: Photo) {
 }
 
 async function load() {
-  error.value = ''
+  error.value = null
   try {
     workspace.value = await $fetch<Workspace>(props.apiRoot)
     emit('loaded', workspace.value)
@@ -94,7 +96,7 @@ async function load() {
     included.value = new Set()
     excluded.value = new Set()
     await paged.reset(workspace.value.hasResults || filter.value !== 'previous' ? filter.value : 'all')
-  } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Không tải được album' }
+  } catch (cause) { error.value = { cause, action: 'loadAlbum' } }
   finally { loading.value = false }
 }
 
@@ -106,21 +108,21 @@ function retry() {
 async function saveDownloadSettings() {
   if (!workspace.value?.canEditDownloadSettings || savingDownloadSettings.value) return
   savingDownloadSettings.value = true
-  downloadError.value = ''
+  downloadError.value = null
   message.value = ''
   try {
     await $fetch(`${props.apiRoot}/download`, { method: 'PATCH', body: downloadSettings.value })
     downloadOpen.value = false
     await load()
     message.value = 'Đã lưu quyền tải ảnh.'
-  } catch (cause) { downloadError.value = cause instanceof Error ? cause.message : 'Không lưu được quyền tải ảnh' }
+  } catch (cause) { downloadError.value = { cause, action: 'save' } }
   finally { savingDownloadSettings.value = false }
 }
 
 function openDownloadSettings() {
   // Start from the saved values: cancelling a previous edit must not leave unsaved changes in the form.
   if (workspace.value) downloadSettings.value = { ...workspace.value.downloadSettings }
-  downloadError.value = ''
+  downloadError.value = null
   downloadOpen.value = true
 }
 
@@ -128,7 +130,7 @@ async function finalize() {
   if (!workspace.value || busy.value) return
   busy.value = true
   message.value = ''
-  error.value = ''
+  error.value = null
   const context = { analytics: workspace.value.analytics, cycle: workspace.value.currentCycle, actor_type: actor.value, screen_name: 'album_manage' as const, attempt_id: newAnalyticsAttemptId() }
   trackAnalyticsEvent({ name: 'selection_finalize_submitted', ...context })
   let committed = false
@@ -138,7 +140,7 @@ async function finalize() {
     trackAnalyticsEvent({ name: 'selection_finalized', ...context, surface: context.actor_type, cycle: result.cycle, version_number: result.versionNumber, selection_count: result.count, event_id: `selection_finalized:${context.analytics?.albumId}:${result.versionNumber}` })
     await load()
     message.value = `Đã chốt phiên bản ${result.versionNumber}.`
-  } catch (cause) { if (!committed) trackAnalyticsEvent({ name: 'selection_finalize_failed', ...context, ...normalizeAnalyticsError(cause) }); error.value = cause instanceof Error ? cause.message : 'Không thể chốt ảnh' }
+  } catch (cause) { if (!committed) trackAnalyticsEvent({ name: 'selection_finalize_failed', ...context, ...normalizeAnalyticsError(cause) }); error.value = { cause, action: 'finalize' } }
   finally { busy.value = false }
 }
 
@@ -146,7 +148,7 @@ async function reopen() {
   if (busy.value) return
   busy.value = true
   message.value = ''
-  error.value = ''
+  error.value = null
   try {
     const analytics = workspace.value?.analytics
     const result = await $fetch<{ cycle: number }>(`${props.apiRoot}/reopen`, { method: 'POST' })
@@ -154,7 +156,7 @@ async function reopen() {
     await load()
     message.value = `Đã mở vòng chọn mới và giữ ${workspace.value?.previousCount ?? 0} ảnh từ bộ chốt trước.`
   }
-  catch (cause) { error.value = cause instanceof Error ? cause.message : 'Không thể mở lại album' }
+  catch (cause) { error.value = { cause, action: 'reopen' } }
   finally { busy.value = false }
 }
 
@@ -207,7 +209,7 @@ defineExpose({ reload: load })
       </div>
 
       <div v-else-if="!workspace" role="alert" class="mx-auto max-w-md rounded-2xl border border-danger/20 bg-white p-6 text-center">
-        <p class="font-semibold text-danger">{{ error || 'Không tải được album' }}</p>
+        <p class="font-semibold text-danger">{{ failureText(error) || 'Không tải được album' }}</p>
         <UiButton variant="secondary" class="mt-4" @click="retry">Thử lại</UiButton>
       </div>
 
@@ -235,7 +237,7 @@ defineExpose({ reload: load })
           <p class="min-w-0 flex-1 basis-64 text-sm text-pretty text-brand">Album đang được lưu trữ: đã ẩn khỏi danh sách đang quản lý, link khách vẫn hoạt động đến hạn.</p>
           <UiButton v-if="canRestore" variant="secondary" size="sm" class="shrink-0" @click="emit('manage', 'restore')">Khôi phục</UiButton>
         </div>
-        <UiNotice v-if="error" tone="error" class="mt-5">{{ error }}</UiNotice>
+        <UiNotice v-if="error" tone="error" class="mt-5">{{ failureText(error) }}</UiNotice>
         <UiNotice v-if="message" tone="success" class="mt-5 font-medium">{{ message }}</UiNotice>
 
         <AlbumActionBar
@@ -254,7 +256,7 @@ defineExpose({ reload: load })
           <template #actions><slot name="actions" :workspace="workspace" :reload="load" /></template>
         </AlbumActionBar>
 
-        <DownloadSettingsDialog v-if="workspace.canEditDownloadSettings" v-model:open="downloadOpen" v-model:settings="downloadSettings" :saving="savingDownloadSettings" :error="downloadError" @save="saveDownloadSettings" />
+        <DownloadSettingsDialog v-if="workspace.canEditDownloadSettings" v-model:open="downloadOpen" v-model:settings="downloadSettings" :saving="savingDownloadSettings" :error="failureText(downloadError)" @save="saveDownloadSettings" />
 
         <div class="mt-5 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <UiTabs label="Lọc ảnh" :items="filterTabs" :current="filter" class="min-w-0 flex-1" @select="filter = $event" />
@@ -268,7 +270,7 @@ defineExpose({ reload: load })
             <UiPhotoSkeleton v-for="n in 10" :key="n" class="aspect-[.8]" />
           </div>
           <div v-else-if="!paged.items.value.length && !paged.loading.value" class="rounded-2xl border border-dashed border-line-strong bg-white p-8 text-center text-muted sm:p-10">
-            {{ paged.error.value || (filter === 'previous' ? 'Bộ chốt trước không có ảnh.' : filter === 'selected' ? 'Chưa có ảnh được chọn.' : 'Album chưa có ảnh.') }}
+            {{ failureText(paged.error.value) || (filter === 'previous' ? 'Bộ chốt trước không có ảnh.' : filter === 'selected' ? 'Chưa có ảnh được chọn.' : 'Album chưa có ảnh.') }}
           </div>
           <ClientOnly v-else>
             <PhotoGallery
@@ -311,7 +313,7 @@ defineExpose({ reload: load })
             </PhotoGallery>
           </ClientOnly>
           <div v-if="paged.error.value && paged.items.value.length" role="alert" class="mt-6 flex flex-wrap items-center justify-center gap-2 text-center text-sm text-danger">
-            {{ paged.error.value }}
+            {{ failureText(paged.error.value) }}
             <UiButton variant="secondary" size="sm" @click="paged.loadMore">Thử lại</UiButton>
           </div>
         </div>

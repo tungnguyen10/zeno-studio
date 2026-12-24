@@ -15,4 +15,13 @@ describe('paged photos', () => {
 
     expect(limits).toEqual([48, 120, 48])
   })
+
+  it('keeps the failure, not a sentence, so the text can follow the language', async () => {
+    const cause = new Error('[GET] "/api/album/x/photos": <no response>')
+    const pages = usePagedPhotos(async () => { throw cause })
+
+    await pages.loadMore()
+
+    expect(pages.error.value).toEqual({ cause, action: 'loadPhotos' })
+  })
 })

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, shallowRef } from 'vue'
 import { authClient } from '~/lib/auth-client'
+import { AuthError, type Failure } from '~/lib/error-code'
 
 type Mode = 'login' | 'register' | 'recovery'
 const props = defineProps<{ next: string }>()
@@ -11,7 +12,9 @@ const email = ref('')
 const password = ref('')
 const name = ref('')
 const busy = ref(false)
-const feedback = ref('')
+const feedback = shallowRef<string | Failure>('')
+const { failureText } = useErrorText()
+const feedbackText = computed(() => typeof feedback.value === 'string' ? feedback.value : failureText(feedback.value))
 const hydrated = ref(false)
 const heading = computed(() => mode.value === 'login' ? 'Chào mừng trở lại' : mode.value === 'register' ? 'Bắt đầu với studio của bạn' : 'Lấy lại mật khẩu')
 
@@ -28,20 +31,19 @@ async function submit() {
   try {
     if (mode.value === 'register') {
       const result = await authClient.signUp.email({ name: name.value.trim(), email: email.value.trim(), password: password.value, callbackURL: props.next })
-      if (result.error) throw new Error(result.error.message)
+      if (result.error) throw new AuthError(result.error)
       feedback.value = 'Nếu email này có tài khoản chưa xác minh, bạn sẽ nhận được liên kết xác minh.'
     } else if (mode.value === 'recovery') {
       const result = await authClient.requestPasswordReset({ email: email.value.trim(), redirectTo: '/studio/reset-password' })
-      if (result.error) throw new Error(result.error.message)
+      if (result.error) throw new AuthError(result.error)
       feedback.value = 'Nếu email tồn tại, bạn sẽ nhận được liên kết đặt lại mật khẩu.'
     } else {
       const result = await authClient.signIn.email({ email: email.value.trim(), password: password.value })
-      if (result.error) throw new Error(result.error.message)
+      if (result.error) throw new AuthError(result.error)
       emit('signedIn')
     }
-  } catch (error) {
-    feedback.value = error instanceof Error ? error.message : 'Không thể hoàn tất. Vui lòng thử lại.'
-  } finally { busy.value = false }
+  } catch (cause) { feedback.value = { cause, action: 'auth' } }
+  finally { busy.value = false }
 }
 
 async function resendVerification() {
@@ -50,7 +52,7 @@ async function resendVerification() {
   feedback.value = ''
   try {
     const result = await authClient.sendVerificationEmail({ email: email.value.trim(), callbackURL: props.next })
-    if (result.error) throw new Error(result.error.message)
+    if (result.error) throw new AuthError(result.error)
     feedback.value = 'Nếu email này có tài khoản chưa xác minh, bạn sẽ nhận được liên kết xác minh. Hãy kiểm tra cả thư spam.'
   } catch {
     feedback.value = 'Không gửi được email xác minh. Vui lòng thử lại sau.'
@@ -82,7 +84,7 @@ const textButton = 'focus-ring min-h-11 rounded text-sm font-medium text-brand u
       </label>
       <UiButton type="submit" block class="min-h-12" :disabled="!hydrated" :loading="busy">{{ busy ? 'Đang xử lý…' : mode === 'login' ? 'Đăng nhập' : mode === 'register' ? 'Tạo tài khoản' : 'Gửi liên kết' }}</UiButton>
     </form>
-    <p v-if="feedback" class="mt-4 rounded-xl bg-tint p-4 text-sm text-brand" role="status">{{ feedback }}</p>
+    <p v-if="feedback" class="mt-4 rounded-xl bg-tint p-4 text-sm text-brand" role="status">{{ feedbackText }}</p>
     <div class="mt-3 flex flex-col items-start">
       <button v-if="mode !== 'recovery'" type="button" :disabled="busy || !email.trim()" :class="textButton" @click="resendVerification">Gửi lại email xác minh</button>
       <button type="button" :class="textButton" @click="switchMode(mode === 'recovery' ? 'login' : 'recovery')">{{ mode === 'recovery' ? 'Quay lại đăng nhập' : 'Quên mật khẩu?' }}</button>

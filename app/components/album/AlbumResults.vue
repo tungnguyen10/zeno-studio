@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import type { ExportItem } from '~~/shared/domain/export'
+import type { Failure } from '~/lib/error-code'
 import { RESULT_EXPORTS, type ResultExportFormat, type ResultSummary } from '~/lib/album-results'
 
 type ResultPage = ResultSummary & { items: ExportItem[]; nextCursor: string | null }
@@ -13,13 +14,11 @@ const search = ref('')
 const notesFilter = ref<'all' | 'with' | 'without'>('all')
 let loadGeneration = 0
 const loadingMore = ref(false)
-const error = ref('')
+const error = shallowRef<Failure | null>(null)
 const busy = ref(true)
-const message = ref('')
-
-function failureText(cause: unknown, fallback: string) {
-  return cause instanceof Error ? cause.message : fallback
-}
+const message = shallowRef<string | Failure>('')
+const { failureText } = useErrorText()
+const messageText = computed(() => typeof message.value === 'string' ? message.value : failureText(message.value))
 
 async function loadPage() {
   if (loadingMore.value || (results.value && !nextCursor.value && items.value.length > 0)) return
@@ -36,7 +35,7 @@ async function loadPage() {
 }
 
 function loadMore() {
-  void loadPage().catch(cause => { message.value = failureText(cause, 'Không tải được kết quả') })
+  void loadPage().catch(cause => { message.value = { cause, action: 'loadResults' } })
 }
 
 watch([search, notesFilter], () => {
@@ -54,7 +53,7 @@ onMounted(async () => {
   try {
     await loadPage()
   }
-  catch (cause) { error.value = cause instanceof Error ? cause.message : 'Không tải được kết quả' }
+  catch (cause) { error.value = { cause, action: 'loadResults' } }
   finally { busy.value = false }
 })
 
@@ -76,7 +75,7 @@ async function downloadExport(format: ResultExportFormat) {
     link.download = item.filename
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-  } catch (cause) { message.value = cause instanceof Error ? cause.message : 'Không xuất được file' }
+  } catch (cause) { message.value = { cause, action: 'export' } }
 }
 
 async function copyFilenames() {
@@ -112,10 +111,10 @@ async function copyFilenames() {
         </div>
         <span class="sr-only">Đang tải kết quả…</span>
       </div>
-      <UiNotice v-else-if="error" tone="error" class="mt-6">{{ error }}</UiNotice>
+      <UiNotice v-else-if="error" tone="error" class="mt-6">{{ failureText(error) }}</UiNotice>
       <template v-else-if="results">
         <AlbumResultsSummary :summary="results" />
-        <UiNotice v-if="message" class="mt-4" aria-live="polite">{{ message }}</UiNotice>
+        <UiNotice v-if="message" class="mt-4" aria-live="polite">{{ messageText }}</UiNotice>
         <AlbumResultsSelection
           v-model:search="search"
           v-model:notes-filter="notesFilter"

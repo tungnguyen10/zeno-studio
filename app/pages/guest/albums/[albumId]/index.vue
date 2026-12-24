@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { AnalyticsIdentity } from '~~/shared/domain/analytics'
 import { trackAnalyticsEvent } from '~/lib/analytics-events'
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, shallowRef } from 'vue'
 import { authClient } from '~/lib/auth-client'
-import { studioAlbumErrorMessage } from '~/lib/studio-album-error'
+import type { Failure } from '~/lib/error-code'
 
 const { localePath } = useAppLocale()
 const route = useRoute()
@@ -12,7 +12,8 @@ const apiRoot = `/api/guest/albums/${albumId}`
 const ready = ref(false)
 const analytics = ref<AnalyticsIdentity>()
 const busy = ref(false)
-const error = ref('')
+const error = shallowRef<Failure | null>(null)
+const { failureText } = useErrorText()
 const message = ref('')
 const customerLink = ref('')
 const adminLink = ref('')
@@ -29,19 +30,19 @@ onMounted(async () => {
     }
     analytics.value = (await $fetch<{ analytics?: AnalyticsIdentity }>(apiRoot)).analytics
     ready.value = true
-  } catch (cause) { error.value = studioAlbumErrorMessage(cause) }
+  } catch (cause) { error.value = { cause, action: 'loadAlbum' } }
 })
 
 async function share() {
   if (busy.value) return
   busy.value = true
-  error.value = ''
+  error.value = null
   try {
     const result = await $fetch<{ customerToken: string }>(`${apiRoot}/share`, { method: 'POST' })
     reset('customer')
     customerLink.value = `${location.origin}/album/${albumId}?token=${result.customerToken}`
     message.value = 'Đã cấp link khách mới. Các link khách trước đó vẫn còn hiệu lực.'
-  } catch (cause) { error.value = studioAlbumErrorMessage(cause) }
+  } catch (cause) { error.value = { cause, action: 'auth' } }
   finally { busy.value = false }
 }
 
@@ -53,7 +54,7 @@ async function copyCustomerLink() {
 async function claim() {
   if (busy.value) return
   busy.value = true
-  error.value = ''
+  error.value = null
   try {
     const session = await authClient.getSession()
     if (!session.data?.user) {
@@ -67,7 +68,7 @@ async function claim() {
     }
     const claimed = await $fetch<{ studioId: string }>(`${apiRoot}/claim`, { method: 'POST', body: { studioId: owned.id } })
     await navigateTo(`/studio/albums/${albumId}?studio=${claimed.studioId}`)
-  } catch (cause) { error.value = studioAlbumErrorMessage(cause) }
+  } catch (cause) { error.value = { cause, action: 'auth' } }
   finally { busy.value = false }
 }
 </script>
@@ -85,7 +86,7 @@ async function claim() {
         </div>
         <span class="sr-only">Đang kiểm tra link quản trị…</span>
       </div>
-      <UiNotice v-if="error" tone="error" class="mt-5">{{ error }}</UiNotice>
+      <UiNotice v-if="error" tone="error" class="mt-5">{{ failureText(error) }}</UiNotice>
       <div v-if="ready" class="surface mt-5 p-4 sm:mt-6 sm:p-5">
         <p class="text-sm text-pretty text-muted">Link quản trị cho phép xem kết quả và quản lý album. Hãy giữ link này riêng tư.</p>
         <div class="mt-4 grid gap-2 sm:flex sm:flex-wrap sm:gap-3">

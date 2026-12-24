@@ -43,7 +43,7 @@ Read `README.md`, `docs/photo-workflow-platform-v1-spec.md`, and `docs/implement
 - **Env.** Most server modules read `process.env.NUXT_*` directly (DB pool, auth, mail, Drive gate, download tickets), not `useRuntimeConfig`, so the exact variable name matters. `NUXT_DOWNLOAD_TICKET_SECRET` is not declared in `runtimeConfig`; `.env.example` lists it. The expiry function reads `DATABASE_URL`.
 - **Drive gate.** `server/utils/drive-gate.ts` checks `NUXT_DRIVE_VERIFIED` and `NUXT_GOOGLE_API_KEY`.
 - README, most docs, and UI copy are in Vietnamese.
-- **Languages.** `NUXT_PUBLIC_LOCALES` (`runtimeConfig.public.locales`) lists the enabled locales, first is the default; unset means `vi`. Rules live in `shared/i18n/`, dictionaries in `i18n/locales/{en,vi,ja}/*.json` (register each group in `i18n/messages.ts`), the runtime in `app/plugins/i18n.ts` and `app/middleware/locale.global.ts`. Only `/`, `/create` and `/tools/file-filter` have `/vi` and `/ja` URLs. So far only the header, footer, language switch and suggestion are translated.
+- **Languages.** `NUXT_PUBLIC_LOCALES` (`runtimeConfig.public.locales`) lists the enabled locales, first is the default; unset means `vi`. Rules live in `shared/i18n/`, dictionaries in `i18n/locales/{en,vi,ja}/*.json` (register each group in `i18n/messages.ts`), the runtime in `app/plugins/i18n.ts` and `app/middleware/locale.global.ts`. Only `/`, `/create` and `/tools/file-filter` have `/vi` and `/ja` URLs. So far only the header, footer, language switch, suggestion and API error sentences are translated.
 
 ### Organization for new work
 
@@ -79,6 +79,7 @@ Detailed UI and component instructions: `.agents/instructions/ui.instructions.md
 - Use parameterized SQL. Run tenant/participant database work through `withDatabaseContext` with the correct identity and scope in the same transaction as the queries; preserve RLS.
 - Keep credentials, tokens, database URLs, and internal SQL/error details out of responses and logs. Do not publicly cache private album data or capability-token responses.
 - Keep reusable business operations and transactions in the existing server domain modules rather than duplicating them in route handlers.
+- Give every expected error a code (`StudioOperationError` or `apiError`) and add the code with its en, vi and ja copy together; screens show it through `useErrorText()`, never `statusMessage` or `message`.
 
 Detailed server/API instructions: `.agents/instructions/server-api.instructions.md`.
 

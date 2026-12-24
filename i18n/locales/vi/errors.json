@@ -21,13 +21,13 @@
       "notFound": "Không tìm thấy lời mời đang hiệu lực. Hãy tải lại trang để xem danh sách mới nhất."
     },
     "member": {
-      "notFound": "Không thể đổi vai trò hoặc thu hồi thành viên này. Hãy tải lại trang để xem danh sách mới nhất."
+      "notFound": "Không thể đổi vai trò hoặc xóa thành viên này. Hãy tải lại trang để xem danh sách mới nhất."
     },
     "album": {
       "titleInvalid": "Tên album phải dài 1–150 ký tự.",
       "limitInvalid": "Giới hạn chọn không hợp lệ. Hãy kiểm tra lại số lượng.",
       "expiryInvalid": "Hạn album phải là 15 hoặc 30 ngày.",
-      "detailsInvalid": "Thông tin album không hợp lệ. Hãy kiểm tra tên album, link Drive rồi thử lại.",
+      "detailsInvalid": "Thông tin album còn thiếu hoặc không hợp lệ. Hãy kiểm tra rồi thử lại.",
       "notFound": "Album không tồn tại. Hãy kiểm tra lại liên kết hoặc tải lại danh sách album.",
       "expired": "Album không tồn tại hoặc đã hết hạn. Hãy kiểm tra liên kết hoặc tải lại trang để xem trạng thái hiện tại.",
       "unavailable": "Album không còn truy cập được. Hãy tải lại trang để xem trạng thái hiện tại.",
@@ -72,8 +72,8 @@
       "notAllowed": "Bạn chưa được phép tải ảnh này. Nếu cần, hãy liên hệ studio.",
       "waitingForFinalize": "Studio chỉ cho tải sau khi chốt vòng chọn hiện tại.",
       "ticketInvalid": "Lượt tải không hợp lệ hoặc đã hết hạn. Hãy bắt đầu tải lại.",
-      "changed": "Ảnh đã thay đổi sau khi chuẩn bị lượt tải. Hãy bắt đầu tải lại.",
-      "empty": "Không có ảnh khả dụng để tải.",
+      "changed": "Lựa chọn hoặc ảnh đã thay đổi sau khi chuẩn bị lượt tải. Hãy bắt đầu tải lại.",
+      "empty": "Không có ảnh khả dụng để tải. Hãy tải lại trang để xem ảnh mới nhất.",
       "tooLarge": "Quá nhiều ảnh cho một lượt tải. Hãy chia ra tải ít ảnh hơn.",
       "originalUnavailable": "Không lấy được ảnh gốc từ Google Drive. Hãy thử lại sau hoặc liên hệ studio.",
       "limited": "Đã đạt giới hạn tải ảnh. Vui lòng thử lại sau."
@@ -81,7 +81,7 @@
     "analytics": {
       "unavailable": "Chưa tải được báo cáo. Vui lòng thử lại sau.",
       "busy": "Đang có quá nhiều yêu cầu. Vui lòng thử lại sau ít phút.",
-      "disabled": "Thống kê lượt mở chưa được bật."
+      "disabled": "Thống kê lượt mở chưa được bật. Bạn vẫn có thể dùng album như bình thường."
     },
     "server": {
       "notConfigured": "Tính năng này chưa sẵn sàng. Vui lòng thử lại sau hoặc liên hệ người quản trị."

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
+import type { Failure } from '~/lib/error-code'
 import { effectiveStatus, type AlbumStatus } from '~~/shared/domain/album-status'
 import { albumManageItems, type AlbumManageAction, type StudioAlbum } from '~/lib/studio-album'
 import type { Workspace } from '~/components/album/AlbumWorkspace.vue'
@@ -29,11 +30,12 @@ const manageItems = computed(() => store.canManage && status.value ? albumManage
 const editOpen = ref(false)
 const deleteOpen = ref(false)
 const archiveBusy = ref(false)
-const archiveError = ref('')
+const archiveError = shallowRef<Failure | null>(null)
+const { failureText } = useErrorText()
 
 async function manage(key: string) {
   const action = key as AlbumManageAction
-  archiveError.value = ''
+  archiveError.value = null
   if (action === 'edit') { editOpen.value = true; return }
   if (action === 'delete') { deleteOpen.value = true; return }
   if (archiveBusy.value) return
@@ -41,11 +43,9 @@ async function manage(key: string) {
   try {
     await $fetch(`/api/studio/${studioId}/albums/${albumId}/${action}`, { method: 'POST' })
     await reloadWorkspace()
-  } catch (cause) {
-    const message = cause && typeof cause === 'object' ? (cause as { data?: { statusMessage?: unknown } }).data?.statusMessage : null
-    archiveError.value = typeof message === 'string' && message ? message : 'Không cập nhật được album. Vui lòng thử lại.'
-  } finally { archiveBusy.value = false }
-  if (archiveError.value) setTimeout(() => { archiveError.value = '' }, 6000)
+  } catch (cause) { archiveError.value = { cause, action: 'auth' } }
+  finally { archiveBusy.value = false }
+  if (archiveError.value) setTimeout(() => { archiveError.value = null }, 6000)
 }
 </script>
 
@@ -79,7 +79,7 @@ async function manage(key: string) {
       />
     </template>
   </AlbumWorkspace>
-  <div v-if="archiveError" class="fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-md"><UiNotice tone="error">{{ archiveError }}</UiNotice></div>
+  <div v-if="archiveError" class="fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-md"><UiNotice tone="error">{{ failureText(archiveError) }}</UiNotice></div>
   <StudioAlbumEditDialog v-if="store.canManage" v-model:open="editOpen" :studio-id="studioId" :album="album" @changed="reloadWorkspace()" />
   <StudioAlbumDeleteDialog v-if="store.canManage" v-model:open="deleteOpen" :studio-id="studioId" :album="album" @changed="navigateTo(listTo)" />
   </div>

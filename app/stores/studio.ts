@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { authClient } from '~/lib/auth-client'
+import type { Failure } from '~/lib/error-code'
 
 export type StudioRole = 'owner' | 'manager' | 'member' | 'retoucher'
 export interface StudioInfo { id: string; name: string; role: StudioRole }
@@ -19,7 +20,7 @@ export const useStudioStore = defineStore('studio', () => {
   const studios = ref<StudioInfo[]>([])
   const studiosLoaded = ref(false)
   const studiosLoading = ref(false)
-  const error = ref('')
+  const error = shallowRef<Failure | null>(null)
   const selectedId = ref<string | null>(null)
 
   const studio = computed(() => studios.value.find(item => item.id === selectedId.value) ?? studios.value[0] ?? null)
@@ -41,7 +42,7 @@ export const useStudioStore = defineStore('studio', () => {
   // Creates the first studio on demand, so a new account always lands in a usable workspace.
   async function loadStudios(preferredId?: string | null) {
     studiosLoading.value = true
-    error.value = ''
+    error.value = null
     try {
       const result = await $fetch<{ studios: StudioInfo[] }>('/api/studio')
       studios.value = result.studios
@@ -52,7 +53,7 @@ export const useStudioStore = defineStore('studio', () => {
       studiosLoaded.value = true
       select(preferredId)
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : 'Không thể tải studio. Vui lòng thử lại.'
+      error.value = { cause, action: 'loadStudio' }
     } finally { studiosLoading.value = false }
   }
 
@@ -67,7 +68,7 @@ export const useStudioStore = defineStore('studio', () => {
     studios.value = []
     studiosLoaded.value = false
     selectedId.value = null
-    error.value = ''
+    error.value = null
   }
 
   return { user, sessionChecked, studios, studiosLoaded, studiosLoading, error, studio, canManage, canShare, checkSession, select, loadStudios, ensureStudios, signOut }

@@ -1,4 +1,5 @@
 import { computed, ref, shallowRef, triggerRef } from 'vue'
+import type { Failure } from '../lib/error-code'
 
 export type PhotoFilter = 'all' | 'selected' | 'previous'
 export interface PhotoPageResponse<T> { items: T[]; nextCursor: string | null; total: number; selectedCount: number }
@@ -11,7 +12,7 @@ export function usePagedPhotos<T extends { id: string }>(fetchPage: PhotoPageFet
   const nextCursor = ref<string | null>(null)
   const started = ref(false)
   const loading = ref(false)
-  const error = ref('')
+  const error = shallowRef<Failure | null>(null)
   const total = ref(0)
   const selectedCount = ref(0)
   let generation = 0
@@ -22,7 +23,7 @@ export function usePagedPhotos<T extends { id: string }>(fetchPage: PhotoPageFet
     if (loading.value || (started.value && !nextCursor.value)) return
     const run = generation
     loading.value = true
-    error.value = ''
+    error.value = null
     try {
       const page = await fetchPage({ cursor: nextCursor.value ?? undefined, filter: filter.value, limit: started.value ? pageSize : firstPageSize })
       if (run !== generation) return
@@ -34,7 +35,7 @@ export function usePagedPhotos<T extends { id: string }>(fetchPage: PhotoPageFet
       selectedCount.value = page.selectedCount
       started.value = true
     } catch (cause) {
-      if (run === generation) error.value = cause instanceof Error ? cause.message : 'Không tải được ảnh'
+      if (run === generation) error.value = { cause, action: 'loadPhotos' }
     } finally {
       if (run === generation) loading.value = false
     }
@@ -49,7 +50,7 @@ export function usePagedPhotos<T extends { id: string }>(fetchPage: PhotoPageFet
     nextCursor.value = null
     started.value = false
     loading.value = false
-    error.value = ''
+    error.value = null
     return loadMore()
   }
 

@@ -17,6 +17,25 @@ export class CodedError extends Error {
   }
 }
 
+/** Client copy that is safe to show as it is. Not translated yet: it moves with its screen. */
+export class LocalError extends Error {
+  constructor(readonly text: string) {
+    super(text)
+    this.name = 'LocalError'
+  }
+}
+
+/** A `result.error` returned by Better Auth, kept so its sentence can be chosen on screen. */
+export class AuthError extends Error {
+  constructor(readonly error: { code?: string; status?: number }) {
+    super(error.code ?? 'AUTH_ERROR')
+    this.name = 'AuthError'
+  }
+}
+
+/** What is kept of a failure. The sentence is made on screen, so it follows the language. */
+export interface Failure { cause: unknown; action: ActionKey }
+
 /** The code of a failed request, from a `$fetch` or `useFetch` error, a parsed JSON body or a `CodedError`. */
 export function errorCodeOf(cause: unknown): ErrorCode | null {
   try {

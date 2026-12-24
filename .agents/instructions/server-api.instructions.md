@@ -9,7 +9,7 @@ applyTo: "server/**/*.ts"
 
 - Follow Nuxt's file-based API routing under `server/api/`; use the HTTP method suffix (`.get.ts`, `.post.ts`, `.put.ts`, `.patch.ts`, `.delete.ts`) that matches the operation.
 - Keep `defineEventHandler` functions thin: parse and validate the request, authenticate/authorize, call an existing domain operation, and shape the response. Put reusable business rules and transactions in the relevant `server/<domain>/` module.
-- Validate route params, query values, and request bodies at the boundary. Return explicit `createError` status codes/messages for invalid input and denied access; do not silently default invalid values, return success-shaped fallbacks, or expose internal exception details.
+- Validate route params, query values, and request bodies at the boundary. Return explicit statuses with `apiError` for invalid input and denied access; do not silently default invalid values, return success-shaped fallbacks, or expose internal exception details.
 - Use `studioApi` and the existing `StudioOperationError` mapping when appropriate. Preserve established response shapes and HTTP semantics unless the task explicitly changes them.
 
 ## Authentication and data access
@@ -24,6 +24,8 @@ applyTo: "server/**/*.ts"
 
 ## Errors and tests
 
+- Every expected error carries a stable code: throw `StudioOperationError(message, status, code)` in domain modules or `apiError(status, code, statusMessage)` in handlers, never `createError` directly. A new code goes into `shared/domain/error-codes.ts` together with its copy in all three `i18n/locales/{en,vi,ja}/errors.json`.
+- Screens never show `statusMessage` or an error's `message`: they keep the failure (`cause` plus `ActionKey`) and call `useErrorText()`.
 - Surface expected errors with the repository's explicit status/message conventions. Re-throw unexpected failures for normal server error handling; do not broadly catch and hide failures.
 - Keep credentials, tokens, database URLs, and internal SQL/error details out of responses and logs.
 - Add or update focused tests for changed domain rules in `tests/domain/`, database/RLS behavior in `tests/db/` (PGlite; load any new migration in the test file), handler behavior in `tests/api/`, and browser behavior in the relevant Playwright tests. Preserve the distinction between adapter-mocked tests and live Neon tests.

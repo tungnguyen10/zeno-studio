@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { newAnalyticsAttemptId, trackAnalyticsEvent } from '~/lib/analytics-events'
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, ref, shallowRef, watch } from 'vue'
 import type { AnalyticsIdentity } from '~~/shared/domain/analytics'
 import { photoCountBucket, normalizeAnalyticsError } from '~/lib/analytics-model'
-import { studioAlbumErrorMessage } from '~/lib/studio-album-error'
+import type { Failure } from '~/lib/error-code'
 
 const props = defineProps<{ studioId: string }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -15,14 +15,15 @@ const limit = ref(30)
 const days = ref<15 | 30>(15)
 const durationOptions = [{ value: 15, label: '15 ngày' }, { value: 30, label: '30 ngày' }] as const
 const busy = ref(false)
-const error = ref('')
+const error = shallowRef<Failure | null>(null)
+const { failureText } = useErrorText()
 const created = ref<{ id: string; title: string; photoCount: number; analytics?: AnalyticsIdentity } | null>(null)
 
 watch(open, async value => {
   if (!value) return
   title.value = ''
   folderUrl.value = ''
-  error.value = ''
+  error.value = null
   created.value = null
   await nextTick()
   if (open.value) trackAnalyticsEvent({ name: 'album_creation_started', creation_flow: 'studio', actor_type: 'studio', screen_name: 'album_create', entry_point: 'studio_create_dialog' })
@@ -34,7 +35,7 @@ async function submit() {
   const started = performance.now()
   trackAnalyticsEvent({ name: 'album_creation_submitted', creation_flow: 'studio', actor_type: 'studio', screen_name: 'album_create', attempt_id, source_method: 'google_drive' })
   busy.value = true
-  error.value = ''
+  error.value = null
   try {
     const result = await $fetch<{ album: { id: string; title: string; photoCount: number; analytics?: AnalyticsIdentity } }>(`/api/studio/${props.studioId}/albums`, {
       method: 'POST',
@@ -43,7 +44,7 @@ async function submit() {
     trackAnalyticsEvent({ name: 'album_created', analytics: result.album.analytics, creation_flow: 'studio', actor_type: 'studio', screen_name: 'album_create', attempt_id, source_method: 'google_drive', duration_ms: Math.round(performance.now() - started), photo_count_bucket: photoCountBucket(result.album.photoCount), event_id: `album_created:${result.album.analytics?.albumId}` })
     created.value = result.album
     emit('changed')
-  } catch (cause) { trackAnalyticsEvent({ name: 'album_creation_failed', creation_flow: 'studio', actor_type: 'studio', screen_name: 'album_create', attempt_id, ...normalizeAnalyticsError(cause) }); error.value = studioAlbumErrorMessage(cause) }
+  } catch (cause) { trackAnalyticsEvent({ name: 'album_creation_failed', creation_flow: 'studio', actor_type: 'studio', screen_name: 'album_create', attempt_id, ...normalizeAnalyticsError(cause) }); error.value = { cause, action: 'createAlbum' } }
   finally { busy.value = false }
 }
 
@@ -78,7 +79,7 @@ async function submit() {
         <label class="block text-sm font-semibold">Tối đa ảnh chọn<UiInput v-model="limit" required type="number" min="0" inputmode="numeric" name="selection-limit" class="mt-1.5" /></label>
         <label class="block text-sm font-semibold">Hạn album<UiSelect v-model="days" label="Hạn album" name="expires-in" :options="durationOptions" class="mt-1.5" /></label>
       </div>
-      <UiNotice v-if="error" tone="error">{{ error }}</UiNotice>
+      <UiNotice v-if="error" tone="error">{{ failureText(error) }}</UiNotice>
       <div class="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
         <UiButton variant="ghost" @click="open = false">Hủy</UiButton>
         <UiButton type="submit" :loading="busy">{{ busy ? 'Đang tạo…' : 'Tạo album nháp' }}</UiButton>

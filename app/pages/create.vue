@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { newAnalyticsAttemptId, trackAnalyticsEvent } from '~/lib/analytics-events'
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef } from 'vue'
 import type { AnalyticsIdentity } from '~~/shared/domain/analytics'
 import { photoCountBucket, normalizeAnalyticsError } from '~/lib/analytics-model'
-import { studioAlbumErrorMessage } from '~/lib/studio-album-error'
+import type { Failure } from '~/lib/error-code'
 import { publicPage } from '~~/shared/site'
 
 const createPage = publicPage('/create')
@@ -17,7 +17,8 @@ const unlimited = computed({ get: () => !limited.value, set: value => { limited.
 const maxCount = ref(30)
 const busy = ref(false)
 const hydrated = ref(false)
-const error = ref('')
+const error = shallowRef<Failure | null>(null)
+const { failureText } = useErrorText()
 const { feedback, copy } = useLinkCopy()
 const customerLink = ref('')
 const adminLink = ref('')
@@ -30,7 +31,7 @@ onMounted(() => { hydrated.value = true; trackAnalyticsEvent({ name: 'album_crea
 async function create() {
   if (busy.value) return
   busy.value = true
-  error.value = ''
+  error.value = null
   const attempt_id = newAnalyticsAttemptId()
   const started = performance.now()
   trackAnalyticsEvent({ name: 'album_creation_submitted', creation_flow: 'guest', actor_type: 'guest_admin', screen_name: 'album_create', attempt_id, source_method: 'google_drive' })
@@ -52,7 +53,7 @@ async function create() {
     await nextTick()
     window.scrollTo(0, 0)
     resultSection.value?.focus({ preventScroll: true })
-  } catch (cause) { trackAnalyticsEvent({ name: 'album_creation_failed', creation_flow: 'guest', actor_type: 'guest_admin', screen_name: 'album_create', attempt_id, ...normalizeAnalyticsError(cause) }); error.value = studioAlbumErrorMessage(cause) }
+  } catch (cause) { trackAnalyticsEvent({ name: 'album_creation_failed', creation_flow: 'guest', actor_type: 'guest_admin', screen_name: 'album_create', attempt_id, ...normalizeAnalyticsError(cause) }); error.value = { cause, action: 'createAlbum' } }
   finally { busy.value = false }
 }
 
@@ -81,7 +82,7 @@ async function copyCustomerLink() {
             </div>
             <label class="block text-sm font-semibold">Hạn album<UiSelect v-model="expiresInDays" label="Hạn album" name="expires-in" :options="durationOptions" class="mt-1.5" /></label>
           </div>
-          <UiNotice v-if="error" tone="error">{{ error }}</UiNotice>
+          <UiNotice v-if="error" tone="error">{{ failureText(error) }}</UiNotice>
           <div class="flex pt-1 sm:justify-end">
             <UiButton type="submit" class="w-full sm:w-auto" :disabled="!hydrated" :loading="busy">{{ busy ? 'Đang kiểm tra Drive và tạo album…' : 'Tạo và xuất bản album' }}</UiButton>
           </div>

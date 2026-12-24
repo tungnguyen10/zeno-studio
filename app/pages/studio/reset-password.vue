@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { authClient } from '~/lib/auth-client'
+import { AuthError, type Failure } from '~/lib/error-code'
 
 useSeoMeta({ title: 'Đặt lại mật khẩu — Zeno Studio' })
 
@@ -11,7 +12,9 @@ const newPassword = ref('')
 const confirmation = ref('')
 const busy = ref(false)
 const complete = ref(false)
-const feedback = ref('')
+const feedback = shallowRef<string | Failure>('')
+const { failureText } = useErrorText()
+const feedbackText = computed(() => typeof feedback.value === 'string' ? feedback.value : failureText(feedback.value))
 
 async function submit() {
   if (!token.value || busy.value) return
@@ -23,12 +26,12 @@ async function submit() {
   busy.value = true
   try {
     const result = await authClient.resetPassword({ token: token.value, newPassword: newPassword.value })
-    if (result.error) throw new Error(result.error.message)
+    if (result.error) throw new AuthError(result.error)
     complete.value = true
     newPassword.value = ''
     confirmation.value = ''
-  } catch (error) {
-    feedback.value = error instanceof Error ? error.message : 'Không thể đặt lại mật khẩu. Vui lòng thử lại.'
+  } catch (cause) {
+    feedback.value = { cause, action: 'auth' }
   } finally {
     busy.value = false
   }
@@ -61,7 +64,7 @@ async function submit() {
           </label>
           <UiButton type="submit" block class="min-h-12" :loading="busy">{{ busy ? 'Đang xử lý…' : 'Lưu mật khẩu mới' }}</UiButton>
         </form>
-        <UiNotice v-if="feedback" tone="error" class="mt-4">{{ feedback }}</UiNotice>
+        <UiNotice v-if="feedback" tone="error" class="mt-4">{{ feedbackText }}</UiNotice>
       </template>
     </main>
   </div>
