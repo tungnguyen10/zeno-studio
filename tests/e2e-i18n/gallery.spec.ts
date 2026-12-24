@@ -113,8 +113,8 @@ for (const copy of languages) {
       await page.getByRole('button', { name: copy.close, exact: true }).click()
 
       const next = copy.language === 'ja' ? { option: 'English', index: 0 } : { option: '日本語', index: 2 }
-      await page.getByRole('banner').getByRole('combobox').click()
-      await page.getByRole('option', { name: next.option }).click()
+      await page.getByRole('banner').getByRole('button', { name: /^(Language|Ngôn ngữ|言語): / }).click()
+      await page.getByRole('menuitemradio', { name: next.option }).click()
       const other = languages[next.index]!
       await page.getByRole('button', { name: other.open, exact: true }).click()
       await expect(page.getByLabel(other.note)).toHaveValue(copy.chip)
@@ -131,8 +131,8 @@ test.describe('a message already on screen', () => {
     await page.goto(`/album/${albumId}`)
     await page.getByRole('button', { name: 'Select A.jpg', exact: true }).click()
     await expect(page.getByRole('status').filter({ hasText: 'All 5 chosen. Remove one to add another.' })).toBeVisible()
-    await page.getByRole('banner').getByRole('combobox', { name: 'Language' }).click()
-    await page.getByRole('option', { name: '日本語' }).click()
+    await page.getByRole('banner').getByRole('button', { name: 'Language: English' }).click()
+    await page.getByRole('menuitemradio', { name: '日本語' }).click()
     await expect(page.getByRole('status').filter({ hasText: '5枚すべて選びました' })).toBeVisible()
   })
 })
