@@ -188,6 +188,7 @@
   },
   "tabs": {
     "label": "Photos shown",
+    "final": "Final photos {count}",
     "all": "All photos",
     "picks": "Your picks {count}"
   },
@@ -200,7 +201,7 @@
   },
   "final": {
     "title": "Your {count} final photo | Your {count} final photos",
-    "body": "The studio finalized this selection. To change something, message the studio.",
+    "body": "The studio finalized this selection. To change something, message the studio. This link works until {date}.",
     "download": "Download {count} photo | Download {count} photos"
   },
   "dock": {

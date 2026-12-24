@@ -11,48 +11,84 @@ interface Options {
   status?: 'PUBLISHED' | 'FINALIZED'
   chosen?: number[]
   noted?: number[]
-  canDownload?: boolean
+  /** The studio's final set; it may differ from the customer's live list. */
+  final?: number[]
+  downloads?: ('single' | 'selected' | 'all')[]
 }
 
 const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 
-/** A small album whose server keeps the selection and applies the limit, like the real one. */
-async function mockAlbum(page: Page, { total = 12, max = 8, status = 'PUBLISHED', chosen = [], noted = [], canDownload = false }: Options = {}) {
+/** A small album whose server keeps the selection and the final set, and applies the limit and the filters like the real one. */
+async function mockAlbum(page: Page, { total = 12, max = 8, status: startStatus = 'PUBLISHED', chosen = [], noted = [], final = chosen, downloads = [] }: Options = {}) {
   const selected = new Set(chosen.map(id))
+  let finalSet = new Set(final.map(id))
+  let status: string = startStatus
+  let cycle = 1
+  const faults = { selectionRead: false, conflict: false }
+  let hold: Promise<void> | null = null
+  let holdSelection: Promise<void> | null = null
   const requests: string[] = []
   let version = 0
   const photo = (index: number) => ({ id: id(index), sourceFileId: `drive-${index}`, filename: name(index), width: index % 3 === 0 ? 1500 : 800, height: 1000, status: 'READY', sortOrder: index, selected: selected.has(id(index)) })
   await page.route('https://drive.google.com/thumbnail**', route => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg }))
-  await page.route(`**/api/album/${albumId}/**`, route => {
+  await page.route(`**/api/album/${albumId}/**`, async route => {
     const request = route.request()
     const url = new URL(request.url())
     const path = url.pathname
     if (path.endsWith('/access')) return json(route, { album: {
-      id: albumId, title: 'Mai & Quang', status, currentCycle: 1, expiresAt: '2030-01-01T12:00:00Z', joined: true, canJoin: false,
+      id: albumId, title: 'Mai & Quang', status, currentCycle: cycle, expiresAt: '2030-01-01T12:00:00Z', joined: true, canJoin: false,
       settings: { limitKind: max === null ? 'unlimited' : 'maximum', limitMin: null, limitMax: max },
-      download: { canSingle: false, canSelected: canDownload, canAll: false, reason: null, selectedSource: status === 'PUBLISHED' ? 'live' : 'snapshot', selectedCount: canDownload ? selected.size : 0 },
+      download: {
+        canSingle: downloads.includes('single'), canSelected: downloads.includes('selected'), canAll: downloads.includes('all'),
+        reason: downloads.length ? null : 'disabled', selectedSource: !downloads.length ? null : status === 'PUBLISHED' ? 'live' : 'snapshot',
+        // As on the server: nothing is counted only when no download at all is allowed.
+        selectedCount: !downloads.length ? 0 : status === 'PUBLISHED' ? selected.size : finalSet.size,
+      },
     } })
     const all = Array.from({ length: total }, (_, index) => photo(index))
     if (path.endsWith('/photos')) {
       const filter = url.searchParams.get('filter') ?? 'all'
       requests.push(filter)
+      if (filter === 'final') {
+        if (status === 'PUBLISHED') return route.fulfill({ status: 409, contentType: 'application/json', body: '{"data":{"code":"selection.notFinalized"}}' })
+        const items = all.filter(item => finalSet.has(item.id)).map(item => ({ ...item, selected: true }))
+        return json(route, { items, nextCursor: null, total, selectedCount: finalSet.size })
+      }
       return json(route, { items: filter === 'selected' ? all.filter(item => item.selected) : all, nextCursor: null, total, selectedCount: selected.size })
     }
-    if (path.endsWith('/selection')) return json(route, { version, selectedPhotoIds: [...selected] })
+    if (path.endsWith('/selection')) {
+      if (holdSelection) await holdSelection
+      if (faults.selectionRead) { faults.selectionRead = false; return route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) }
+      if (status !== 'PUBLISHED') return route.fulfill({ status: 409, contentType: 'application/json', body: '{"data":{"code":"selection.closed"}}' })
+      return json(route, { version, selectedPhotoIds: [...selected] })
+    }
     if (path.includes('/selection/')) {
       const photoId = path.split('/').at(-1)!
       const wanted = (request.postDataJSON() as { selected: boolean }).selected
-      if (wanted && max !== null && selected.size >= max) return json(route, { status: 'limit_reached', cycle: 1, changed: false, version, selected: false, count: selected.size })
+      if (hold) await hold
+      if (faults.conflict) return json(route, { status: 'conflict', cycle, changed: false, version, selected: selected.has(photoId), count: selected.size })
+      if (wanted && max !== null && selected.size >= max) return json(route, { status: 'limit_reached', cycle, changed: false, version, selected: false, count: selected.size })
       if (wanted) selected.add(photoId)
       else selected.delete(photoId)
-      return json(route, { status: 'saved', cycle: 1, changed: true, version: ++version, selected: wanted, count: selected.size })
+      return json(route, { status: 'saved', cycle, changed: true, version: ++version, selected: wanted, count: selected.size })
     }
     if (path.endsWith('/notes')) return json(route, { notes: noted.map(index => ({ photoId: id(index), body: 'Sáng hơn' })) })
     if (path.includes('/image')) return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg })
     if (path.endsWith('/download/plan')) return json(route, { kind: 'selected', cycle: 1, totalFiles: selected.size, totalBytes: 3, unavailable: [], parts: [] })
     return json(route, null)
   })
-  return { requests, selected }
+  const gate = () => {
+    let release = () => {}
+    const wait = new Promise<void>(resolve => { release = resolve })
+    return { wait, release }
+  }
+  return {
+    requests, selected, faults,
+    finalize(indices: number[]) { status = 'FINALIZED'; finalSet = new Set(indices.map(id)) },
+    reopen() { status = 'PUBLISHED'; cycle++ },
+    holdSaves() { const next = gate(); hold = next.wait; return next.release },
+    holdReads() { const next = gate(); holdSelection = next.wait; return next.release },
+  }
 }
 
 const open = (page: Page) => page.goto(`/album/${albumId}`)
@@ -174,23 +210,184 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
   })
 }
 
-test('a finalized album shows the final photos, with their download', async ({ page }) => {
+const items = (page: Page) => page.getByRole('list', { name: 'Ảnh trong album' }).getByRole('listitem')
+const names = async (page: Page) => (await items(page).getByRole('button', { name: /^Mở ảnh / }).evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')!.replace('Mở ảnh ', ''))))
+const title = (page: Page) => page.getByRole('heading', { level: 1 })
+const tab = (page: Page, label: string | RegExp) => page.getByRole('group', { name: 'Ảnh đang xem' }).getByRole('button', { name: label })
+const FINAL_TAB = 'Ảnh đã chốt 3'
+
+/** Shows the final set of three, IMG_1, IMG_5 and IMG_7, under the album's name. */
+async function expectFinalSet(page: Page) {
+  await expect(title(page)).toHaveText('3 ảnh đã chốt của bạn')
+  await expect(page.getByText('Mai & Quang', { exact: true })).toBeVisible()
+  await expect(tab(page, FINAL_TAB)).toHaveAttribute('aria-pressed', 'true')
+  await expect(items(page)).toHaveCount(3)
+  expect(await names(page)).toEqual([name(1), name(5), name(7)])
+}
+
+/** Every photo, and no claim that they are all final. */
+async function expectWholeAlbum(page: Page) {
+  await expect(tab(page, 'Tất cả ảnh')).toHaveAttribute('aria-pressed', 'true')
+  await expect(title(page)).toHaveText('Mai & Quang')
+  await expect(items(page).nth(11)).toBeVisible()
+}
+
+async function pickOtherPhotos(page: Page) {
+  await page.getByRole('button', { name: /^Tải (xuống|3 ảnh)$/ }).click()
+  await page.getByRole('button', { name: /^Chọn ảnh khác để tải/ }).click()
+}
+
+test('a finalized album shows the studio’s final set, not the customer’s live list', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  const server = await mockAlbum(page, { status: 'FINALIZED', chosen: [2, 5, 7], canDownload: true })
+  const server = await mockAlbum(page, { status: 'FINALIZED', chosen: [0, 1], final: [1, 5, 7], downloads: ['selected'] })
   await open(page)
-  await expect(page.getByRole('heading', { name: '3 ảnh đã chốt của bạn' })).toBeVisible()
-  await expect(page.getByText('Studio đã chốt bộ ảnh này.', { exact: false })).toBeVisible()
-  await expect(page.getByRole('list', { name: 'Ảnh trong album' }).getByRole('listitem')).toHaveCount(3)
-  expect(server.requests).toEqual(['selected'])
-  await page.getByRole('button', { name: `Mở ảnh ${name(2)}` }).click()
-  await expect(page.getByRole('dialog').getByText('1 / 3')).toBeVisible()
+  await expectFinalSet(page)
+  expect(server.requests).toEqual(['final'])
+  await expect(page.getByText('Studio đã chốt bộ ảnh này.', { exact: false })).toContainText('1 tháng 1, 2030')
+  await page.getByRole('button', { name: `Mở ảnh ${name(5)}` }).click()
+  await expect(page.getByRole('dialog').getByText('2 / 3')).toBeVisible()
   await page.getByRole('button', { name: 'Đóng ảnh' }).click()
   await expect(dock(page)).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^(Chọn|Bỏ chọn) / })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Tải xuống' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Tải 3 ảnh' }).click()
   await expect(page.getByRole('dialog', { name: 'Tải ảnh gốc' })).toBeVisible()
-  // Picking other photos to download needs the whole album again.
-  await page.getByRole('button', { name: /^Chọn ảnh khác để tải/ }).click()
+})
+
+for (const downloads of [['all'], ['single'], []] as const) {
+  test(`a finalized album keeps every photo and the layout control reachable with downloads: ${downloads[0] ?? 'off'}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockAlbum(page, { status: 'FINALIZED', chosen: [0, 1], final: [1, 5, 7], downloads: [...downloads] })
+    await open(page)
+    // Also with downloads off, the number is the final set's, not the live list's.
+    await expectFinalSet(page)
+    expect(await pressedLayout(page)).toBe('So le')
+    await tab(page, 'Tất cả ảnh').click()
+    await expectWholeAlbum(page)
+    await expect(tab(page, FINAL_TAB)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Tải xuống' })).toHaveCount(downloads[0] === 'all' ? 1 : 0)
+    await page.getByRole('button', { name: `Mở ảnh ${name(0)}`, exact: true }).click()
+    await expect(page.getByRole('dialog').getByText('1 / 12')).toBeVisible()
+    await expect(page.getByRole('button', { name: `Tải ảnh gốc ${name(0)}` })).toHaveCount(downloads[0] === 'single' ? 1 : 0)
+    await page.getByRole('button', { name: 'Đóng ảnh' }).click()
+    await tab(page, FINAL_TAB).click()
+    await expectFinalSet(page)
+  })
+}
+
+test('picking other photos to download shows the whole album, with a way back', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mockAlbum(page, { status: 'FINALIZED', chosen: [0, 1], final: [1, 5, 7], downloads: ['selected'] })
+  await open(page)
+  await expectFinalSet(page)
+  await pickOtherPhotos(page)
+  await expectWholeAlbum(page)
   await expect(page.getByRole('checkbox')).toHaveCount(12)
+  await tab(page, FINAL_TAB).click()
+  await expectFinalSet(page)
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+})
+
+for (const from of ['Tất cả ảnh', 'Ảnh bạn chọn'] as const) {
+  test(`the studio finalizing while "${from}" is open switches to the final set`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const server = await mockAlbum(page, { chosen: [0, 1], downloads: ['selected'] })
+    await open(page)
+    await expect(dock(page)).toContainText('2/8 ảnh đã chọn')
+    if (from === 'Ảnh bạn chọn') {
+      await tab(page, /^Ảnh bạn chọn/).click()
+      await expect(items(page)).toHaveCount(2)
+    }
+    server.finalize([1, 5, 7])
+    await expect(title(page)).toHaveText('3 ảnh đã chốt của bạn', { timeout: 10_000 })
+    await expectFinalSet(page)
+    await expect(dock(page)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^(Chọn|Bỏ chọn) / })).toHaveCount(0)
+  })
+}
+
+test('the studio finalizing during a basket pick keeps the whole album and the basket', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const server = await mockAlbum(page, { chosen: [0, 1], downloads: ['selected'] })
+  await open(page)
+  await expect(dock(page)).toContainText('2/8 ảnh đã chọn')
+  await pickOtherPhotos(page)
+  await page.getByRole('checkbox', { name: `Tải ${name(3)}` }).check()
+  server.finalize([1, 5, 7])
+  await expect(tab(page, FINAL_TAB)).toBeVisible({ timeout: 10_000 })
+  await expectWholeAlbum(page)
+  await expect(page.getByRole('checkbox', { name: `Tải ${name(3)}` })).toBeChecked()
+  await expect(dock(page)).toHaveCount(0)
+  await tab(page, FINAL_TAB).click()
+  await expectFinalSet(page)
+})
+
+test('a reopened album shows all photos even when the picks cannot be read yet', async ({ page }) => {
+  const server = await mockAlbum(page, { status: 'FINALIZED', chosen: [1, 5, 7] })
+  await open(page)
+  await expectFinalSet(page)
+  server.faults.selectionRead = true
+  server.reopen()
+  await expect(items(page).nth(11)).toBeVisible({ timeout: 10_000 })
+  await expect(dock(page)).toContainText('3/8 ảnh đã chọn', { timeout: 10_000 })
+})
+
+test('going back to all photos while a heart is saving is not undone by the earlier tab', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const server = await mockAlbum(page)
+  await open(page)
+  await expect(tile(page, 0)).toBeVisible()
+  const release = server.holdSaves()
+  await heart(page, 0).click()
+  await tab(page, /^Ảnh bạn chọn/).click()
+  await tab(page, 'Tất cả ảnh').click()
+  const saved = page.waitForResponse(response => response.url().includes('/selection/'))
+  release()
+  await saved
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 200)))
+  await expect(tab(page, 'Tất cả ảnh')).toHaveAttribute('aria-pressed', 'true')
+  expect(server.requests).toEqual(['all'])
+})
+
+test('Review stays in place and focused while the picks are read again', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const server = await mockAlbum(page, { chosen: [0, 1] })
+  await open(page)
+  const review = dock(page).getByRole('button', { name: 'Xem lại' })
+  await expect(dock(page)).toContainText('2/8 ảnh đã chọn')
+  server.faults.conflict = true
+  const release = server.holdReads()
+  await review.focus()
+  // Without moving focus, as a second device's change would.
+  await heart(page, 2).dispatchEvent('click')
+  await expect(heart(page, 2)).toBeDisabled()
+  await expect(review).toBeFocused()
+  release()
+  await expect(heart(page, 2)).toBeEnabled()
+  await expect(review).toBeFocused()
+})
+
+test('the basket button and the limit message never cover the last photo at 320×568', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await mockAlbum(page, { chosen: [0, 1, 2, 3, 4, 5, 6, 7], downloads: ['selected'] })
+  await open(page)
+  await expect(dock(page)).toContainText('8/8 ảnh đã chọn')
+  await pickOtherPhotos(page)
+  await page.getByRole('checkbox', { name: `Tải ${name(0)}` }).check()
+  const basket = page.getByRole('button', { name: '1 ảnh trong giỏ tải' })
+  await expect(basket).toBeVisible()
+  await heart(page, 8).click()
+  await expect(dock(page).getByRole('status')).toContainText('Đã chọn đủ 8 ảnh.')
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect(heart(page, 11)).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  const last = (await heart(page, 11).boundingBox())!
+  expect(last.y + last.height).toBeLessThanOrEqual((await basket.boundingBox())!.y)
+})
+
+test('the heart moves only its transform and opacity', async ({ page }) => {
+  await mockAlbum(page)
+  await open(page)
+  const properties = await heart(page, 0).evaluate(button => getComputedStyle(button).transitionProperty)
+  expect(properties.split(', ').filter(property => !['transform', 'translate', 'scale', 'rotate', 'opacity'].includes(property))).toEqual([])
 })

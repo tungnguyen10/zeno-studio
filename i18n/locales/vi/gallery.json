@@ -188,6 +188,7 @@
   },
   "tabs": {
     "label": "Ảnh đang xem",
+    "final": "Ảnh đã chốt {count}",
     "all": "Tất cả ảnh",
     "picks": "Ảnh bạn chọn {count}"
   },
@@ -200,7 +201,7 @@
   },
   "final": {
     "title": "{count} ảnh đã chốt của bạn",
-    "body": "Studio đã chốt bộ ảnh này. Muốn thay đổi, bạn hãy nhắn cho studio.",
+    "body": "Studio đã chốt bộ ảnh này. Muốn thay đổi, bạn hãy nhắn cho studio. Link dùng được đến {date}.",
     "download": "Tải {count} ảnh"
   },
   "dock": {

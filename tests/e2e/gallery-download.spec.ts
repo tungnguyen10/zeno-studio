@@ -4,6 +4,11 @@ const albumId = '11111111-1111-4111-8111-111111111111'
 const photoId = '22222222-2222-4222-8222-222222222222'
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" />'
 
+/** What the customer route answers for `filter=final`: the whole snapshot, as many photos as the overview counts. */
+function finalPage(ids: string[]) {
+  return { items: ids.map((id, index) => ({ id, sourceFileId: 'drive-download', filename: index ? `B${index}.jpg` : 'A.jpg', width: 800, height: 1000, status: 'READY', sortOrder: index, selected: true })), nextCursor: null, total: ids.length, selectedCount: ids.length }
+}
+
 for (const status of ['PUBLISHED', 'FINALIZED'] as const) {
   test(`Focus offers original download in ${status}`, async ({ page }) => {
     await page.route('https://drive.google.com/thumbnail**', route => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg }))
@@ -13,8 +18,9 @@ for (const status of ['PUBLISHED', 'FINALIZED'] as const) {
       if (path.endsWith('/access')) return json({ album: {
         id: albumId, title: 'Album tải', status, currentCycle: 1, expiresAt: '2030-01-01T00:00:00Z',
         joined: true, canJoin: false, settings: { limitKind: 'unlimited', limitMin: null, limitMax: null },
-        download: { canSingle: true, canSelected: false, canAll: false, reason: null, selectedSource: status === 'PUBLISHED' ? 'live' : 'snapshot', selectedCount: 0 },
+        download: { canSingle: true, canSelected: false, canAll: false, reason: null, selectedSource: status === 'PUBLISHED' ? 'live' : 'snapshot', selectedCount: status === 'PUBLISHED' ? 0 : 1 },
       } })
+      if (path.endsWith('/photos') && status === 'FINALIZED') return json(finalPage([photoId]))
       if (path.endsWith('/photos')) return json({ items: [{ id: photoId, sourceFileId: 'drive-download', filename: 'A.jpg', width: 800, height: 1000, status: 'READY', sortOrder: 0, selected: false }], nextCursor: null, total: 1, selectedCount: 0 })
       if (path.endsWith('/selection')) return json({ version: 0, selectedPhotoIds: [] })
       if (path.endsWith(`/photos/${photoId}/download`)) return route.fulfill({ status: 200, contentType: 'image/jpeg', headers: { 'content-disposition': 'attachment; filename="A.jpg"' }, body: Buffer.from([1, 2, 3]) })
@@ -59,9 +65,9 @@ async function setupFocusAlbum(page: Page, onOriginal: () => void, originalStatu
     if (path.endsWith('/access')) return json({ album: {
       id: albumId, title: 'Album Focus', status: 'FINALIZED', currentCycle: 1, expiresAt: '2030-01-01T00:00:00Z', joined: true, canJoin: false,
       settings: { limitKind: 'unlimited', limitMin: null, limitMax: null },
-      download: { canSingle: true, canSelected: false, canAll: false, reason: null, selectedSource: 'snapshot', selectedCount: 0 },
+      download: { canSingle: true, canSelected: false, canAll: false, reason: null, selectedSource: 'snapshot', selectedCount: 1 },
     } })
-    if (path.endsWith('/photos')) return json({ items: [{ id: photoId, sourceFileId: 'drive-download', filename: 'Ảnh A.jpg', width: 800, height: 1000, status: 'READY', sortOrder: 0, selected: false }], nextCursor: null, total: 1, selectedCount: 0 })
+    if (path.endsWith('/photos')) return json({ items: [{ id: photoId, sourceFileId: 'drive-download', filename: 'Ảnh A.jpg', width: 800, height: 1000, status: 'READY', sortOrder: 0, selected: true }], nextCursor: null, total: 1, selectedCount: 1 })
     if (path.endsWith(`/photos/${photoId}/download`)) {
       onOriginal()
       if (originalDelayMs) await new Promise(resolve => setTimeout(resolve, originalDelayMs))
@@ -183,7 +189,7 @@ test('iOS saves many selected photos to Photos in batches of 12 and keeps ZIP as
       settings: { limitKind: 'unlimited', limitMin: null, limitMax: null },
       download: { canSingle: true, canSelected: true, canAll: false, reason: null, selectedSource: 'snapshot', selectedCount: 13 },
     } })
-    if (path.endsWith('/photos')) return json({ items: [{ id: photoId, sourceFileId: 'drive-download', filename: 'A.jpg', width: 800, height: 1000, status: 'READY', sortOrder: 0, selected: true }], nextCursor: null, total: 1, selectedCount: 1 })
+    if (path.endsWith('/photos')) return json(finalPage(ids))
     if (path.endsWith('/download/plan')) return json({ kind: 'selected', cycle: 1, totalFiles: 13, totalBytes: 39, unavailable: [], parts: [{
       index: 0, format: 'zip', filename: 'album-001.zip', count: 13, byteLength: 39, photoIds: ids, ticket: 'zip-signed',
       fileTickets: ids.map((id, index) => ({ photoId: id, ticket: `file-${index + 1}`, sizeBytes: 3 })),
@@ -229,7 +235,7 @@ test('selected originals are prefetched to disk cache so saving needs no new dow
       settings: { limitKind: 'unlimited', limitMin: null, limitMax: null },
       download: { canSingle: true, canSelected: true, canAll: false, reason: null, selectedSource: 'snapshot', selectedCount: 2 },
     } })
-    if (path.endsWith('/photos')) return json({ items: [{ id: photoId, sourceFileId: 'drive-download', filename: 'A.jpg', width: 800, height: 1000, status: 'READY', sortOrder: 0, selected: true }], nextCursor: null, total: 1, selectedCount: 1 })
+    if (path.endsWith('/photos')) return json(finalPage(ids))
     if (path.endsWith('/download/plan')) return json({ kind: 'selected', cycle: 1, totalFiles: 2, totalBytes: 6, unavailable: [], parts: [{
       index: 0, format: 'zip', filename: 'album-001.zip', count: 2, byteLength: 6, photoIds: ids, ticket: 'zip-signed',
       fileTickets: ids.map((id, index) => ({ photoId: id, ticket: `cached-${index + 1}`, sizeBytes: 3 })),
@@ -304,7 +310,7 @@ test('a finalized album uses the Studio snapshot count and selected label', asyn
       settings: { limitKind: 'unlimited', limitMin: null, limitMax: null },
       download: { canSingle: false, canSelected: true, canAll: false, reason: null, selectedSource: 'snapshot', selectedCount: 3 },
     } })
-    if (path.endsWith('/photos')) return json({ items: [{ id: photoId, sourceFileId: 'drive-download', filename: 'A.jpg', width: 800, height: 1000, status: 'READY', sortOrder: 0, selected: true }], nextCursor: null, total: 1, selectedCount: 1 })
+    if (path.endsWith('/photos')) return json(finalPage([photoId, '55555555-5555-4555-8555-000000000002', '55555555-5555-4555-8555-000000000003']))
     return route.continue()
   })
   await page.goto(`/album/${albumId}`)

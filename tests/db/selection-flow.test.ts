@@ -227,6 +227,35 @@ describe('selection workflow', () => {
     await expect(listPhotoNotes(pool, album.customer)).rejects.toEqual(noSession)
   })
 
+  it('gives a finalized customer the current snapshot, with the studio’s additions and removals', async () => {
+    const studio = await ensureStudio(pool, 'final-owner', 'Final Studio')
+    const album = await createAlbum(pool, source, { studioId: studio.id, userId: 'final-owner', title: 'Final', folderUrl: 'https://drive.google.com/drive/folders/folder789', expiresInDays: 15, limit: { kind: 'unlimited' } })
+    const { customerToken } = await publishAlbum(pool, studio.id, 'final-owner', album.id)
+    const access = (await resolveAlbumAccess(pool, (await joinAlbum(pool, (await resolveAlbumAccess(pool, customerToken))!)).token))!
+    const [a, b] = (await listAlbumPhotos(pool, access)).items
+    await setPhotoSelection(pool, access, a!.id, true, 0)
+    await savePhotoNote(pool, access, a!.id, 'Riêng tư', 0)
+    const final = () => listAlbumPhotos(pool, access, 60, undefined, 'final')
+    await expect(final()).rejects.toMatchObject({ code: 'selection.notFinalized' })
+
+    await finalizeStudioSelection(pool, studio.id, 'final-owner', album.id, { include: [b!.id], exclude: [a!.id] })
+    const page = await final()
+    expect(page).toMatchObject({ total: 2, selectedCount: 1, nextCursor: null })
+    expect(page.items.map(photo => photo.id)).toEqual([b!.id])
+    // Photo fields only: no note and nothing that belongs to the studio.
+    expect(Object.keys(page.items[0]!).sort()).toEqual(['filename', 'height', 'id', 'previouslyFinalized', 'selected', 'sortOrder', 'sourceFileId', 'status', 'width'])
+    // The live list is untouched by the studio's adjustments, which is why it cannot stand in for the final set.
+    expect((await listAlbumPhotos(pool, access, 60, undefined, 'selected')).items.map(photo => photo.id)).toEqual([a!.id])
+
+    await reopenStudioSelection(pool, studio.id, 'final-owner', album.id)
+    await expect(final()).rejects.toMatchObject({ code: 'selection.notFinalized' })
+    await finalizeStudioSelection(pool, studio.id, 'final-owner', album.id, { include: [a!.id] })
+    const next = await listAlbumPhotos(pool, access, 1, undefined, 'final')
+    expect(next).toMatchObject({ selectedCount: 2 })
+    const rest = await listAlbumPhotos(pool, access, 1, next.nextCursor!, 'final')
+    expect([...next.items, ...rest.items].map(photo => photo.id)).toEqual([a!.id, b!.id])
+  })
+
   it('rejects a note written for an earlier selection cycle', async () => {
     const studio = await ensureStudio(pool, 'cycle-owner', 'Cycle Studio')
     const album = await createAlbum(pool, source, { studioId: studio.id, userId: 'cycle-owner', title: 'Cycles', folderUrl: 'https://drive.google.com/drive/folders/foldercycle', expiresInDays: 15, limit: { kind: 'unlimited' } })
