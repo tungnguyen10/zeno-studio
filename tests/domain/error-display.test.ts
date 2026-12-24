@@ -9,7 +9,7 @@ import vi from '../../i18n/locales/vi/errors.json'
 const root = fileURLToPath(new URL('../..', import.meta.url))
 // These report browser file errors, not API errors.
 const exempt = ['app/composables/useLocalPhotoFilter.ts', 'app/services/local-filter/copyEngine.ts']
-const rawMessage = /\b(cause|error)(\.value)?\??\.message\b|\.statusMessage\b/
+const rawMessage = /\b(cause|error|body|err|e|data|reason)(\.value)?\??\.message\b|\.statusMessage\b/
 
 const offending = readdirSync(join(root, 'app'), { recursive: true, withFileTypes: true })
   .filter(entry => entry.isFile() && /\.(ts|vue)$/.test(entry.name))
@@ -20,7 +20,7 @@ const offending = readdirSync(join(root, 'app'), { recursive: true, withFileType
 
 describe('errors on screen', () => {
   it('recognises the ways raw text reaches a screen', () => {
-    for (const text of ['cause.message', 'error?.message', 'result.error.message', 'error.value.message', 'data?.statusMessage', 'error.statusMessage']) expect(rawMessage.test(text), text).toBe(true)
+    for (const text of ['cause.message', 'error?.message', 'result.error.message', 'error.value.message', 'data?.statusMessage', 'error.statusMessage', 'body?.message', 'err.message', 'e.message', 'data.message', 'reason?.message']) expect(rawMessage.test(text), text).toBe(true)
     for (const text of ['feedback.admin.message', 'state.message', "t('errors.code.x')"]) expect(rawMessage.test(text), text).toBe(false)
   })
 
@@ -42,6 +42,20 @@ describe('error wording', () => {
 
   it('suits editing an album, which has no Drive link', () => {
     for (const text of [en.code.album.detailsInvalid, vi.code.album.detailsInvalid, ja.code.album.detailsInvalid]) expect(text).not.toContain('Drive')
+  })
+
+  it('does not promise a single reason for a refused invitation', () => {
+    expect(vi.code.invite.invalid).toBe('Liên kết mời không hợp lệ, đã hết hạn, đã dùng hoặc được gửi cho email khác. Hãy kiểm tra tài khoản đang đăng nhập hoặc xin liên kết mới.')
+    expect(en.code.invite.invalid).toContain('a different email')
+    expect(ja.code.invite.invalid).toContain('別のメールアドレス')
+  })
+
+  it('has a neutral sentence of its own, separate from signing in', () => {
+    for (const actions of [en.action, vi.action, ja.action] as Array<Record<string, string>>) expect(actions.generic).toBe(actions.auth)
+    const signInFiles = ['app/components/studio/AuthForm.vue', 'app/pages/studio/reset-password.vue']
+    const borrowing = ['app/components/studio/AlbumShareActions.vue', 'app/pages/studio/index.vue', 'app/pages/studio/albums/[albumId]/index.vue', 'app/pages/guest/albums/[albumId]/index.vue']
+    for (const file of borrowing) expect(readFileSync(join(root, file), 'utf8'), file).not.toContain("'auth'")
+    for (const file of signInFiles) expect(readFileSync(join(root, file), 'utf8'), file).toContain("'auth'")
   })
 
   it('offers a next step', () => {

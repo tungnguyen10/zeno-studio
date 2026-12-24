@@ -54,9 +54,8 @@ async function resendVerification() {
     const result = await authClient.sendVerificationEmail({ email: email.value.trim(), callbackURL: props.next })
     if (result.error) throw new AuthError(result.error)
     feedback.value = 'Nếu email này có tài khoản chưa xác minh, bạn sẽ nhận được liên kết xác minh. Hãy kiểm tra cả thư spam.'
-  } catch {
-    feedback.value = 'Không gửi được email xác minh. Vui lòng thử lại sau.'
-  } finally { busy.value = false }
+  } catch (cause) { feedback.value = { cause, action: 'auth' } }
+  finally { busy.value = false }
 }
 
 const input = 'mt-2 min-h-12 px-4'

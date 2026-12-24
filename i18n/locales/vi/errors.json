@@ -15,7 +15,7 @@
     },
     "invite": {
       "emailInvalid": "Email mời không hợp lệ. Vui lòng kiểm tra lại.",
-      "invalid": "Liên kết mời không hợp lệ hoặc đã hết hạn. Hãy xin liên kết mới.",
+      "invalid": "Liên kết mời không hợp lệ, đã hết hạn, đã dùng hoặc được gửi cho email khác. Hãy kiểm tra tài khoản đang đăng nhập hoặc xin liên kết mới.",
       "used": "Liên kết mời đã được dùng. Hãy đăng nhập hoặc xin liên kết mới.",
       "wrongAccount": "Cần đăng nhập bằng đúng email được mời và đã xác minh để nhận lời mời.",
       "notFound": "Không tìm thấy lời mời đang hiệu lực. Hãy tải lại trang để xem danh sách mới nhất."
@@ -115,6 +115,7 @@
     "export": "Không xuất được file. Vui lòng thử lại.",
     "invite": "Không cập nhật được lời mời. Vui lòng thử lại.",
     "member": "Không cập nhật được thành viên. Vui lòng thử lại.",
-    "auth": "Không thể hoàn tất. Vui lòng thử lại."
+    "auth": "Không thể hoàn tất. Vui lòng thử lại.",
+    "generic": "Không thể hoàn tất. Vui lòng thử lại."
   }
 }

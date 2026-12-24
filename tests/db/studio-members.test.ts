@@ -61,6 +61,14 @@ describe('studio membership invitations', () => {
     }
   })
 
+  it('calls the link invalid for a verified account that was not invited, because RLS hides the invitation', async () => {
+    await db.query('INSERT INTO "user" (id, name, email, "emailVerified") VALUES ($1, $2, $3, true)', ['outsider-user', 'Outsider', 'outsider@example.com'])
+    const studio = (await getStudiosForUser(pool, 'owner-user'))[0]!
+    const issued = await createStudioInvitation(pool, studio.id, 'owner-user', 'invited@example.com', 'member')
+    await expect(acceptStudioInvitation(pool, issued.token, 'outsider-user', 'outsider@example.com'))
+      .rejects.toMatchObject({ statusCode: 410, code: 'invite.invalid' })
+  })
+
   it('revokes an invitation before it can be used', async () => {
     const studio = (await getStudiosForUser(pool, 'owner-user'))[0]!
     const issued = await createStudioInvitation(pool, studio.id, 'owner-user', 'revoked@example.com', 'member')

@@ -4,7 +4,7 @@ import { isErrorCode, type ErrorCode } from '~~/shared/domain/error-codes'
 export const ACTION_KEYS = [
   'loadAlbum', 'loadAlbums', 'loadPhotos', 'loadResults', 'loadStudio', 'loadMembers', 'loadAnalytics',
   'createAlbum', 'publish', 'finalize', 'reopen', 'save', 'delete', 'download', 'export',
-  'invite', 'member', 'auth',
+  'invite', 'member', 'auth', 'generic',
 ] as const
 
 export type ActionKey = typeof ACTION_KEYS[number]

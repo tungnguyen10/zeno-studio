@@ -26,6 +26,26 @@ async function expectNoRawText(page: Page) {
   for (const raw of ['/api/', '[GET]', '[POST]', 'Thông báo từ máy chủ', 'errors.']) expect(text).not.toContain(raw)
 }
 
+const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="10" />'
+const customerAlbum = (download: object, status: string) => ({
+  id: albumId, title: 'Album', status, currentCycle: 1, expiresAt: '2030-01-01T00:00:00Z', joined: true, canJoin: false,
+  settings: { limitKind: 'unlimited', limitMin: null, limitMax: null },
+  download: { canSingle: true, canSelected: false, canAll: false, reason: null, selectedSource: 'snapshot', selectedCount: 0, ...download },
+})
+const photoPage = (selected: boolean) => ({ items: [{ id: photoId, sourceFileId: 'drive', filename: 'A.jpg', width: 800, height: 1000, status: 'READY', sortOrder: 0, selected }], nextCursor: null, total: 1, selectedCount: selected ? 1 : 0 })
+
+async function openFinalizedAlbum(page: Page, original: (route: Route) => unknown) {
+  await page.route('https://drive.google.com/thumbnail**', route => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg }))
+  await api(page, (path, route) => {
+    if (path.endsWith('/access')) return json(route, { album: customerAlbum({}, 'FINALIZED') })
+    if (path.endsWith('/photos')) return json(route, photoPage(false))
+    if (path.endsWith('/download')) return original(route)
+    return json(route, null)
+  })
+  await page.goto(`/album/${albumId}`)
+  await page.getByRole('button', { name: 'Mở ảnh A.jpg' }).click()
+}
+
 for (const { language, browser, create } of languages) {
   test.describe(`errors in ${language}`, () => {
     test.use({ locale: browser })
@@ -49,6 +69,69 @@ for (const { language, browser, create } of languages) {
       await expectNoRawText(page)
     })
 
+    for (const redeem of ['refused', 'unreachable'] as const) {
+      test(`the customer album says why redeeming the link failed: ${redeem}`, async ({ page }) => {
+        await api(page, (path, route) => {
+          if (!path.endsWith('/access')) return json(route, null)
+          if (route.request().method() === 'GET') return json(route, { statusMessage: 'denied' }, 403)
+          return redeem === 'refused' ? failure(route, 403, 'link.invalid') : route.abort()
+        })
+        await page.goto(`/album/${albumId}?token=${'a'.repeat(43)}`)
+        const sentence = redeem === 'refused' ? errors.code.link!.invalid! : errors.action.loadAlbum!
+        await expect(page.getByText(sentence, { exact: true })).toBeVisible()
+        await expectNoRawText(page)
+      })
+    }
+
+    test('a refused original says why', async ({ page }) => {
+      await openFinalizedAlbum(page, route => failure(route, 403, 'download.changed'))
+      await page.getByRole('button', { name: 'Tải ảnh gốc A.jpg' }).click()
+      await expect(page.getByRole('status').filter({ hasText: errors.code.download!.changed! })).toBeVisible()
+    })
+
+    test('a refused ZIP part says why in the download sheet', async ({ page }) => {
+      await page.addInitScript(() => { Object.defineProperty(window, 'showSaveFilePicker', { configurable: true, value: undefined }) })
+      await page.route('https://drive.google.com/thumbnail**', route => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg }))
+      await api(page, (path, route) => {
+        if (path.endsWith('/access')) return json(route, { album: customerAlbum({ canSelected: true, selectedCount: 1 }, 'PUBLISHED') })
+        if (path.endsWith('/photos')) return json(route, photoPage(true))
+        if (path.endsWith('/selection')) return json(route, { version: 0, selectedPhotoIds: [photoId] })
+        if (path.endsWith('/download/plan')) return json(route, { kind: 'selected', cycle: 1, totalFiles: 1, totalBytes: 3, unavailable: [], parts: [{ index: 0, format: 'zip', filename: 'album-001.zip', count: 1, byteLength: 3, photoIds: [photoId], ticket: 'zip', fileTickets: [] }] })
+        if (path.endsWith('/download/zip')) return failure(route, 403, 'download.changed')
+        return json(route, null)
+      })
+      await page.goto(`/album/${albumId}`)
+      await page.getByRole('button', { name: 'Tải xuống' }).click()
+      await page.getByRole('button', { name: 'Chuẩn bị tải 1 ảnh' }).click()
+      await page.getByRole('button', { name: 'Tải phần 1' }).click()
+      await expect(page.getByRole('alert').filter({ hasText: errors.code.download!.changed! })).toBeVisible()
+    })
+
+    test('a failed export reads the code out of the blob', async ({ page }) => {
+      await api(page, (path, route) => {
+        if (path.endsWith('/results/export')) return failure(route, 404, 'selection.notFinalized')
+        if (path.endsWith('/results')) return json(route, { selectionVersionId: photoId, versionNumber: 1, finalizedAt: '2026-10-17T00:00:00Z', total: 0, notesCount: 0, items: [], nextCursor: null })
+        return json(route, null)
+      })
+      await page.goto(`/studio/albums/${albumId}/results?studio=${studioId}`)
+      await page.getByRole('button', { name: 'Xuất danh sách / ghi chú' }).click()
+      // By keyboard: in WebKit a mouse click on a UiMenu item closes the menu without choosing it.
+      await page.getByRole('button', { name: 'Selection CSV' }).press('Enter')
+      await expect(page.getByText(errors.code.selection!.notFinalized!, { exact: true })).toBeVisible()
+      await expectNoRawText(page)
+    })
+
+    test('resending the verification email says why it failed', async ({ page }) => {
+      await api(page, (path, route) => path === '/api/auth/send-verification-email'
+        ? json(route, { message: 'Too many requests' }, 429)
+        : json(route, null))
+      await page.goto('/studio')
+      await hydrated(page)
+      await page.locator('input[name="email"]').fill('owner@example.com')
+      await page.getByRole('button', { name: 'Gửi lại email xác minh' }).click()
+      await expect(page.getByRole('status').filter({ hasText: errors.auth.tooManyAttempts! })).toBeVisible()
+    })
+
     test('the studio survives a platform error page', async ({ page }) => {
       await api(page, (path, route) => {
         if (path === '/api/auth/get-session') return json(route, { user: { id: 'u', name: 'Studio', email: 'o@example.com', emailVerified: true }, session: { id: 's', userId: 'u' } })
@@ -69,19 +152,7 @@ for (const { language, browser, create } of languages) {
     })
 
     test('an original read with fetch gets the same sentence', async ({ page }) => {
-      await page.route('https://drive.google.com/thumbnail**', route => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="10" />' }))
-      await api(page, (path, route) => {
-        if (path.endsWith('/access')) return json(route, { album: {
-          id: albumId, title: 'Album', status: 'FINALIZED', currentCycle: 1, expiresAt: '2030-01-01T00:00:00Z', joined: true, canJoin: false,
-          settings: { limitKind: 'unlimited', limitMin: null, limitMax: null },
-          download: { canSingle: true, canSelected: false, canAll: false, reason: null, selectedSource: 'snapshot', selectedCount: 0 },
-        } })
-        if (path.endsWith('/photos')) return json(route, { items: [{ id: photoId, sourceFileId: 'drive', filename: 'A.jpg', width: 800, height: 1000, status: 'READY', sortOrder: 0, selected: false }], nextCursor: null, total: 1, selectedCount: 0 })
-        if (path.endsWith('/download')) return failure(route, 503, 'drive.busy')
-        return json(route, null)
-      })
-      await page.goto(`/album/${albumId}`)
-      await page.getByRole('button', { name: 'Mở ảnh A.jpg' }).click()
+      await openFinalizedAlbum(page, route => failure(route, 503, 'drive.busy'))
       await page.getByRole('button', { name: 'Tải ảnh gốc A.jpg' }).click()
       await expect(page.getByRole('status').filter({ hasText: errors.code.drive!.busy! })).toBeVisible()
     })

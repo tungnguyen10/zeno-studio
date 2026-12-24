@@ -133,7 +133,7 @@ async function manage(action: AlbumManageAction, album: StudioAlbum) {
     await $fetch(`/api/studio/${store.studio?.id}/albums/${album.id}/${action}`, { method: 'POST' })
     await loadAlbums()
     actionSuccess.value = action === 'archive' ? `Đã lưu trữ ${album.title}.` : `Đã khôi phục ${album.title}.`
-  } catch (cause) { actionError.value = { cause, action: 'auth' } }
+  } catch (cause) { actionError.value = { cause, action: 'generic' } }
   finally { actionBusy.value = null }
 }
 

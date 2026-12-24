@@ -15,7 +15,7 @@
     },
     "invite": {
       "emailInvalid": "Enter a valid email address to invite.",
-      "invalid": "This invitation link is invalid or has expired. Ask for a new one.",
+      "invalid": "This invitation link is invalid, expired, already used or was sent to a different email. Check which account you're signed in with, or ask for a new link.",
       "used": "This invitation link has already been used. Sign in, or ask for a new one.",
       "wrongAccount": "To accept, sign in with the invited email address and make sure it's verified.",
       "notFound": "This invitation is no longer active. Reload the page to see the current list."
@@ -115,6 +115,7 @@
     "export": "Couldn't export the file. Try again.",
     "invite": "Couldn't update the invitation. Try again.",
     "member": "Couldn't update the member. Try again.",
-    "auth": "Couldn't complete that. Try again."
+    "auth": "Couldn't complete that. Try again.",
+    "generic": "Couldn't complete that. Try again."
   }
 }

@@ -42,7 +42,7 @@ async function share() {
     reset('customer')
     customerLink.value = `${location.origin}/album/${albumId}?token=${result.customerToken}`
     message.value = 'Đã cấp link khách mới. Các link khách trước đó vẫn còn hiệu lực.'
-  } catch (cause) { error.value = { cause, action: 'auth' } }
+  } catch (cause) { error.value = { cause, action: 'generic' } }
   finally { busy.value = false }
 }
 
@@ -68,7 +68,7 @@ async function claim() {
     }
     const claimed = await $fetch<{ studioId: string }>(`${apiRoot}/claim`, { method: 'POST', body: { studioId: owned.id } })
     await navigateTo(`/studio/albums/${albumId}?studio=${claimed.studioId}`)
-  } catch (cause) { error.value = { cause, action: 'auth' } }
+  } catch (cause) { error.value = { cause, action: 'generic' } }
   finally { busy.value = false }
 }
 </script>

@@ -107,7 +107,7 @@ async function request(action: 'publish' | 'share') {
     }
   } catch (cause) {
     // Getting a link has no sentence of its own; `auth` is the neutral one.
-    message.value = { failure: { cause, action: action === 'publish' ? 'publish' : 'auth' }, tone: 'error' }
+    message.value = { failure: { cause, action: action === 'publish' ? 'publish' : 'generic' }, tone: 'error' }
   } finally { busy.value = null }
 }
 
@@ -125,7 +125,7 @@ async function openPanel() {
       link.value = `${location.origin}/album/${props.albumId}?token=${result.customerToken}`
       persistLink(link.value)
     } catch (cause) {
-      message.value = { failure: { cause, action: 'auth' }, tone: 'error' }
+      message.value = { failure: { cause, action: 'generic' }, tone: 'error' }
       return
     } finally { busy.value = null }
   }

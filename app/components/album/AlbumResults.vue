@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import type { ExportItem } from '~~/shared/domain/export'
-import type { Failure } from '~/lib/error-code'
+import { CodedError, errorCodeOf, type Failure } from '~/lib/error-code'
 import { RESULT_EXPORTS, type ResultExportFormat, type ResultSummary } from '~/lib/album-results'
 
 type ResultPage = ResultSummary & { items: ExportItem[]; nextCursor: string | null }
@@ -75,7 +75,12 @@ async function downloadExport(format: ResultExportFormat) {
     link.download = item.filename
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-  } catch (cause) { message.value = { cause, action: 'export' } }
+  } catch (cause) {
+    // The error body of a blob request is a blob too, so its code has to be read out of it.
+    const data = (cause as { data?: unknown } | null)?.data
+    const code = data instanceof Blob ? errorCodeOf(await data.text().then(JSON.parse).catch(() => null)) : null
+    message.value = { cause: code ? new CodedError(code) : cause, action: 'export' }
+  }
 }
 
 async function copyFilenames() {

@@ -43,7 +43,7 @@ async function manage(key: string) {
   try {
     await $fetch(`/api/studio/${studioId}/albums/${albumId}/${action}`, { method: 'POST' })
     await reloadWorkspace()
-  } catch (cause) { archiveError.value = { cause, action: 'auth' } }
+  } catch (cause) { archiveError.value = { cause, action: 'generic' } }
   finally { archiveBusy.value = false }
   if (archiveError.value) setTimeout(() => { archiveError.value = null }, 6000)
 }

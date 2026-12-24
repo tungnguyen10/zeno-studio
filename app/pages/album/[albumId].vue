@@ -187,8 +187,7 @@ async function loadOverview(token: string | null): Promise<Overview> {
     if (code !== 403) throw cause
     if (!token) throw new LocalError('Link thiếu mã truy cập, hãy xin lại link đầy đủ từ người gửi hoặc studio')
     // Redeem only when the cookie is missing/stale; redeeming on every load would mint a new participant token each time.
-    try { await $fetch(`${root}/access`, { method: 'POST', body: { token } }) }
-    catch { throw new LocalError('Link album không hợp lệ hoặc đã hết hạn') }
+    await $fetch(`${root}/access`, { method: 'POST', body: { token } })
     return (await $fetch<{ album: Overview }>(`${root}/access`)).album
   }
 }

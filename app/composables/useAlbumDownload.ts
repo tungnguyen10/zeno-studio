@@ -54,17 +54,21 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
     plan.value.parts.reduce((sum, part) => sum + part.fileTickets.length, 0) === plan.value.totalFiles)
 
   function clearPrepared() { preparedFiles.value = []; shareReady.value = false; shareStatus.value = ''; resetBatches() }
-  function invalidateRights() {
+  function invalidateRights(failure = localFailure('Quyền tải đã thay đổi. Vui lòng mở lại album để kiểm tra.')) {
     clearBasket()
     clearPrepared()
-    error.value = localFailure('Quyền tải đã thay đổi. Vui lòng mở lại album để kiểm tra.')
+    error.value = failure
     transferMessage.value = error.value
     void onForbidden?.()
   }
   async function assertResponse(response: Response) {
-    if (response.status === 403) { invalidateRights(); throw new LocalError('Quyền tải đã thay đổi') }
     if (response.ok) return
     const code = errorCodeOf(await response.json().catch(() => null)) ?? (response.status === 429 ? 'download.limited' : null)
+    if (response.status === 403) {
+      const cause = code ? new CodedError(code) : null
+      invalidateRights(cause ? { cause, action: 'download' } : undefined)
+      throw cause ?? new LocalError('Quyền tải đã thay đổi')
+    }
     if (code) throw new CodedError(code)
     throw new Error(`HTTP ${response.status}`)
   }
