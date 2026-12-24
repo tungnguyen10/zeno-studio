@@ -71,7 +71,7 @@ export async function setPhotoSelection(pool: ConnectionPool, access: AlbumAcces
     if (album.status !== 'PUBLISHED') throw new StudioOperationError('Album không nhận lựa chọn mới', 409, 'selection.closed')
     await requirePhoto(client, access.albumId, photoId)
     const list = await selectionList(client, album, true)
-    if (!list) throw new StudioOperationError('Không thể tạo danh sách chọn', 409, 'request.invalid')
+    if (!list) throw new StudioOperationError('Không thể tạo danh sách chọn', 409, 'selection.closed')
     const current = await client.query<{ photo_id: string }>('SELECT photo_id FROM selections WHERE list_id = $1', [list.id])
     const currentIds = new Set(current.rows.map(row => row.photo_id))
     const isSelected = currentIds.has(photoId)

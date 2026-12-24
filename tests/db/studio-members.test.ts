@@ -54,6 +54,13 @@ describe('studio membership invitations', () => {
     expect(other.id).not.toBe(ownerStudio.id)
   })
 
+  it('answers a malformed and an unknown invitation token alike', async () => {
+    for (const token of ['bad', 'a'.repeat(43)]) {
+      await expect(acceptStudioInvitation(pool, token, 'revoked-user', 'revoked@example.com'))
+        .rejects.toMatchObject({ statusCode: 410, code: 'invite.invalid' })
+    }
+  })
+
   it('revokes an invitation before it can be used', async () => {
     const studio = (await getStudiosForUser(pool, 'owner-user'))[0]!
     const issued = await createStudioInvitation(pool, studio.id, 'owner-user', 'revoked@example.com', 'member')
