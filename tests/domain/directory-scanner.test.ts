@@ -28,6 +28,6 @@ describe('directory scanner', () => {
     const root = dir('RAW', [['Sub', gone], ['B.CR3', file('B.CR3')]])
     const result = await scanDirectory(root as unknown as FileSystemDirectoryHandle)
     expect(result.files.map(item => item.path)).toEqual(['B.CR3'])
-    expect(result.warnings).toEqual(['Không đọc được Sub.'])
+    expect(result.warnings).toEqual([{ key: 'filter.code.scan.unreadable', params: { path: 'Sub' } }])
   })
 })

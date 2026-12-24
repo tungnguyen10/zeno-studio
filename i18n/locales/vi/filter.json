@@ -1,0 +1,238 @@
+{
+  "page": {
+    "title": "Lọc file theo danh sách ảnh",
+    "description": "Dán tên ảnh khách đã chọn, tìm RAW/JPEG trong thư mục trên máy và copy đúng file sang thư mục đích.",
+    "factsLabel": "Cam kết an toàn",
+    "facts": {
+      "copyOnly": "Chỉ copy, không xóa file nguồn",
+      "local": "File không rời khỏi máy bạn",
+      "findRaw": "Tự tìm RAW từ tên JPG"
+    },
+    "toStudio": "Vào studio",
+    "albumTitle": "Lọc ảnh gốc",
+    "albumDocumentTitle": "Lọc ảnh gốc — Zeno Studio",
+    "back": "Ảnh đã chốt",
+    "loading": "Đang tải bộ ảnh đã chốt…"
+  },
+  "panel": {
+    "versionSummary": "Phiên bản {version} · {count} ảnh · Chỉ copy, không sửa ảnh gốc",
+    "unsupported": "Trình duyệt này không hỗ trợ chọn và copy thư mục. Dùng Chrome hoặc Edge trên macOS/Windows để lọc ảnh.",
+    "unsupportedAlbum": "Bạn vẫn có thể xuất danh sách và ghi chú.",
+    "downloadNames": "Tải tên file TXT",
+    "downloadNotes": "Tải ghi chú CSV",
+    "downloadReport": "Tải báo cáo CSV",
+    "names": {
+      "title": "Danh sách ảnh",
+      "description": "Dán tên file khách đã chọn từ album, tin nhắn hoặc bảng tính. Tên JPG vẫn tìm ra file RAW cùng tên.",
+      "label": "Tên file cần tìm",
+      "clear": "Xóa",
+      "paste": "Dán từ bộ nhớ tạm",
+      "count": "{count} tên",
+      "duplicates": "bỏ {count} tên lặp",
+      "separators": "mỗi dòng, dấu phẩy hoặc chấm phẩy",
+      "clipboardEmpty": "Bộ nhớ tạm đang trống. Hãy copy danh sách tên trước.",
+      "clipboardDenied": "Trình duyệt chưa cho đọc bộ nhớ tạm. Bấm vào ô bên dưới rồi nhấn ⌘V hoặc Ctrl+V."
+    },
+    "guide": {
+      "title": "Cách dùng",
+      "choose": "Bấm {button} hoặc kéo thư mục vào. Hệ thống tự quét và so khớp.",
+      "review": "Xem mục {filter}: ảnh thiếu, trùng tên, đuôi lạ.",
+      "copy": "Bấm {button} ở cuối màn hình. Ảnh và ghi chú vào {folder}.",
+      "copyButton": "Copy"
+    },
+    "manifest": {
+      "title": "Danh sách đã chốt",
+      "unit": "ảnh",
+      "summary": "Phiên bản {version} · {count} ảnh có ghi chú",
+      "names": "Xem tên file"
+    }
+  },
+  "source": {
+    "title": "Chọn thư mục ảnh gốc",
+    "descriptionAlbum": "Danh sách ảnh đã chốt được dùng sẵn. Chọn thư mục chứa ảnh gốc, hệ thống tự quét và so khớp.",
+    "description": "Chọn thư mục chứa ảnh gốc, hệ thống tự quét và so khớp với danh sách tên.",
+    "choose": "Chọn thư mục ảnh gốc",
+    "chooseOther": "Chọn thư mục khác",
+    "reuse": "Dùng lại thư mục",
+    "readOnlyPick": "Nguồn chỉ đọc",
+    "dropZone": "Vùng kéo thả thư mục ảnh gốc",
+    "dropNow": "Thả thư mục để bắt đầu quét",
+    "dropHint": "Hoặc kéo thả thư mục ảnh gốc vào đây",
+    "awaitingNames": "Dán danh sách tên ở bước 1 để xem kết quả so khớp.",
+    "current": "Thư mục nguồn:",
+    "readOnly": "chỉ đọc",
+    "rescan": "Quét lại",
+    "forget": "Quên thư mục này",
+    "scanning": "Đang quét {count} mục…",
+    "stop": "Dừng quét",
+    "advanced": "Tùy chọn nâng cao",
+    "summaryDefault": "Danh sách JPG → file RAW",
+    "summaryCustom": "Tùy chỉnh",
+    "fileType": "Loại file",
+    "types": {
+      "raw": "RAW (mọi đuôi)",
+      "jpeg": "JPEG",
+      "all": "RAW + JPEG",
+      "custom": "Tùy chỉnh"
+    },
+    "matchBy": "So khớp",
+    "matchStem": "Tên gốc JPG → RAW",
+    "matchFull": "Tên file đầy đủ",
+    "extensions": "Phần mở rộng ảnh",
+    "sidecar": "Copy sidecar .xmp cùng ảnh đã khớp",
+    "preserve": "Giữ cấu trúc thư mục nguồn khi copy"
+  },
+  "destination": {
+    "saveTo": "Lưu vào:",
+    "collapse": "Thu gọn",
+    "change": "Đổi",
+    "legend": "Chọn nơi lưu file",
+    "auto": "Tự động:",
+    "relative": "Path con trong RAW",
+    "picker": "Thư mục khác",
+    "relativeLabel": "Path tương đối",
+    "choose": "Chọn thư mục đích khác",
+    "readOnly": "Nguồn chỉ đọc: hãy đổi sang “Thư mục khác” để copy.",
+    "none": "Chưa chọn thư mục"
+  },
+  "preview": {
+    "title": "Kiểm tra và copy",
+    "incomplete": "Kết quả quét có thể chưa đầy đủ.",
+    "unknownCopied": "Có {count} file đuôi lạ sẽ được copy như RAW:",
+    "unknownCheck": "Kiểm tra lại nếu không phải ảnh RAW.",
+    "unknownSkipped": "bỏ qua vì đã có RAW",
+    "missing": "{count} ảnh không tìm thấy, sẽ bỏ qua khi copy.",
+    "copyList": "Copy danh sách",
+    "listCopied": "Đã copy {count} tên ảnh thiếu.",
+    "listCopyFailed": "Không copy được vào bộ nhớ tạm. Hãy tải báo cáo CSV.",
+    "unresolved": "Còn {count} ảnh trùng tên cần chọn.",
+    "ambiguousHelp": "Cùng một tên có ở nhiều thư mục con. Chọn file cho từng ảnh bên dưới, hoặc ưu tiên một thư mục cho tất cả.",
+    "preferFolder": "Ưu tiên thư mục",
+    "rootFolder": "(thư mục gốc)",
+    "folderOption": "{folder} ({count} ảnh)",
+    "skipRemaining": "Bỏ qua tất cả ảnh còn lại",
+    "folderAssigned": "Đã gán {count} ảnh theo thư mục",
+    "filterLabel": "Lọc kết quả so khớp",
+    "filters": {
+      "review": "Cần xem",
+      "all": "Tất cả",
+      "matched": "Khớp",
+      "missing": "Thiếu",
+      "ambiguous": "Mơ hồ",
+      "unknown": "Đuôi lạ"
+    },
+    "empty": "Không có dòng nào trong mục này.",
+    "listLabel": "Kết quả so khớp",
+    "unknownBadge": "đuôi lạ",
+    "matchedWith": "khớp với",
+    "notFound": "Không tìm thấy",
+    "sameName": "{count} file trùng tên",
+    "chooseFile": "Chọn file hoặc bỏ qua",
+    "skipFile": "Bỏ qua file này",
+    "previous": "Trước",
+    "next": "Sau",
+    "page": "Trang {page} / {total}",
+    "conflictsTitle": "File đích đã có sẽ được bỏ qua; tên trùng khác cần đổi",
+    "rename": "đổi tên đích nếu muốn"
+  },
+  "conflict": {
+    "invalidName": "tên đích không hợp lệ",
+    "duplicate": "nhiều file cùng tên đích",
+    "exists": "đã có ở đích"
+  },
+  "action": {
+    "copy": "Copy {count} file",
+    "copySkipping": "Copy {count} file · bỏ qua {missing} ảnh thiếu",
+    "matched": "{count} ảnh khớp",
+    "files": "{count} file",
+    "missing": "{count} thiếu",
+    "ambiguous": "{count} mơ hồ",
+    "existing": "{count} file đích đã có",
+    "blocking": "{count} xung đột cần sửa",
+    "blocker": {
+      "unsupported": "Trình duyệt chưa hỗ trợ copy thư mục.",
+      "unresolved": "Chọn file hoặc bỏ qua các tên còn mơ hồ.",
+      "conflicts": "Sửa tên file đích đang bị xung đột.",
+      "empty": "Chưa có file phù hợp để copy.",
+      "noDestination": "Chọn thư mục đích khác trước khi copy.",
+      "readOnly": "Chọn một thư mục đích khác cho nguồn chỉ đọc."
+    },
+    "progress": "{done}/{total} file",
+    "progressLabel": "Tiến độ copy",
+    "done": "Hoàn tất {count}",
+    "skipped": "Bỏ qua {count}",
+    "failed": "Lỗi {count}",
+    "cancelled": "Chưa chạy {count}",
+    "reports": "Báo cáo trong đích:",
+    "partial": "File dang dở được giữ nguyên. Chọn đích khác rồi quét lại để copy ảnh này.",
+    "stop": "Dừng",
+    "retry": "Thử lại file lỗi/chưa chạy",
+    "previous": "Lần copy trước: Hoàn tất {copied} · Bỏ qua {skipped} · Lỗi {failed} · Chưa chạy {cancelled}",
+    "previousReport": "Tải báo cáo lần trước"
+  },
+  "message": {
+    "scanning": "Đang quét tên file…",
+    "scanned": "Đã quét {count} mục.",
+    "scanStopped": "Đã dừng quét.",
+    "copied": "Đã copy {copied} file; bỏ qua {skipped}; lỗi {failed}.",
+    "reportNotWritten": "Báo cáo chưa ghi được vào đích: {reason}. Có thể tải báo cáo từ trang.",
+    "matchFailed": "Không so khớp được: {reason}",
+    "checkFailed": "Không kiểm tra được thư mục đích: {reason}",
+    "statsFailed": "Đối chiếu đã xong nhưng chưa ghi được số liệu thống kê.",
+    "cannotReopen": "Không mở lại được thư mục {name}, hãy chọn lại.",
+    "folderGone": "Không tìm thấy thư mục {name}, hãy chọn lại.",
+    "dropFolder": "Hãy thả cả thư mục chứa ảnh gốc.",
+    "dropDenied": "Chưa được cấp quyền dùng thư mục {name}.",
+    "dropOne": "Chỉ thả một thư mục chứa ảnh gốc.",
+    "sourceReadOnly": "Nguồn chỉ đọc: chọn thư mục đích khác.",
+    "needWrite": "Cần quyền ghi vào thư mục {name} để tạo thư mục đích. Hãy cho phép hoặc chọn \"Thư mục khác\"."
+  },
+  "error": {
+    "chooseSource": "Không chọn được thư mục RAW",
+    "openSource": "Không mở được thư mục RAW",
+    "useDropped": "Không dùng được thư mục vừa thả",
+    "chooseDestination": "Không chọn được thư mục đích",
+    "scan": "Không quét được RAW.",
+    "copy": "Không thể copy",
+    "path": "Đường dẫn không hợp lệ"
+  },
+  "reason": {
+    "unknown": "lỗi không xác định"
+  },
+  "code": {
+    "path": {
+      "notRelative": "Chỉ nhập đường dẫn con trong thư mục RAW.",
+      "invalidName": "Tên thư mục không hợp lệ trên macOS hoặc Windows."
+    },
+    "source": {
+      "noRead": "Không có quyền đọc file nguồn"
+    },
+    "destination": {
+      "noWrite": "Không có quyền ghi thư mục đích",
+      "notChosen": "Chưa chọn thư mục đích",
+      "sameAsSource": "Hãy chọn thư mục đích khác RAW hoặc dùng path con."
+    },
+    "copy": {
+      "exists": "File đích đã tồn tại",
+      "stopped": "Đã dừng trước khi copy",
+      "sameFile": "Nguồn và đích là cùng một file",
+      "sizeMismatch": "Kích thước file đích không khớp",
+      "failed": "Không thể copy file"
+    },
+    "scan": {
+      "depth": "Bỏ qua {path}: vượt giới hạn 64 cấp.",
+      "unreadable": "Không đọc được {path}."
+    },
+    "report": {
+      "ambiguousSkipped": "Đã bỏ qua file mơ hồ",
+      "unknownSkipped": "bỏ qua vì đã có RAW"
+    },
+    "browser": {
+      "notAllowed": "Trình duyệt chưa được cấp quyền dùng thư mục hoặc file",
+      "notFound": "Không tìm thấy file hoặc thư mục, có thể đã bị chuyển hoặc xóa",
+      "locked": "File hoặc thư mục đang bị khóa, không sửa được",
+      "diskFull": "Ổ đĩa đích không đủ dung lượng",
+      "notReadable": "Không đọc được file, hãy kiểm tra ổ đĩa hoặc quyền truy cập"
+    }
+  }
+}

@@ -91,3 +91,12 @@ Theo [plan](./superpowers/plans/2026-12-24-create-and-share.md), Task 2–3, tr�
 - **Chưa làm:** dùng `ShareMessage` ở Studio (PR 5). Bảng chia sẻ hệ thống chưa thử trên thiết bị thật; tiếng Nhật chưa có người duyệt.
 
 Kiểm chứng tại máy ngày 24/12: `npm run typecheck`, `npm run build` đạt; Vitest 74 file/493 test; E2E Chromium 241 đạt, 51 bỏ qua; `test:e2e:i18n` Chromium và WebKit 186/186; `test:e2e:analytics` 51 đạt, 1 bỏ qua; `album-link` và `guest-album` trên WebKit 38/38. Chưa chạy `mobile-chrome`, phần E2E còn lại trên WebKit và các bài live Neon/Drive.
+
+## Bộ lọc file đa ngôn ngữ (V2, PR 6, Task 2) — 24/12/2026
+
+Theo [plan](./superpowers/plans/2026-12-24-results-and-filter.md), Task 2, trên branch `feat/v2-file-filter`, chưa deploy.
+
+- **Đã chạy được:** `/tools/file-filter` và hai trang lọc file của album đã dịch en/vi/ja. Thông báo, cảnh báo quét và xung đột đích đổi theo ngôn ngữ đang chọn mà không mất danh sách tên, kết quả quét hay lựa chọn. Lỗi của trình duyệt hiện thành câu theo ngôn ngữ, không còn chữ gốc của trình duyệt (kể cả trong cột `reason`). Báo cáo giữ nguyên tên file, cột và giá trị `status`; `reason` theo ngôn ngữ lúc dựng báo cáo, báo cáo của lượt copy đã xong không đổi khi đổi ngôn ngữ. Trên `/tools/file-filter`, gợi ý ngôn ngữ nằm dưới header để không che nút Copy.
+- **Chưa làm:** tiếng Nhật chưa có người duyệt; chưa chạy copy trên ổ thật (chỉ filesystem giả lập).
+
+Kiểm chứng tại máy ngày 24/12: `npm run typecheck`, `npm run build` đạt; Vitest 82 file/565 test; E2E Chromium 337 đạt, 51 bỏ qua; `test:e2e:i18n` Chromium và WebKit 270 đạt, 2 bỏ qua; `test:e2e:analytics` 51 đạt, 1 bỏ qua. Chưa chạy `mobile-chrome` và các bài live Neon/Drive.
