@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { newAnalyticsAttemptId, trackAnalyticsEvent } from '~/lib/analytics-events'
-import { computed, nextTick, onMounted, ref, shallowRef, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeMount, onMounted, ref, shallowRef, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { AnalyticsIdentity } from '~~/shared/domain/analytics'
 import { photoCountBucket, normalizeAnalyticsError } from '~/lib/analytics-model'
@@ -52,6 +52,18 @@ const createdSummary = computed(() => t('create.result.summary', {
 }, createdPhotos.value))
 const createdAnalytics = ref<AnalyticsIdentity>()
 const resultSection = ref<HTMLElement>()
+// What was typed before the page was interactive is still in the server's fields: keep it.
+const nuxtApp = useNuxtApp()
+const typed = { title: '', folderUrl: '' }
+onBeforeMount(() => {
+  if (!nuxtApp.isHydrating) return
+  typed.title = document.querySelector<HTMLInputElement>('input[name="album-title"]')?.value ?? ''
+  typed.folderUrl = document.querySelector<HTMLInputElement>('input[name="folder-url"]')?.value ?? ''
+})
+onMounted(() => {
+  if (typed.title && !title.value) title.value = typed.title
+  if (typed.folderUrl && !folderUrl.value) folderUrl.value = typed.folderUrl
+})
 onMounted(() => { hydrated.value = true; trackAnalyticsEvent({ name: 'album_creation_started', creation_flow: 'guest', actor_type: 'guest_admin', screen_name: 'album_create', entry_point: 'quick_create_page' }) })
 
 async function create() {

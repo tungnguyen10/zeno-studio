@@ -60,7 +60,11 @@ let release: ReturnType<typeof setTimeout> | undefined
 
 function moveFinger(id: string) {
   const box = rectOf(tile(id).querySelector('button')!)
-  finger.value = { x: box.x + box.w / 2, y: box.y + box.h / 2, shown: true }
+  const view = rectOf(album.value!)
+  const x = box.x + box.w / 2
+  const y = box.y + box.h / 2
+  // A visitor may have scrolled that heart out of the phone: then there is nothing to point at.
+  finger.value = { x, y, shown: y >= view.y && y <= view.y + view.h }
 }
 const hideFinger = () => { finger.value = { ...finger.value, shown: false } }
 
@@ -204,6 +208,8 @@ function halt() {
   if (run.value !== 'calm') run.value = 'done'
   pressed.value = false
   hideFinger()
+  // A scroll the tour started would keep moving under the visitor's finger.
+  album.value?.scrollTo({ top: album.value.scrollTop, behavior: 'instant' })
 }
 
 function control() {
@@ -232,6 +238,8 @@ async function copy() {
   } catch {
     // The next scripted pick would take the selected filenames away.
     if (run.value === 'play') run.value = 'pause'
+    // Resumed between pointing and tapping, the tour points again first.
+    if (finger.value.shown && TOUR[step]?.action === 'tap') step--
     hideFinger()
     copyState.value = 'blocked'
     await nextTick()

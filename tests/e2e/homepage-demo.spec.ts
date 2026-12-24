@@ -306,6 +306,71 @@ test.describe('homepage hero layout', () => {
   })
 })
 
+test('a tap stops a scroll the sample customer had started', async ({ page }) => {
+  await page.clock.install()
+  await open(page)
+  await tourUntil(page, rows(page), 'DSC_0427')
+  const album = demo(page).getByTestId('demo-album')
+  await album.evaluate((element) => {
+    const scrollTo = element.scrollTo.bind(element) as (options: ScrollToOptions) => void
+    element.scrollTo = ((options: ScrollToOptions) => {
+      scrollTo(options)
+      if (options.behavior === 'smooth') Object.assign(window, { tourScrolled: true })
+    }) as typeof element.scrollTo
+  })
+  await expect.poll(async () => {
+    await page.clock.runFor(100)
+    return page.evaluate(() => !!(window as unknown as { tourScrolled?: boolean }).tourScrolled)
+  }, { intervals: [20] }).toBe(true)
+  // Pressed inside the page: a Playwright click would scroll the album itself.
+  await heart(page, '0415').evaluate((button: HTMLElement) => button.click())
+  const top = await album.evaluate(element => element.scrollTop)
+  await page.waitForTimeout(800)
+  expect(await album.evaluate(element => element.scrollTop) - top).toBeLessThan(20)
+})
+
+test('does not point outside the phone after the visitor has scrolled the album', async ({ page }) => {
+  await page.clock.install()
+  await open(page)
+  await demo(page).getByTestId('demo-album').evaluate(element => { element.scrollTop = element.scrollHeight })
+  await page.evaluate(() => {
+    const pointer = document.querySelector('[data-testid="demo-finger"]')!
+    new MutationObserver(() => { if (pointer.classList.contains('opacity-100')) Object.assign(window, { pointed: true }) }).observe(pointer, { attributes: true })
+  })
+  // The first pick is near the top of the album, now out of sight.
+  await tourUntil(page, rows(page), 'DSC_0421')
+  expect(await page.evaluate(() => (window as unknown as { pointed?: boolean }).pointed)).toBeFalsy()
+})
+
+test('a tour resumed after a blocked copy points at the heart before tapping it', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('blocked')) } }))
+  await page.clock.install()
+  await open(page)
+  // Between the first move and its tap.
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    const pointer = document.querySelector('[data-testid="demo-finger"]')!
+    const stop = () => {
+      observer.disconnect()
+      ;[...document.querySelectorAll<HTMLButtonElement>('[data-testid="hero-demo"] button')].find(button => button.textContent!.includes('Sao chép'))!.click()
+      resolve()
+    }
+    const observer = new MutationObserver(() => { if (pointer.classList.contains('opacity-100')) stop() })
+    observer.observe(pointer, { attributes: true })
+  }))
+  await expect(demo(page).getByRole('alert')).toBeVisible()
+  await expect(rows(page)).toHaveText([START])
+  await page.evaluate(() => {
+    const pointer = document.querySelector('[data-testid="demo-finger"]')!
+    new MutationObserver((_, observer) => {
+      observer.disconnect()
+      Object.assign(window, { pointedAtTap: pointer.classList.contains('opacity-100') })
+    }).observe(document.querySelector('[data-testid="demo-list"]')!, { childList: true })
+  })
+  await demo(page).getByRole('button', { name: 'Phát tiếp demo' }).click()
+  await tourUntil(page, rows(page), 'DSC_0421')
+  expect(await page.evaluate(() => (window as unknown as { pointedAtTap: boolean }).pointedAtTap)).toBe(true)
+})
+
 test('a blocked copy during the tour holds it, so the selected filenames stay put', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('blocked')) } }))
   await page.clock.install()

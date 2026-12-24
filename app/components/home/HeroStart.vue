@@ -15,7 +15,7 @@ const hydrated = ref(false)
 // What was typed before the page was interactive is still in the server's field: keep it.
 let typed = ''
 onBeforeMount(() => { typed = (document.getElementById(id) as HTMLInputElement | null)?.value ?? '' })
-onMounted(() => { hydrated.value = true; if (typed) link.value = typed })
+onMounted(() => { hydrated.value = true; if (typed && !link.value) link.value = typed })
 watch(link, () => { invalid.value = false })
 
 async function create() {
