@@ -202,6 +202,8 @@ test.describe('changing the language while typing', () => {
     await page.evaluate(async () => {
       const app = (document.querySelector('#__nuxt') as unknown as { __vue_app__: { $nuxt: { $appLocale: { load(next: string): Promise<void>; activate(next: string): void } } } }).__vue_app__.$nuxt
       await app.$appLocale.load('ja')
+      // The choice is stored as the switch stores it: closing the photo navigates, which reads it again.
+      document.cookie = 'zeno_lang_client=ja; Path=/'
       app.$appLocale.activate('ja')
     })
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja')
@@ -267,7 +269,8 @@ for (const copy of [
         await expect.poll(() => sticksOut(page), `finish ${width}`).toEqual([])
         await page.keyboard.press('Escape')
         await expect(page.getByRole('dialog')).toHaveCount(0)
-        await page.getByRole('button', { name: copy.back, exact: true }).first().click()
+        // The wall under the picks has a tab of the same name.
+        await page.locator('section[aria-labelledby="picks-heading"]').getByRole('button', { name: copy.back, exact: true }).click()
         await expect(page.getByRole('button', { name: copy.tell, exact: true })).toHaveCount(0)
       }
     })

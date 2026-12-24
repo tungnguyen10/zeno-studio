@@ -27,7 +27,9 @@ export default defineNuxtRouteMiddleware(async (to) => {
     reloadNuxtApp({ path: to.fullPath })
     // An unchanged marker means the reload was skipped as a likely loop: move on in the current language instead.
     if (marker && marker === reloadMarker()) return
-    return abortNavigation()
+    // Left unsettled, never aborted: after Back or Forward an abort makes the router step through history
+    // again to undo it, which cancels the reload that is under way.
+    return new Promise<never>(() => {})
   }
   activateOnArrival()
 })

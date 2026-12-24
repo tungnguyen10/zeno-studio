@@ -155,8 +155,9 @@ test.describe('when a dictionary has gone missing since the tab was opened', () 
     await page.goto('/ja/create')
     await hydrated(page)
     await page.evaluate(async () => {
-      const root = document.querySelector('#__nuxt') as unknown as { __vue_app__: { $nuxt: { $router: { push(to: string): Promise<unknown> } } } }
-      await root.__vue_app__.$nuxt.$router.push('/create')
+      const root = document.querySelector('#__nuxt') as unknown as { __vue_app__: { $nuxt: { $router: { push(to: { path: string; force: boolean }): Promise<unknown> } } } }
+      // `force`: the router treats a page's prefixed aliases as the location it is already on.
+      await root.__vue_app__.$nuxt.$router.push({ path: '/create', force: true })
     })
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
     await page.reload()
@@ -174,6 +175,8 @@ test.describe('when a dictionary has gone missing since the tab was opened', () 
     await openWithJapaneseBehind(page, baseURL!)
     await page.goBack()
     await shows(page, '/ja/create', 'ja')
+    // The server's page already says `ja`; Forward means nothing to the router until it has hydrated.
+    await hydrated(page)
     await page.goForward()
     await shows(page, '/create', 'en')
   })
