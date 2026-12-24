@@ -189,19 +189,24 @@ export async function getStudioAlbums(pool: ConnectionPool, studioId: string, us
            status = 'PUBLISHED' AND expires_at > now() AS picking
          FROM albums WHERE studio_id = $1
        ), chosen AS (
-         SELECT s.album_id, s.photo_id FROM listed a
+         SELECT s.album_id, s.photo_id, a.picking FROM listed a
          JOIN selections s ON s.album_id = a.id
          JOIN selection_lists l ON l.id = s.list_id
          JOIN selection_rounds r ON r.id = l.round_id
          WHERE l.kind = 'shared' AND r.round_number = 1 AND r.cycle = a.current_cycle
        ), picked AS (
-         SELECT album_id, count(*)::integer AS selected_count,
-           json_agg(json_build_object('id', id, 'sourceFileId', source_file_id) ORDER BY position) FILTER (WHERE position <= 10) AS photos
+         SELECT album_id, count(*)::integer AS selected_count FROM chosen GROUP BY album_id
+       ), previews AS (
+         -- Only an album still being picked shows the chosen photos, so only those are ranked.
+         SELECT album_id,
+           json_agg(json_build_object('id', id, 'sourceFileId', source_file_id) ORDER BY position) AS photos
          FROM (
            SELECT c.album_id, p.id, p.source_file_id,
              row_number() OVER (PARTITION BY c.album_id ORDER BY p.sort_order, p.id) AS position
            FROM chosen c JOIN photos p ON p.id = c.photo_id
+           WHERE c.picking
          ) ordered
+         WHERE position <= 10
          GROUP BY album_id
        ), noted AS (
          SELECT c.album_id, count(*)::integer AS note_count
@@ -215,13 +220,14 @@ export async function getStudioAlbums(pool: ConnectionPool, studioId: string, us
          COALESCE(noted.note_count, 0) AS note_count,
          st.limit_kind, st.limit_min, st.limit_max,
          (SELECT max(v.version_number)::integer FROM selection_versions v WHERE v.album_id = a.id) AS latest_version,
-         CASE WHEN a.picking THEN COALESCE(picked.photos, '[]'::json)
+         CASE WHEN a.picking THEN COALESCE(previews.photos, '[]'::json)
            ELSE COALESCE((SELECT json_agg(json_build_object('id', f.id, 'sourceFileId', f.source_file_id))
              FROM (SELECT id, source_file_id FROM photos WHERE album_id = a.id ORDER BY sort_order, id LIMIT 1) f), '[]'::json)
          END AS preview_photos
        FROM listed a
        LEFT JOIN album_settings st ON st.album_id = a.id
        LEFT JOIN picked ON picked.album_id = a.id
+       LEFT JOIN previews ON previews.album_id = a.id
        LEFT JOIN noted ON noted.album_id = a.id
        ORDER BY a.created_at DESC`, [studioId])
     return result.rows.map(row => ({

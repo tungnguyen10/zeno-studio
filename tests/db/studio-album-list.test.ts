@@ -184,6 +184,5 @@ describe('studio album list', () => {
     expect(albums).toHaveLength(200)
     expect(albums.filter(album => album.previewPhotos.length === 1)).toHaveLength(100)
     expect(queries).toBe(forOne)
-    console.log(`studio album list: ${queries} queries for 200 albums, ${forOne} for 1`)
   })
 })
