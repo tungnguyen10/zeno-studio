@@ -171,9 +171,13 @@ test.describe('studio overview', () => {
     await expect(strip).toHaveAttribute('aria-hidden', 'true')
     await expect(strip.locator('> *')).toHaveCount(10)
     await expect(strip.locator('img')).toHaveCount(8)
+    // The photo that failed stays a chosen frame: only the tenth is still open.
+    await expect(strip.locator('[data-frame="chosen"]')).toHaveCount(1)
+    await expect(strip.locator('[data-frame="open"]')).toHaveCount(1)
+    await expect(strip.locator('.border-dashed')).toHaveCount(1)
     await expect(strip.locator('img').first()).toHaveAttribute('loading', 'lazy')
     await expect(strip.locator('img').first()).toHaveAttribute('alt', '')
-    await expect(strip.locator('img').first()).toHaveAttribute('src', /thumbnail\?id=p2-0&sz=w480/)
+    await expect(strip.locator('img').first()).toHaveAttribute('src', /thumbnail\?id=p2-0&sz=w400$/)
 
     const waiting = section(page, 'Đang chờ khách hoặc chưa gửi')
     await expect(waiting.getByRole('heading', { level: 3 })).toHaveText(['Bin', 'Lan'])
@@ -188,6 +192,33 @@ test.describe('studio overview', () => {
     await expect(finished.getByRole('link')).toHaveCount(3)
     await expect(finished.getByRole('link', { name: /Nga & Phuc/ })).toContainText('Hết hạn')
     await expect(finished.getByRole('link', { name: /Vy & Khoa/ })).toHaveAttribute('href', `/studio/albums/${studio[4]!.id}?studio=${studioId}`)
+  })
+
+  test('shows every chosen frame as chosen when the limit is below ten', async ({ page }) => {
+    await openOverview(page, [picking(11, 'Đủ ảnh', 16, 8, 8), picking(12, 'Đang chọn', 20, 3, 5)])
+    const full = item(page, 'Đủ ảnh').locator('[data-strip]')
+    await expect(full.locator('[data-frame="photo"]')).toHaveCount(8)
+    await expect(full.locator('[data-frame="chosen"]')).toHaveCount(2)
+    await expect(full.locator('[data-frame="open"]')).toHaveCount(0)
+    await expect(full.locator('.border-dashed')).toHaveCount(0)
+
+    const part = item(page, 'Đang chọn').locator('[data-strip]')
+    await expect(part.locator('[data-frame="photo"]')).toHaveCount(3)
+    await expect(part.locator('[data-frame="chosen"]')).toHaveCount(3)
+    await expect(part.locator('[data-frame="open"]')).toHaveCount(4)
+    await expect(part.locator('.border-dashed')).toHaveCount(4)
+  })
+
+  test('asks for thumbnails no larger than each strip shows them', async ({ page }) => {
+    await openOverview(page, studio)
+    const source = (title: string) => item(page, title).locator('[data-strip] img').first()
+    await expect(source('Mai & Quang')).toHaveAttribute('src', /&sz=w400$/)
+    await expect(source('Thu & Nam')).toHaveAttribute('src', /&sz=w400$/)
+    await expect(source('Bin')).toHaveAttribute('src', /&sz=w160$/)
+    const covers = section(page, 'Đã kết thúc')
+    await expect(covers.locator('img').first()).toHaveAttribute('src', /&sz=w480$/)
+    // An album without a cover shows a plain box, not the dashes of an unchosen frame.
+    await expect(covers.getByRole('link', { name: /My & Tuan/ }).locator('.border-dashed')).toHaveCount(0)
   })
 
   test('opens the share dialog with the reminder from "Nhắc khách"', async ({ page }) => {
