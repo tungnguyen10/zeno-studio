@@ -15,5 +15,9 @@
     "taxId": "MST {id}",
     "privacy": "Bảo mật",
     "terms": "Điều khoản"
+  },
+  "ui": {
+    "close": "Đóng",
+    "select": "Chọn…"
   }
 }

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 defineProps<{ title: string; description?: string }>()
 const open = defineModel<boolean>('open', { required: true })
 const dialog = ref<HTMLDialogElement | null>(null)
 const titleId = useId()
+const { t } = useI18n()
 
 function sync(value: boolean) {
   const el = dialog.value
@@ -36,7 +38,7 @@ function onBackdropClick(event: MouseEvent) {
           <h2 :id="titleId" class="text-xl font-semibold tracking-tight">{{ title }}</h2>
           <p v-if="description" class="mt-1 text-sm leading-6 text-muted">{{ description }}</p>
         </div>
-        <button type="button" aria-label="Đóng" class="focus-ring -mr-2 -mt-2 grid size-11 shrink-0 place-items-center rounded-full text-xl text-muted hover:bg-tint" @click="open = false">
+        <button type="button" :aria-label="t('common.ui.close')" class="focus-ring -mr-2 -mt-2 grid size-11 shrink-0 place-items-center rounded-full text-xl text-muted hover:bg-tint" @click="open = false">
           <span aria-hidden="true">×</span>
         </button>
       </div>

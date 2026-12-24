@@ -129,7 +129,7 @@ test('signed-in studios switch from the account menu', async ({ page }) => {
   }
   await page.route(url => url.pathname.startsWith('/api/'), route => route.fulfill({ json: replies[new URL(route.request().url()).pathname] ?? { albums: [] } }))
   await page.goto('/studio')
-  const account = page.getByRole('banner').getByRole('button', { name: 'Tài khoản' })
+  const account = page.getByRole('banner').getByRole('button', { name: 'Account' })
   await account.click()
 
   // Escape closes the open list first, then the menu.
@@ -197,6 +197,33 @@ test('a failed download in the header leaves the switch on screen', async ({ pag
   for (const width of [640, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     await open(page, '/')
+    await choose(page, '日本語', 'banner')
+    const alert = page.getByRole('banner').getByRole('alert')
+    await expect(alert).toBeVisible()
+    await expect(languageSwitch(page, 'banner')).toBeInViewport({ ratio: 1 })
+    await expect(alert).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}px`).toBeLessThanOrEqual(width)
+  }
+})
+
+test('a failed download in the album header leaves the switch on screen', async ({ page }) => {
+  const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+  await page.route(url => url.pathname.startsWith('/api/'), route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/studio') return route.fulfill(json({ studios: [{ id: 's1', name: 'Zed', role: 'owner' }] }))
+    if (path.endsWith('/photos')) return route.fulfill(json({ items: [], nextCursor: null, total: 0, selectedCount: 0 }))
+    if (path.endsWith('/albums/a1')) return route.fulfill(json({
+      id: 'a1', title: 'Mai', status: 'PUBLISHED', currentCycle: 1, expiresAt: '2030-01-01T00:00:00Z', canFinalize: true, hasResults: false, previousCount: 0,
+      settings: { limitKind: 'unlimited', limitMin: null, limitMax: null }, photoCount: 0, selectedCount: 0, noteCount: 0,
+      canEditDownloadSettings: true, downloadSettings: { enabled: false, allowSingle: true, allowSelected: true, allowAll: false, availableWhen: 'anytime' },
+    }))
+    return route.fulfill(json(null))
+  })
+  await page.route(JA_DICTIONARY, route => route.abort())
+  for (const width of [320, 640, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/studio/albums/a1?studio=s1')
+    await expect(page.getByRole('heading', { level: 1, name: 'Mai' })).toBeVisible()
     await choose(page, '日本語', 'banner')
     const alert = page.getByRole('banner').getByRole('alert')
     await expect(alert).toBeVisible()

@@ -32,7 +32,7 @@ test('studio owner sorts, edits, archives, restores, and deletes drafts from the
     return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' })
   })
 
-  await page.goto('/studio')
+  await page.goto('/studio?view=all')
   await expect(page.getByRole('table')).toBeVisible()
   const sort = page.getByRole('combobox', { name: 'Sắp xếp album' })
   await sort.focus()
@@ -69,7 +69,7 @@ test('studio album list uses cards on a narrow screen', async ({ page }) => {
   await page.route('**/api/auth/get-session', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: { id: 'studio-user', name: 'Studio Mẫu', email: 'studio@example.com', emailVerified: true }, session: { id: 'session', userId: 'studio-user' } }) }))
   await page.route('**/api/studio', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ studios: [{ id: studioId, name: 'Studio Mẫu', role: 'owner' }] }) }))
   await page.route(`**/api/studio/${studioId}/albums`, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ albums: [{ id: draftId, title: 'Album mobile', status: 'DRAFT', photoCount: 2, selectedCount: 0, selectionLimit: 3, latestVersionNumber: null, expiresAt, archivedAt: null }] }) }))
-  await page.goto('/studio')
+  await page.goto('/studio?view=all')
   await expect(page.getByRole('article').filter({ hasText: 'Album mobile' })).toBeVisible()
   await expect(page.getByRole('table', { includeHidden: true })).toBeHidden()
 })
@@ -102,7 +102,7 @@ test('studio owner deletes an expired album from the list and from its page', as
     await page.route(`**/api/studio/${studioId}/albums/${id}/photos?*`, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], nextCursor: null, total: 2, selectedCount: 1 }) }))
   }
 
-  await page.goto('/studio')
+  await page.goto('/studio?view=all')
   await page.getByRole('button', { name: 'Tùy chọn Hết hạn một' }).click()
   await expect(page.getByRole('button', { name: 'Sửa album' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Xóa album', exact: true }).click()
@@ -115,6 +115,7 @@ test('studio owner deletes an expired album from the list and from its page', as
   await expect(page.getByText('link khách đã bị khóa')).toBeVisible()
   await page.getByRole('button', { name: 'Xóa album ngay' }).click()
   await page.getByRole('dialog', { name: 'Xóa album đã hết hạn?' }).getByRole('button', { name: 'Xóa album' }).click()
-  await expect(page).toHaveURL(new RegExp(`/studio\\?studio=${studioId}$`))
+  // Deleting from the album page goes back to the list it was opened from.
+  await expect(page).toHaveURL(new RegExp(`/studio\\?view=all&studio=${studioId}$`))
   expect(deleted).toEqual([publishedId, expiredId])
 })

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createI18n } from 'vue-i18n'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { loadMessages } from '../../i18n/messages'
+import { loadEmailMessages, loadMessages } from '../../i18n/messages'
 import { ERROR_CODES } from '../../shared/domain/error-codes'
 import { LOCALES, type Locale } from '../../shared/i18n/locale'
 import { ACTION_KEYS } from '../../app/lib/error-code'
@@ -30,7 +30,7 @@ const flat = {} as Record<Locale, Record<string, string>>
 
 beforeAll(async () => {
   for (const locale of LOCALES) {
-    messages[locale] = await loadMessages(locale)
+    messages[locale] = { ...await loadMessages(locale), email: await loadEmailMessages(locale) }
     flat[locale] = flatten(messages[locale], '')
   }
 })
@@ -40,6 +40,10 @@ describe.each(LOCALES)('%s dictionary', (locale) => {
     expect(Object.keys(messages[locale]).sort()).toEqual(groupsOnDisk(locale))
     expect(groupsOnDisk(locale)).toEqual(groupsOnDisk('en'))
     for (const group of groupsOnDisk(locale)) expect(messages[locale][group], group).toEqual(readGroup(locale, group))
+  })
+
+  it('keeps the email group out of the page dictionary', async () => {
+    expect(Object.keys(await loadMessages(locale))).not.toContain('email')
   })
 
   it('has the same keys and placeholders as English, with no blank text', () => {

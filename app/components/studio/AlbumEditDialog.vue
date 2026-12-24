@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { Failure } from '~/lib/error-code'
 import type { SelectionLimit } from '~~/shared/domain/selection'
 import type { StudioAlbum } from '~/lib/studio-album'
 
-const props = defineProps<{ studioId: string; album: StudioAlbum | null }>()
+const props = defineProps<{ studioId: string; album: Pick<StudioAlbum, 'id' | 'title' | 'status'> | null }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ changed: [] }>()
 
 const title = ref('')
 const days = ref<15 | 30>(15)
 const kind = ref<SelectionLimit['kind']>('unlimited')
-const durationOptions = [{ value: 15, label: '15 ngày' }, { value: 30, label: '30 ngày' }] as const
-const limitOptions = [{ value: 'unlimited', label: 'Không giới hạn' }, { value: 'maximum', label: 'Tối đa' }, { value: 'exact', label: 'Chính xác' }, { value: 'minimum', label: 'Tối thiểu' }, { value: 'range', label: 'Trong khoảng' }] as const
+const { t } = useI18n()
+const durationOptions = computed(() => ([15, 30] as const).map(value => ({ value, label: t('studio.create.days', { count: value }) })))
+const limitOptions = computed(() => (['unlimited', 'maximum', 'exact', 'minimum', 'range'] as const).map(value => ({ value, label: t(`studio.edit.${value}`) })))
 const count = ref(0)
 const minimum = ref(0)
 const maximum = ref(0)
@@ -74,24 +76,24 @@ async function submit() {
 </script>
 
 <template>
-  <UiModal v-model:open="open" title="Sửa album" :description="draft ? 'Các cài đặt này sẽ áp dụng khi xuất bản.' : 'Sau khi xuất bản, bạn chỉ có thể đổi tên album.'">
+  <UiModal v-model:open="open" :title="t('studio.edit.title')" :description="t(draft ? 'studio.edit.draftDescription' : 'studio.edit.publishedDescription')">
     <form v-if="album" class="space-y-4" @submit.prevent="submit">
-      <label class="block text-sm font-semibold">Tên album<UiInput v-model="title" required maxlength="150" autofocus name="album-title" class="mt-1.5" /></label>
+      <label class="block text-sm font-semibold">{{ t('studio.create.name') }}<UiInput v-model="title" required maxlength="150" autofocus name="album-title" class="mt-1.5" /></label>
       <template v-if="draft && !loading">
-        <label class="block text-sm font-semibold">Hạn album<UiSelect v-model="days" label="Hạn album" :options="durationOptions" class="mt-1.5" /></label>
-        <label class="block text-sm font-semibold">Giới hạn chọn<UiSelect v-model="kind" label="Giới hạn chọn" :options="limitOptions" class="mt-1.5" /></label>
-        <label v-if="kind !== 'unlimited' && kind !== 'range'" class="block text-sm font-semibold">Số ảnh<UiInput v-model="count" required type="number" min="0" inputmode="numeric" class="mt-1.5" /></label>
+        <label class="block text-sm font-semibold">{{ t('studio.create.duration') }}<UiSelect v-model="days" :label="t('studio.create.duration')" :options="durationOptions" class="mt-1.5" /></label>
+        <label class="block text-sm font-semibold">{{ t('studio.edit.limit') }}<UiSelect v-model="kind" :label="t('studio.edit.limit')" :options="limitOptions" class="mt-1.5" /></label>
+        <label v-if="kind !== 'unlimited' && kind !== 'range'" class="block text-sm font-semibold">{{ t('studio.edit.count') }}<UiInput v-model="count" required type="number" min="0" inputmode="numeric" class="mt-1.5" /></label>
         <div v-if="kind === 'range'" class="grid grid-cols-2 gap-3">
-          <label class="block text-sm font-semibold">Từ<UiInput v-model="minimum" required type="number" min="0" inputmode="numeric" class="mt-1.5" /></label>
-          <label class="block text-sm font-semibold">Đến<UiInput v-model="maximum" required type="number" :min="minimum" inputmode="numeric" class="mt-1.5" /></label>
+          <label class="block text-sm font-semibold">{{ t('studio.edit.from') }}<UiInput v-model="minimum" required type="number" min="0" inputmode="numeric" class="mt-1.5" /></label>
+          <label class="block text-sm font-semibold">{{ t('studio.edit.to') }}<UiInput v-model="maximum" required type="number" :min="minimum" inputmode="numeric" class="mt-1.5" /></label>
         </div>
       </template>
-      <p v-if="loading" role="status" class="text-sm text-muted">Đang tải cài đặt…</p>
+      <p v-if="loading" role="status" class="text-sm text-muted">{{ t('studio.edit.loading') }}</p>
       <UiNotice v-if="error" tone="error">{{ failureText(error) }}</UiNotice>
-      <UiButton v-if="draft && !settingsReady && !loading" variant="secondary" size="sm" @click="loadSettings">Tải lại cài đặt</UiButton>
+      <UiButton v-if="draft && !settingsReady && !loading" variant="secondary" size="sm" @click="loadSettings">{{ t('studio.edit.reload') }}</UiButton>
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <UiButton variant="ghost" @click="open = false">Hủy</UiButton>
-        <UiButton type="submit" :disabled="loading || !settingsReady" :loading="busy">Lưu thay đổi</UiButton>
+        <UiButton variant="ghost" @click="open = false">{{ t('studio.create.cancel') }}</UiButton>
+        <UiButton type="submit" :disabled="loading || !settingsReady" :loading="busy">{{ t('studio.edit.save') }}</UiButton>
       </div>
     </form>
   </UiModal>

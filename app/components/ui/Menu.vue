@@ -23,6 +23,21 @@ function placePanel() {
   }
 }
 
+// WebKit does not focus a pressed button, so a press on an item drops focus to nothing before the click lands.
+// Preventing the default instead would make the browser ring the items this component focuses after a mouse open.
+// The press ends on mouseup, not pointerup: after a tap, the mousedown that drops focus follows pointerup.
+let pressed = false
+function onPressStart() {
+  pressed = true
+  window.addEventListener('mouseup', onPressEnd)
+  window.addEventListener('pointercancel', onPressEnd)
+}
+function onPressEnd() {
+  pressed = false
+  window.removeEventListener('mouseup', onPressEnd)
+  window.removeEventListener('pointercancel', onPressEnd)
+}
+
 function onViewportChange() { close(false) }
 
 function itemButtons() {
@@ -33,6 +48,12 @@ function close(returnFocus = true) {
   if (!open.value) return
   open.value = false
   if (returnFocus) trigger.value?.focus()
+}
+
+// WebKit does not focus the pressed trigger, so closing this way has to put focus back on it.
+function toggle() {
+  if (open.value) close()
+  else open.value = true
 }
 
 function choose(key: K) {
@@ -55,6 +76,7 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 function onFocusOut(event: FocusEvent) {
+  if (pressed && !event.relatedTarget) return
   if (!root.value?.contains(event.relatedTarget as Node | null)) close(false)
 }
 
@@ -73,6 +95,7 @@ watch(open, async value => {
   }
 })
 onBeforeUnmount(() => {
+  onPressEnd()
   document.removeEventListener('pointerdown', onDocumentPointer)
   window.removeEventListener('resize', onViewportChange)
   window.removeEventListener('scroll', onViewportChange, true)
@@ -80,7 +103,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="relative" @keydown="onKeydown" @focusout="onFocusOut">
+  <div ref="root" class="relative" @keydown="onKeydown" @focusout="onFocusOut" @pointerdown="onPressStart">
     <button
       v-if="iconOnly"
       ref="trigger"
@@ -90,7 +113,7 @@ onBeforeUnmount(() => {
       :title="label"
       :aria-expanded="open"
       :aria-controls="panelId"
-      @click="open = !open"
+      @click="toggle"
     >
       <svg viewBox="0 0 20 20" class="size-5" fill="currentColor" aria-hidden="true"><circle cx="4.5" cy="10" r="1.5" /><circle cx="10" cy="10" r="1.5" /><circle cx="15.5" cy="10" r="1.5" /></svg>
     </button>
@@ -101,7 +124,7 @@ onBeforeUnmount(() => {
       class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-white px-5 text-sm font-semibold text-brand transition-colors hover:bg-tint"
       :aria-expanded="open"
       :aria-controls="panelId"
-      @click="open = !open"
+      @click="toggle"
     >
       {{ label }}
       <svg viewBox="0 0 20 20" class="size-4 transition-transform motion-reduce:transition-none" :class="open ? 'rotate-180' : ''" fill="currentColor" aria-hidden="true"><path d="M5.2 7.2a.75.75 0 0 1 1.06 0L10 10.94l3.74-3.74a.75.75 0 1 1 1.06 1.06l-4.27 4.27a.75.75 0 0 1-1.06 0L5.2 8.26a.75.75 0 0 1 0-1.06Z" /></svg>

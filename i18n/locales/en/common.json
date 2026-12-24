@@ -15,5 +15,9 @@
     "taxId": "Tax ID {id}",
     "privacy": "Privacy",
     "terms": "Terms"
+  },
+  "ui": {
+    "close": "Close",
+    "select": "Choose…"
   }
 }
