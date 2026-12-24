@@ -22,7 +22,6 @@ let handler: (event: Event) => Promise<Response>
 beforeAll(async () => {
   vi.stubGlobal('defineEventHandler', (fn: typeof handler) => fn)
   vi.stubGlobal('getRouterParam', (event: Event) => event.photoId ?? photoId)
-  vi.stubGlobal('createError', ({ statusCode, statusMessage }: { statusCode: number; statusMessage: string }) => Object.assign(new Error(statusMessage), { statusCode }))
   handler = (await import('../../server/api/album/[albumId]/photos/[photoId]/download.get')).default as typeof handler
 })
 beforeEach(() => {
@@ -46,7 +45,7 @@ describe('single original download HTTP boundary', () => {
   it('rejects disabled rights, invalid IDs and wrong-album photos before Drive bytes', async () => {
     mocks.authorize.mockRejectedValueOnce(Object.assign(new Error('Denied'), { statusCode: 403 }))
     await expect(handler({})).rejects.toMatchObject({ statusCode: 403 })
-    await expect(handler({ photoId: 'bad' })).rejects.toMatchObject({ statusCode: 400 })
+    await expect(handler({ photoId: 'bad' })).rejects.toMatchObject({ statusCode: 400, data: { code: 'request.invalid' } })
     mocks.resolve.mockRejectedValueOnce(Object.assign(new Error('Missing'), { statusCode: 404 }))
     await expect(handler({})).rejects.toMatchObject({ statusCode: 404 })
     expect(mocks.read).not.toHaveBeenCalled()

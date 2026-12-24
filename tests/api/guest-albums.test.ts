@@ -23,7 +23,6 @@ beforeAll(async () => {
   vi.stubGlobal('readBody', (event: Event) => Promise.resolve(event.body))
   vi.stubGlobal('getHeader', () => undefined)
   vi.stubGlobal('setHeader', (_event: Event, name: string, value: string | number) => { mocks.headers.push([name, value]) })
-  vi.stubGlobal('createError', ({ statusCode, statusMessage }: { statusCode: number; statusMessage: string }) => Object.assign(new Error(statusMessage), { statusCode }))
   handler = (await import('../../server/api/guest/albums.post')).default as typeof handler
 })
 
@@ -41,13 +40,13 @@ const valid = { title: 'Guest album', folderUrl: 'https://drive.google.com/drive
 
 describe('public guest creation HTTP boundary', () => {
   it('rejects malformed selection limits before invoking Drive', async () => {
-    await expect(handler(event({ ...valid, limit: { kind: 'unexpected' } }))).rejects.toMatchObject({ statusCode: 400 })
+    await expect(handler(event({ ...valid, limit: { kind: 'unexpected' } }))).rejects.toMatchObject({ statusCode: 400, data: { code: 'album.detailsInvalid' } })
     expect(mocks.source).not.toHaveBeenCalled()
   })
 
   it('returns retry-after on the eleventh attempt before invoking Drive', async () => {
     mocks.consume.mockResolvedValue({ allowed: false, retryAfterSeconds: 112 })
-    await expect(handler(event(valid))).rejects.toMatchObject({ statusCode: 429 })
+    await expect(handler(event(valid))).rejects.toMatchObject({ statusCode: 429, data: { code: 'album.createLimited' } })
     expect(mocks.headers).toContainEqual(['retry-after', 112])
     expect(mocks.source).not.toHaveBeenCalled()
   })

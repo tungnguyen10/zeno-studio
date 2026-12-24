@@ -17,7 +17,6 @@ beforeAll(async () => {
   vi.stubGlobal('getRouterParam', () => photoId)
   vi.stubGlobal('readBody', (event: Event) => Promise.resolve(event.body))
   vi.stubGlobal('setHeader', () => {})
-  vi.stubGlobal('createError', ({ statusCode, statusMessage }: { statusCode: number; statusMessage: string }) => Object.assign(new Error(statusMessage), { statusCode }))
   handler = (await import('../../server/api/album/[albumId]/notes/[photoId].put')).default as unknown as typeof handler
 })
 
@@ -26,7 +25,7 @@ beforeEach(() => { mocks.save.mockReset() })
 describe('customer photo note', () => {
   it.each([0, -1, 1.5, '1', null])('rejects %j as the expected cycle without saving', async expectedCycle => {
     await expect(handler({ body: { text: 'Ghi chú', expectedVersion: 0, expectedCycle } }))
-      .rejects.toMatchObject({ statusCode: 400, message: 'Vòng chọn không hợp lệ' })
+      .rejects.toMatchObject({ statusCode: 400, message: 'Vòng chọn không hợp lệ', data: { code: 'request.invalid' } })
     expect(mocks.save).not.toHaveBeenCalled()
   })
 

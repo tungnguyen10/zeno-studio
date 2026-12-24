@@ -27,7 +27,6 @@ beforeAll(async () => {
   vi.stubGlobal('readRawBody', (input: Event) => Promise.resolve(input.rawBody))
   vi.stubGlobal('getHeader', (input: Event, name: string) => name === 'content-type' ? input.contentType : undefined)
   vi.stubGlobal('setHeader', () => undefined)
-  vi.stubGlobal('createError', ({ statusCode, statusMessage }: { statusCode: number; statusMessage: string }) => Object.assign(new Error(statusMessage), { statusCode }))
   planHandler = (await import('../../server/api/album/[albumId]/download/plan.post')).default as typeof planHandler
   fileHandler = (await import('../../server/api/album/[albumId]/download/file.post')).default as typeof fileHandler
   zipHandler = (await import('../../server/api/album/[albumId]/download/zip.post')).default as typeof zipHandler

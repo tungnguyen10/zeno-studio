@@ -30,7 +30,7 @@ export async function getAlbumOverview(pool: ConnectionPool, access: AlbumAccess
   return withDatabaseContext(pool, { albumId: access.albumId, scope: access.scope, participantId: access.participantId ?? undefined }, async client => {
     const album = await client.query<{ id: string; title: string; status: string; current_cycle: number; expires_at: Date }>(
       'SELECT id, title, status, current_cycle, expires_at FROM albums WHERE id = $1', [access.albumId])
-    if (!album.rows[0]) throw new StudioOperationError('Album không còn truy cập được', 410)
+    if (!album.rows[0]) throw new StudioOperationError('Album không còn truy cập được', 410, 'album.unavailable')
     const settings = await client.query<{ limit_kind: string; limit_min: number | null; limit_max: number | null }>(
       'SELECT limit_kind, limit_min, limit_max FROM app_private.album_public_settings($1)', [access.albumId])
     const download = await readDownloadCapabilities(client, {
@@ -63,10 +63,10 @@ export async function listAlbumPhotos(pool: ConnectionPool, access: AlbumAccess,
 }
 
 export async function joinAlbum(pool: ConnectionPool, access: AlbumAccess): Promise<{ token: string }> {
-  if (access.scope !== 'customer' || access.participantId) throw new StudioOperationError('Link này không thể tạo thêm người tham gia', 403)
+  if (access.scope !== 'customer' || access.participantId) throw new StudioOperationError('Link này không thể tạo thêm người tham gia', 403, 'link.invalid')
   const token = issueAccessToken()
   const joined = await withDatabaseContext(pool, { albumId: access.albumId, scope: 'customer' }, client =>
     client.query<{ participant_id: string | null }>('SELECT app_private.join_shared_participant($1, $2) AS participant_id', [access.albumId, token.tokenHash]))
-  if (!joined.rows[0]?.participant_id) throw new StudioOperationError('Album không còn nhận người tham gia', 403)
+  if (!joined.rows[0]?.participant_id) throw new StudioOperationError('Album không còn nhận người tham gia', 403, 'link.invalid')
   return { token: token.token }
 }

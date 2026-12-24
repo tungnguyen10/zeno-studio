@@ -12,11 +12,11 @@ export interface OriginalPhoto {
 
 export function originalSourceError(error: unknown): StudioOperationError {
   if (error instanceof DriveSourceError) {
-    if (error.status === 404) return new StudioOperationError('Ảnh gốc không còn trên Google Drive', 404)
-    if (error.status === 403 || error.status === 422) return new StudioOperationError('Ảnh gốc không được phép tải từ Google Drive', 422)
-    if (error.status === 429 || error.status >= 500) return new StudioOperationError('Google Drive đang bận, vui lòng thử lại', 503)
+    if (error.status === 404) return new StudioOperationError('Ảnh gốc không còn trên Google Drive', 404, 'download.originalUnavailable')
+    if (error.status === 403 || error.status === 422) return new StudioOperationError('Ảnh gốc không được phép tải từ Google Drive', 422, 'download.originalUnavailable')
+    if (error.status === 429 || error.status >= 500) return new StudioOperationError('Google Drive đang bận, vui lòng thử lại', 503, 'drive.busy')
   }
-  return new StudioOperationError('Không lấy được ảnh gốc từ Google Drive', 502)
+  return new StudioOperationError('Không lấy được ảnh gốc từ Google Drive', 502, 'download.originalUnavailable')
 }
 
 export async function resolveOriginal(pool: ConnectionPool, access: AlbumAccess, photoId: string, source: GoogleDriveAdapter): Promise<OriginalPhoto> {
@@ -28,7 +28,7 @@ export async function resolveOriginal(pool: ConnectionPool, access: AlbumAccess,
       [photoId, access.albumId])
     return result.rows[0]
   })
-  if (!photo || photo.status === 'MISSING') throw new StudioOperationError('Ảnh không thuộc album hoặc không còn khả dụng', 404)
+  if (!photo || photo.status === 'MISSING') throw new StudioOperationError('Ảnh không thuộc album hoặc không còn khả dụng', 404, 'photo.notFound')
   const resourceKey = photo.resource_key ?? undefined
   try {
     return { photoId, sourceFileId: photo.source_file_id, resourceKey,

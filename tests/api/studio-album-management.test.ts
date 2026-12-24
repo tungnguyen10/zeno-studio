@@ -14,7 +14,6 @@ beforeAll(async () => {
   vi.stubGlobal('defineEventHandler', (fn: typeof handler) => fn)
   vi.stubGlobal('readBody', (event: Event) => Promise.resolve(event.body))
   vi.stubGlobal('setHeader', (_event: Event, name: string, value: string) => { mocks.headers.push([name, value]) })
-  vi.stubGlobal('createError', ({ statusCode, statusMessage }: { statusCode: number; statusMessage: string }) => Object.assign(new Error(statusMessage), { statusCode }))
   handler = (await import('../../server/api/studio/[studioId]/albums/[albumId].patch')).default as typeof handler
 })
 
@@ -25,7 +24,7 @@ beforeEach(() => {
 
 describe('studio album update HTTP boundary', () => {
   it('rejects missing titles and unexpected fields before database work', async () => {
-    await expect(handler({ body: { expiresInDays: 15 } })).rejects.toMatchObject({ statusCode: 400 })
+    await expect(handler({ body: { expiresInDays: 15 } })).rejects.toMatchObject({ statusCode: 400, data: { code: 'album.detailsInvalid' } })
     await expect(handler({ body: { title: 'A', folderUrl: 'https://example.com' } })).rejects.toMatchObject({ statusCode: 400 })
     expect(mocks.update).not.toHaveBeenCalled()
   })

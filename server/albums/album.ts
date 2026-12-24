@@ -34,20 +34,20 @@ export interface CreateAlbumInput {
 
 async function requireAlbumPermission(client: QueryClient, studioId: string, userId: string, action: 'album.create' | 'album.view' | 'album.publish' | 'album.settings'): Promise<void> {
   const result = await client.query<{ role: Role }>('SELECT role FROM studio_members WHERE studio_id = $1 AND user_id = $2', [studioId, userId])
-  if (!result.rows[0] || !canPerform(result.rows[0].role, action)) throw new StudioOperationError('Không có quyền thao tác album', 403)
+  if (!result.rows[0] || !canPerform(result.rows[0].role, action)) throw new StudioOperationError('Không có quyền thao tác album', 403, 'permission.denied')
 }
 
 export function validateAlbumInput(input: Pick<CreateAlbumInput, 'title' | 'expiresInDays' | 'limit'>): void {
-  if (!input.title.trim() || input.title.trim().length > 150) throw new StudioOperationError('Tên album phải dài 1–150 ký tự', 400)
-  if (input.expiresInDays !== 15 && input.expiresInDays !== 30) throw new StudioOperationError('Hạn album phải là 15 hoặc 30 ngày', 400)
+  if (!input.title.trim() || input.title.trim().length > 150) throw new StudioOperationError('Tên album phải dài 1–150 ký tự', 400, 'album.titleInvalid')
+  if (input.expiresInDays !== 15 && input.expiresInDays !== 30) throw new StudioOperationError('Hạn album phải là 15 hoặc 30 ngày', 400, 'album.expiryInvalid')
   const limit = input.limit
   if (!limit || !['unlimited', 'maximum', 'minimum', 'exact', 'range'].includes(limit.kind)) {
-    throw new StudioOperationError('Giới hạn chọn không hợp lệ', 400)
+    throw new StudioOperationError('Giới hạn chọn không hợp lệ', 400, 'album.limitInvalid')
   }
   if (limit.kind === 'unlimited') return
   if (limit.kind === 'range') {
-    if (!Number.isInteger(limit.min) || !Number.isInteger(limit.max) || limit.min < 0 || limit.max < limit.min) throw new StudioOperationError('Giới hạn chọn không hợp lệ', 400)
-  } else if (!Number.isInteger(limit.count) || limit.count < 0) throw new StudioOperationError('Giới hạn chọn không hợp lệ', 400)
+    if (!Number.isInteger(limit.min) || !Number.isInteger(limit.max) || limit.min < 0 || limit.max < limit.min) throw new StudioOperationError('Giới hạn chọn không hợp lệ', 400, 'album.limitInvalid')
+  } else if (!Number.isInteger(limit.count) || limit.count < 0) throw new StudioOperationError('Giới hạn chọn không hợp lệ', 400, 'album.limitInvalid')
 }
 
 export async function collectPhotos(source: PhotoSourceAdapter, folder: ReturnType<typeof parseGoogleDriveFolderLink>): Promise<SourcePhoto[]> {
@@ -62,22 +62,22 @@ export async function collectPhotos(source: PhotoSourceAdapter, folder: ReturnTy
       if (!(error instanceof DriveSourceError)) throw error
       const quotaReasons = new Set(['rateLimitExceeded', 'userRateLimitExceeded', 'dailyLimitExceeded', 'quotaExceeded', 'RESOURCE_EXHAUSTED'])
       if (error.status === 429 || (error.reason && quotaReasons.has(error.reason))) {
-        throw new StudioOperationError('Google Drive đang giới hạn truy cập. Vui lòng thử lại sau.', 503)
+        throw new StudioOperationError('Google Drive đang giới hạn truy cập. Vui lòng thử lại sau.', 503, 'drive.busy')
       }
       if (error.reason?.startsWith('API_KEY_') || error.reason === 'SERVICE_DISABLED' || error.reason === 'accessNotConfigured') {
-        throw new StudioOperationError('Không kết nối được Google Drive. Cấu hình API key cần được kiểm tra.', 503)
+        throw new StudioOperationError('Không kết nối được Google Drive. Cấu hình API key cần được kiểm tra.', 503, 'drive.unavailable')
       }
       if (error.status === 403 || error.status === 404) {
-        throw new StudioOperationError('Không đọc được thư mục Drive. Hãy kiểm tra quyền “Bất kỳ ai có đường liên kết” và thử lại.', 422)
+        throw new StudioOperationError('Không đọc được thư mục Drive. Hãy kiểm tra quyền “Bất kỳ ai có đường liên kết” và thử lại.', 422, 'drive.noAccess')
       }
       if (error.status === 400 || error.status === 401) {
-        throw new StudioOperationError('Không kết nối được Google Drive. Cấu hình API key cần được kiểm tra.', 503)
+        throw new StudioOperationError('Không kết nối được Google Drive. Cấu hình API key cần được kiểm tra.', 503, 'drive.unavailable')
       }
-      throw new StudioOperationError('Google Drive tạm thời không phản hồi. Vui lòng thử lại sau.', 502)
+      throw new StudioOperationError('Google Drive tạm thời không phản hồi. Vui lòng thử lại sau.', 502, 'drive.unavailable')
     }
     for (const photo of page.items) {
       if (!seenIds.has(photo.id)) { seenIds.add(photo.id); photos.push(photo) }
-      if (photos.length > 10000) throw new StudioOperationError('Album vượt giới hạn 10.000 ảnh', 400)
+      if (photos.length > 10000) throw new StudioOperationError('Album vượt giới hạn 10.000 ảnh', 400, 'drive.tooManyPhotos')
     }
     pageToken = page.nextPageToken
     if (pageToken) {
@@ -85,7 +85,7 @@ export async function collectPhotos(source: PhotoSourceAdapter, folder: ReturnTy
       seenPages.add(pageToken)
     }
   } while (pageToken)
-  if (!photos.length) throw new StudioOperationError('Thư mục Drive không có ảnh có thể sử dụng', 400)
+  if (!photos.length) throw new StudioOperationError('Thư mục Drive không có ảnh có thể sử dụng', 400, 'drive.empty')
   // Plain code-point order, matching migration 018 (COLLATE "C"); Drive returns files in no stable order.
   return photos.sort((a, b) => (a.filename < b.filename ? -1 : a.filename > b.filename ? 1 : 0))
 }
@@ -95,7 +95,7 @@ export async function createAlbum(pool: ConnectionPool, source: PhotoSourceAdapt
   let folder: ReturnType<typeof parseGoogleDriveFolderLink>
   try { folder = parseGoogleDriveFolderLink(input.folderUrl) }
   catch (error) {
-    if (error instanceof InvalidDriveFolderLinkError) throw new StudioOperationError(error.message, 400)
+    if (error instanceof InvalidDriveFolderLinkError) throw new StudioOperationError(error.message, 400, 'drive.linkInvalid')
     throw error
   }
   await withDatabaseContext(pool, { studioId: input.studioId, userId: input.userId, scope: 'member' },
@@ -181,18 +181,18 @@ export interface UpdateStudioAlbumInput {
 }
 
 export async function updateStudioAlbum(pool: ConnectionPool, studioId: string, userId: string, albumId: string, input: UpdateStudioAlbumInput): Promise<void> {
-  if (!input.title?.trim() || input.title.trim().length > 150) throw new StudioOperationError('Tên album phải dài 1–150 ký tự', 400)
-  if (input.expiresInDays !== undefined && input.expiresInDays !== 15 && input.expiresInDays !== 30) throw new StudioOperationError('Hạn album phải là 15 hoặc 30 ngày', 400)
+  if (!input.title?.trim() || input.title.trim().length > 150) throw new StudioOperationError('Tên album phải dài 1–150 ký tự', 400, 'album.titleInvalid')
+  if (input.expiresInDays !== undefined && input.expiresInDays !== 15 && input.expiresInDays !== 30) throw new StudioOperationError('Hạn album phải là 15 hoặc 30 ngày', 400, 'album.expiryInvalid')
   if (input.limit !== undefined) validateAlbumInput({ title: input.title, expiresInDays: input.expiresInDays ?? 15, limit: input.limit })
   await withDatabaseContext(pool, { studioId, userId, scope: 'member' }, async client => {
     await requireAlbumPermission(client, studioId, userId, 'album.settings')
     const result = await client.query<{ status: AlbumSummary['status']; active: boolean }>(
       'SELECT status, expires_at > now() AS active FROM albums WHERE id = $1 AND studio_id = $2 FOR UPDATE', [albumId, studioId])
     const album = result.rows[0]
-    if (!album) throw new StudioOperationError('Album không tồn tại', 404)
-    if (!album.active || album.status === 'EXPIRED') throw new StudioOperationError('Album đã hết hạn', 409)
+    if (!album) throw new StudioOperationError('Album không tồn tại', 404, 'album.notFound')
+    if (!album.active || album.status === 'EXPIRED') throw new StudioOperationError('Album đã hết hạn', 409, 'album.expired')
     if (album.status !== 'DRAFT' && (input.expiresInDays !== undefined || input.limit !== undefined)) {
-      throw new StudioOperationError('Chỉ có thể sửa giới hạn và hạn của album nháp', 409)
+      throw new StudioOperationError('Chỉ có thể sửa giới hạn và hạn của album nháp', 409, 'album.editLocked')
     }
     await client.query('UPDATE albums SET title = $1, updated_at = now() WHERE id = $2', [input.title.trim(), albumId])
     if (input.expiresInDays !== undefined) {
@@ -212,7 +212,7 @@ async function setArchived(pool: ConnectionPool, studioId: string, userId: strin
   await withDatabaseContext(pool, { studioId, userId, scope: 'member' }, async client => {
     await requireAlbumPermission(client, studioId, userId, 'album.settings')
     const result = await client.query<{ id: string }>('SELECT id FROM albums WHERE id = $1 AND studio_id = $2 FOR UPDATE', [albumId, studioId])
-    if (!result.rows[0]) throw new StudioOperationError('Album không tồn tại', 404)
+    if (!result.rows[0]) throw new StudioOperationError('Album không tồn tại', 404, 'album.notFound')
     await client.query('UPDATE albums SET archived_at = CASE WHEN $1::boolean THEN now() ELSE NULL END, updated_at = now() WHERE id = $2', [archived, albumId])
   })
 }
@@ -230,10 +230,10 @@ export async function deleteStudioAlbum(pool: ConnectionPool, studioId: string, 
     const result = await client.query<{ status: string; published_at: Date | null; expired: boolean }>(
       'SELECT status, published_at, expires_at <= now() AS expired FROM albums WHERE id = $1 AND studio_id = $2 FOR UPDATE', [albumId, studioId])
     const album = result.rows[0]
-    if (!album) throw new StudioOperationError('Album không tồn tại', 404)
+    if (!album) throw new StudioOperationError('Album không tồn tại', 404, 'album.notFound')
     const draft = album.status === 'DRAFT' && !album.published_at
     const expired = album.status === 'EXPIRED' || album.expired
-    if (!draft && !expired) throw new StudioOperationError('Chỉ có thể xóa album nháp chưa xuất bản hoặc album đã hết hạn', 409)
+    if (!draft && !expired) throw new StudioOperationError('Chỉ có thể xóa album nháp chưa xuất bản hoặc album đã hết hạn', 409, 'album.deleteLocked')
     await client.query('DELETE FROM albums WHERE id = $1', [albumId])
   })
 }
@@ -243,7 +243,7 @@ export async function publishAlbum(pool: ConnectionPool, studioId: string, userI
     await requireAlbumPermission(client, studioId, userId, 'album.publish')
     const album = await client.query<{ id: string; photo_count: number; duration_days: number }>(
       "SELECT a.id, s.duration_days, count(p.id)::integer AS photo_count FROM albums a JOIN album_settings s ON s.album_id = a.id LEFT JOIN photos p ON p.album_id = a.id WHERE a.id = $1 AND a.studio_id = $2 AND a.status = 'DRAFT' GROUP BY a.id, s.duration_days", [albumId, studioId])
-    if (!album.rows[0]?.photo_count) throw new StudioOperationError('Album chưa có ảnh hoặc đã xuất bản', 409)
+    if (!album.rows[0]?.photo_count) throw new StudioOperationError('Album chưa có ảnh hoặc đã xuất bản', 409, 'album.publishBlocked')
     const token = issueAccessToken()
     await client.query("UPDATE albums SET status = 'PUBLISHED', published_at = now(), expires_at = now() + ($1::integer * interval '1 day'), updated_at = now() WHERE id = $2", [album.rows[0].duration_days, albumId])
     await client.query('INSERT INTO album_tokens (id, album_id, scope, token_hash) VALUES ($1, $2, $3, $4)', [randomUUID(), albumId, 'customer', token.tokenHash])
@@ -257,9 +257,9 @@ export async function createAlbumShareLink(pool: ConnectionPool, studioId: strin
     await requireAlbumPermission(client, studioId, userId, 'album.publish')
     const album = await client.query<{ status: AlbumSummary['status']; active: boolean }>(
       'SELECT status, expires_at > now() AS active FROM albums WHERE id = $1 AND studio_id = $2 FOR UPDATE', [albumId, studioId])
-    if (!album.rows[0]) throw new StudioOperationError('Album không tồn tại', 404)
+    if (!album.rows[0]) throw new StudioOperationError('Album không tồn tại', 404, 'album.notFound')
     if (!album.rows[0].active || !['PUBLISHED', 'FINALIZED', 'DELIVERED'].includes(album.rows[0].status)) {
-      throw new StudioOperationError('Album chưa xuất bản hoặc đã hết hạn', 409)
+      throw new StudioOperationError('Album chưa xuất bản hoặc đã hết hạn', 409, 'album.notPublished')
     }
     const token = issueAccessToken()
     await client.query('INSERT INTO album_tokens (id, album_id, scope, token_hash) VALUES ($1, $2, $3, $4)',

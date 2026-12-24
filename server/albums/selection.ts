@@ -22,26 +22,26 @@ function selectionLimit(row: LimitRow): SelectionLimit {
 }
 
 function requireParticipant(access: AlbumAccess): string {
-  if (!access.participantId || !canPerform(access.scope, 'selection.select')) throw new StudioOperationError('Cần tham gia album trước khi chọn ảnh', 403)
+  if (!access.participantId || !canPerform(access.scope, 'selection.select')) throw new StudioOperationError('Cần tham gia album trước khi chọn ảnh', 403, 'selection.joinRequired')
   return access.participantId
 }
 
 async function workingAlbum(client: QueryClient, albumId: string, lock = false): Promise<WorkingAlbum> {
   const album = await client.query<{ status: string; current_cycle: number }>(
     `SELECT status, current_cycle FROM albums WHERE id = $1${lock ? ' FOR UPDATE' : ''}`, [albumId])
-  if (!album.rows[0]) throw new StudioOperationError('Album không tồn tại hoặc đã hết hạn', 410)
+  if (!album.rows[0]) throw new StudioOperationError('Album không tồn tại hoặc đã hết hạn', 410, 'album.expired')
   const settings = await client.query<LimitRow>('SELECT * FROM app_private.album_public_settings($1)', [albumId])
-  if (!settings.rows[0]) throw new StudioOperationError('Cài đặt album không truy cập được', 403)
+  if (!settings.rows[0]) throw new StudioOperationError('Cài đặt album không truy cập được', 403, 'permission.denied')
   const round = await client.query<{ id: string }>(
     "SELECT id FROM selection_rounds WHERE album_id = $1 AND cycle = $2 AND round_number = 1 AND status = 'OPEN'",
     [albumId, album.rows[0].current_cycle])
-  if (!round.rows[0]) throw new StudioOperationError('Vòng chọn ảnh đã đóng', 409)
+  if (!round.rows[0]) throw new StudioOperationError('Vòng chọn ảnh đã đóng', 409, 'selection.closed')
   return { ...album.rows[0], ...settings.rows[0], round_id: round.rows[0].id }
 }
 
 async function requirePhoto(client: QueryClient, albumId: string, photoId: string): Promise<void> {
   const result = await client.query<{ id: string }>('SELECT id FROM photos WHERE id = $1 AND album_id = $2', [photoId, albumId])
-  if (!result.rows[0]) throw new StudioOperationError('Ảnh không thuộc album', 404)
+  if (!result.rows[0]) throw new StudioOperationError('Ảnh không thuộc album', 404, 'photo.notFound')
 }
 
 async function selectionList(client: QueryClient, album: WorkingAlbum, lock: boolean): Promise<{ id: string; version: number } | null> {
@@ -65,13 +65,13 @@ export async function getSelectionState(pool: ConnectionPool, access: AlbumAcces
 
 export async function setPhotoSelection(pool: ConnectionPool, access: AlbumAccess, photoId: string, selected: boolean, expectedVersion: number): Promise<{ status: SaveStatus; version: number; selected: boolean; count: number; cycle: number; changed: boolean }> {
   const participantId = requireParticipant(access)
-  if (!Number.isInteger(expectedVersion) || expectedVersion < 0 || typeof selected !== 'boolean') throw new StudioOperationError('Phiên bản hoặc lựa chọn không hợp lệ', 400)
+  if (!Number.isInteger(expectedVersion) || expectedVersion < 0 || typeof selected !== 'boolean') throw new StudioOperationError('Phiên bản hoặc lựa chọn không hợp lệ', 400, 'request.invalid')
   return withDatabaseContext(pool, { albumId: access.albumId, scope: access.scope, participantId }, async client => {
     const album = await workingAlbum(client, access.albumId)
-    if (album.status !== 'PUBLISHED') throw new StudioOperationError('Album không nhận lựa chọn mới', 409)
+    if (album.status !== 'PUBLISHED') throw new StudioOperationError('Album không nhận lựa chọn mới', 409, 'selection.closed')
     await requirePhoto(client, access.albumId, photoId)
     const list = await selectionList(client, album, true)
-    if (!list) throw new StudioOperationError('Không thể tạo danh sách chọn', 409)
+    if (!list) throw new StudioOperationError('Không thể tạo danh sách chọn', 409, 'request.invalid')
     const current = await client.query<{ photo_id: string }>('SELECT photo_id FROM selections WHERE list_id = $1', [list.id])
     const currentIds = new Set(current.rows.map(row => row.photo_id))
     const isSelected = currentIds.has(photoId)
@@ -89,19 +89,19 @@ export async function setPhotoSelection(pool: ConnectionPool, access: AlbumAcces
 
 export async function savePhotoNote(pool: ConnectionPool, access: AlbumAccess, photoId: string, body: string, expectedVersion: number, expectedCycle?: number): Promise<{ status: 'saved' | 'conflict' | 'stale_cycle'; version: number; body: string; cycle: number; changed: boolean }> {
   const participantId = requireParticipant(access)
-  if (!Number.isInteger(expectedVersion) || expectedVersion < 0 || typeof body !== 'string' || body.length > 5000) throw new StudioOperationError('Nội dung hoặc phiên bản ghi chú không hợp lệ', 400)
+  if (!Number.isInteger(expectedVersion) || expectedVersion < 0 || typeof body !== 'string' || body.length > 5000) throw new StudioOperationError('Nội dung hoặc phiên bản ghi chú không hợp lệ', 400, 'note.invalid')
   return withDatabaseContext(pool, { albumId: access.albumId, scope: access.scope, participantId }, async client => {
     const album = await workingAlbum(client, access.albumId)
     // A page left open across a reopen must not write its old note into the new cycle.
     if (expectedCycle !== undefined && expectedCycle !== album.current_cycle) return { cycle: album.current_cycle, changed: false, status: 'stale_cycle', version: 0, body: '' }
-    if (album.status !== 'PUBLISHED') throw new StudioOperationError('Album không nhận ghi chú mới', 409)
+    if (album.status !== 'PUBLISHED') throw new StudioOperationError('Album không nhận ghi chú mới', 409, 'note.closed')
     await requirePhoto(client, access.albumId, photoId)
     const chosen = await client.query(
       `SELECT 1 FROM selections s JOIN selection_lists l ON l.id = s.list_id
        WHERE l.round_id = $1 AND l.kind = 'shared' AND s.photo_id = $2`, [album.round_id, photoId])
-    if (!chosen.rows[0]) throw new StudioOperationError('Hãy chọn ảnh trước khi ghi chú chỉnh sửa', 409)
+    if (!chosen.rows[0]) throw new StudioOperationError('Hãy chọn ảnh trước khi ghi chú chỉnh sửa', 409, 'note.photoNotSelected')
     const active = await client.query<{ id: string }>('SELECT id FROM participants WHERE id = $1 AND album_id = $2 AND revoked_at IS NULL', [participantId, access.albumId])
-    if (!active.rows[0]) throw new StudioOperationError('Người tham gia không còn quyền truy cập', 403)
+    if (!active.rows[0]) throw new StudioOperationError('Người tham gia không còn quyền truy cập', 403, 'link.invalid')
     const note = await client.query<{ id: string; body: string; version: number }>(
       'SELECT id, body, version FROM photo_notes WHERE photo_id = $1 AND participant_id = $2 FOR UPDATE', [photoId, participantId])
     const previous = note.rows[0]
@@ -141,7 +141,7 @@ const MAX_ADJUSTED_PHOTOS = 10000
 function adjustmentIds(value: unknown): string[] {
   if (value === undefined) return []
   if (!Array.isArray(value) || value.length > MAX_ADJUSTED_PHOTOS || value.some(id => typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id))) {
-    throw new StudioOperationError('Danh sách ảnh không hợp lệ', 400)
+    throw new StudioOperationError('Danh sách ảnh không hợp lệ', 400, 'request.invalid')
   }
   return value as string[]
 }
@@ -156,17 +156,17 @@ export async function finalizeManagedSelection(pool: ConnectionPool, manager: Al
   const exclude = adjustmentIds(adjustments.exclude)
   return withManagedAlbum(pool, manager, albumId, 'selection.finalize', async (client, session) => {
     const album = await workingAlbum(client, albumId, true)
-    if (album.status !== 'PUBLISHED') throw new StudioOperationError('Album không ở trạng thái có thể chốt', 409)
+    if (album.status !== 'PUBLISHED') throw new StudioOperationError('Album không ở trạng thái có thể chốt', 409, 'selection.finalizeBlocked')
     const customer = await client.query<{ photo_id: string }>(
       `SELECT s.photo_id FROM selections s JOIN selection_lists l ON l.id = s.list_id
        WHERE l.round_id = $1 AND l.kind = 'shared'`, [album.round_id])
     const chosen = new Set([...customer.rows.map(row => row.photo_id), ...include])
     for (const id of exclude) chosen.delete(id)
     const selected = [...chosen]
-    if (!canFinalizeSelection(selectionLimit(album), selected.length)) throw new StudioOperationError('Số ảnh chưa đáp ứng giới hạn chốt', 409)
+    if (!canFinalizeSelection(selectionLimit(album), selected.length)) throw new StudioOperationError('Số ảnh chưa đáp ứng giới hạn chốt', 409, 'selection.limitNotMet')
     const owned = await client.query<{ count: number }>(
       'SELECT count(*)::integer AS count FROM photos WHERE album_id = $1 AND id = ANY($2::uuid[])', [albumId, selected])
-    if (owned.rows[0]!.count !== selected.length) throw new StudioOperationError('Có ảnh không thuộc album', 400)
+    if (owned.rows[0]!.count !== selected.length) throw new StudioOperationError('Có ảnh không thuộc album', 400, 'request.invalid')
     const latest = await client.query<{ version_number: number }>('SELECT coalesce(max(version_number), 0)::integer AS version_number FROM selection_versions WHERE album_id = $1', [albumId])
     const versionNumber = latest.rows[0]!.version_number + 1
     const versionId = randomUUID()
@@ -197,10 +197,10 @@ export async function reopenManagedSelection(pool: ConnectionPool, manager: Albu
   return withManagedAlbum(pool, manager, albumId, 'selection.finalize', async client => {
     const current = await client.query<{ status: string; current_cycle: number }>(
       'SELECT status, current_cycle FROM albums WHERE id = $1 FOR UPDATE', [albumId])
-    if (current.rows[0]?.status !== 'FINALIZED') throw new StudioOperationError('Chỉ mở lại album đã chốt', 409)
+    if (current.rows[0]?.status !== 'FINALIZED') throw new StudioOperationError('Chỉ mở lại album đã chốt', 409, 'selection.reopenBlocked')
     const previous = await client.query<{ id: string }>(
       'SELECT id FROM selection_versions WHERE album_id = $1 ORDER BY version_number DESC LIMIT 1', [albumId])
-    if (!previous.rows[0]) throw new StudioOperationError('Album chưa có bộ ảnh đã chốt', 409)
+    if (!previous.rows[0]) throw new StudioOperationError('Album chưa có bộ ảnh đã chốt', 409, 'selection.reopenBlocked')
     const listVersion = await client.query<{ version: number }>(
       'SELECT coalesce(max(version), 0)::integer + 1 AS version FROM selection_lists WHERE album_id = $1 AND kind = $2', [albumId, 'shared'])
     const cycle = current.rows[0].current_cycle + 1
@@ -227,7 +227,7 @@ function parseResultCursor(value: string): { filename: string; id: string; versi
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
     if (typeof parsed.filename === 'string' && uuid.test(parsed.id) && uuid.test(parsed.versionId) && typeof parsed.search === 'string' && typeof parsed.notesFilter === 'string') return parsed
   } catch { /* Invalid cursor is reported below. */ }
-  throw new StudioOperationError('Cursor kết quả không hợp lệ', 400)
+  throw new StudioOperationError('Cursor kết quả không hợp lệ', 400, 'request.invalid')
 }
 
 export async function getSelectionResults(pool: ConnectionPool, studioId: string, userId: string, albumId: string, page?: ResultPageOptions): Promise<SelectionResults> {
@@ -236,7 +236,7 @@ export async function getSelectionResults(pool: ConnectionPool, studioId: string
 
 // Without `page` every item is returned; exports rely on that.
 export async function getManagedSelectionResults(pool: ConnectionPool, manager: AlbumManager, albumId: string, page?: ResultPageOptions): Promise<SelectionResults> {
-  if (page?.limit !== undefined && (!Number.isInteger(page.limit) || page.limit < 1 || page.limit > 200)) throw new StudioOperationError('Kích thước trang không hợp lệ', 400)
+  if (page?.limit !== undefined && (!Number.isInteger(page.limit) || page.limit < 1 || page.limit > 200)) throw new StudioOperationError('Kích thước trang không hợp lệ', 400, 'request.invalid')
   const after = page?.cursor ? parseResultCursor(page.cursor) : null
   const search = page?.search ?? ''
   const notesFilter = page?.notesFilter ?? 'all'
@@ -247,9 +247,9 @@ export async function getManagedSelectionResults(pool: ConnectionPool, manager: 
         (SELECT count(*)::integer FROM selection_version_items i WHERE i.selection_version_id = v.id AND jsonb_array_length(i.notes) > 0) AS notes_count
        FROM selection_versions v WHERE v.album_id = $1 AND ($2::uuid IS NULL OR v.id = $2::uuid)
        ORDER BY v.version_number DESC LIMIT 1`, [albumId, page?.versionId ?? null])
-    if (!version.rows[0]) throw new StudioOperationError('Album chưa được chốt', 404)
+    if (!version.rows[0]) throw new StudioOperationError('Album chưa được chốt', 404, 'selection.notFinalized')
     const versionId = version.rows[0].id
-    if (after && (after.versionId !== versionId || after.search !== search || after.notesFilter !== notesFilter)) throw new StudioOperationError('Cursor kết quả không hợp lệ', 400)
+    if (after && (after.versionId !== versionId || after.search !== search || after.notesFilter !== notesFilter)) throw new StudioOperationError('Cursor kết quả không hợp lệ', 400, 'request.invalid')
     const items = await client.query<{ photo_id: string; filename: string; notes: { text: string }[] }>(
       `SELECT photo_id, filename, notes FROM selection_version_items
        WHERE selection_version_id = $1 AND ($2::text IS NULL OR (filename, photo_id) > ($2::text, $3::uuid))

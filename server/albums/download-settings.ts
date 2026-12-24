@@ -6,13 +6,13 @@ import { withManagedAlbum, type AlbumManager } from './manager'
 const fields = ['enabled', 'allowSingle', 'allowSelected', 'allowAll', 'availableWhen'] as const
 
 export function parseDownloadSettings(value: unknown): DownloadSettings {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new StudioOperationError('Cài đặt tải ảnh không hợp lệ', 400)
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new StudioOperationError('Cài đặt tải ảnh không hợp lệ', 400, 'request.invalid')
   const input = value as Record<string, unknown>
   if (Object.keys(input).length !== fields.length || Object.keys(input).some(key => !fields.includes(key as typeof fields[number])) ||
     typeof input.enabled !== 'boolean' || typeof input.allowSingle !== 'boolean' ||
     typeof input.allowSelected !== 'boolean' || typeof input.allowAll !== 'boolean' ||
     !['anytime', 'after_finalize'].includes(String(input.availableWhen))) {
-    throw new StudioOperationError('Cài đặt tải ảnh không hợp lệ', 400)
+    throw new StudioOperationError('Cài đặt tải ảnh không hợp lệ', 400, 'request.invalid')
   }
   return {
     enabled: input.enabled as boolean, allowSingle: input.allowSingle as boolean,
@@ -29,7 +29,7 @@ export async function updateManagedDownloadSettings(
     const album = await client.query<{ expires_at: Date; status: string }>(
       'SELECT expires_at, status FROM albums WHERE id = $1 FOR UPDATE', [albumId])
     if (!album.rows[0] || album.rows[0].status === 'EXPIRED' || new Date(album.rows[0].expires_at).getTime() <= Date.now()) {
-      throw new StudioOperationError('Album đã hết hạn', 410)
+      throw new StudioOperationError('Album đã hết hạn', 410, 'album.expired')
     }
     const current = await client.query<{
       download_enabled: boolean; download_allow_single: boolean; download_allow_selected: boolean;
@@ -37,7 +37,7 @@ export async function updateManagedDownloadSettings(
     }>(`SELECT download_enabled, download_allow_single, download_allow_selected,
       download_allow_all, download_available_when FROM album_settings WHERE album_id = $1 FOR UPDATE`, [albumId])
     const row = current.rows[0]
-    if (!row) throw new StudioOperationError('Cài đặt album không tồn tại', 404)
+    if (!row) throw new StudioOperationError('Cài đặt album không tồn tại', 404, 'album.notFound')
     const previous: DownloadSettings = {
       enabled: row.download_enabled, allowSingle: row.download_allow_single,
       allowSelected: row.download_allow_selected, allowAll: row.download_allow_all,

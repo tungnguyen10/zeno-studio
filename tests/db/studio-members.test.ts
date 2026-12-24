@@ -30,7 +30,7 @@ describe('studio membership invitations', () => {
       client => client.query<{ token_hash: string }>('SELECT token_hash FROM studio_invitations WHERE id = $1', [issued.id]))
     expect(stored.rows[0]?.token_hash).not.toBe(issued.token)
     expect((await getStudioInvitations(pool, studio.id, 'owner-user')).map(item => item.email)).toEqual(['artist@example.com'])
-    await expect(acceptStudioInvitation(pool, issued.token, 'member-user', 'wrong@example.com')).rejects.toThrow()
+    await expect(acceptStudioInvitation(pool, issued.token, 'member-user', 'wrong@example.com')).rejects.toMatchObject({ statusCode: 403, code: 'invite.wrongAccount' })
     const accepted = await acceptStudioInvitation(pool, issued.token, 'member-user', 'artist@example.com')
       .catch(error => { throw new Error(`Invitation acceptance: ${String(error)}`) })
     expect(accepted).toEqual({ ...studio, role: 'member' })

@@ -36,15 +36,15 @@ function parseCursor(value: string): { sortOrder: number; id: string } {
     const parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8')) as { sortOrder: number; id: string }
     if (Number.isInteger(parsed.sortOrder) && parsed.sortOrder >= 0 && /^[0-9a-f-]{36}$/i.test(parsed.id)) return parsed
   } catch { /* Invalid cursor is reported below. */ }
-  throw new StudioOperationError('Cursor ảnh không hợp lệ', 400)
+  throw new StudioOperationError('Cursor ảnh không hợp lệ', 400, 'request.invalid')
 }
 
 export function readPhotoPageQuery(query: Record<string, unknown>, defaultLimit = 60, allowPrevious = false): PhotoPageOptions {
   const limit = typeof query.limit === 'string' ? Number(query.limit) : defaultLimit
-  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PHOTO_PAGE_SIZE) throw new StudioOperationError('Kích thước trang không hợp lệ', 400)
-  if (query.cursor !== undefined && typeof query.cursor !== 'string') throw new StudioOperationError('Cursor ảnh không hợp lệ', 400)
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PHOTO_PAGE_SIZE) throw new StudioOperationError('Kích thước trang không hợp lệ', 400, 'request.invalid')
+  if (query.cursor !== undefined && typeof query.cursor !== 'string') throw new StudioOperationError('Cursor ảnh không hợp lệ', 400, 'request.invalid')
   const filter = query.filter ?? 'all'
-  if (filter !== 'all' && filter !== 'selected' && !(allowPrevious && filter === 'previous')) throw new StudioOperationError('Bộ lọc ảnh không hợp lệ', 400)
+  if (filter !== 'all' && filter !== 'selected' && !(allowPrevious && filter === 'previous')) throw new StudioOperationError('Bộ lọc ảnh không hợp lệ', 400, 'request.invalid')
   return { limit, cursor: query.cursor as string | undefined, filter }
 }
 
@@ -65,7 +65,7 @@ const PREVIOUSLY_CHOSEN = `previously_chosen AS (
 )`
 
 export async function queryPhotoPage(client: QueryClient, albumId: string, options: PhotoPageOptions): Promise<PhotoPage> {
-  if (!Number.isInteger(options.limit) || options.limit < 1 || options.limit > MAX_PHOTO_PAGE_SIZE) throw new StudioOperationError('Kích thước trang không hợp lệ', 400)
+  if (!Number.isInteger(options.limit) || options.limit < 1 || options.limit > MAX_PHOTO_PAGE_SIZE) throw new StudioOperationError('Kích thước trang không hợp lệ', 400, 'request.invalid')
   const after = options.cursor ? parseCursor(options.cursor) : null
   const onlySelected = options.filter === 'selected'
   const onlyPrevious = options.filter === 'previous'
