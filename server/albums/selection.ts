@@ -153,7 +153,7 @@ export async function listPhotoNotes(pool: ConnectionPool, access: AlbumAccess):
   })
 }
 
-export interface FinalizeAdjustments { include?: string[]; exclude?: string[] }
+export interface FinalizeAdjustments { include?: string[]; exclude?: string[]; expectedCount?: number; expectedVersion?: number }
 const MAX_ADJUSTED_PHOTOS = 10000
 
 function adjustmentIds(value: unknown): string[] {
@@ -175,12 +175,18 @@ export async function finalizeManagedSelection(pool: ConnectionPool, manager: Al
   return withManagedAlbum(pool, manager, albumId, 'selection.finalize', async (client, session) => {
     const album = await workingAlbum(client, albumId, true)
     if (album.status !== 'PUBLISHED') throw new StudioOperationError('Album không ở trạng thái có thể chốt', 409, 'selection.finalizeBlocked')
-    const customer = await client.query<{ photo_id: string }>(
-      `SELECT s.photo_id FROM selections s JOIN selection_lists l ON l.id = s.list_id
+    // One statement, so the version and the picks come from the same moment. Locking the list instead could
+    // deadlock with a client save, which holds the list while its insert waits on the locked album.
+    const customer = await client.query<{ version: number; photo_id: string | null }>(
+      `SELECT l.version, s.photo_id FROM selection_lists l LEFT JOIN selections s ON s.list_id = l.id
        WHERE l.round_id = $1 AND l.kind = 'shared'`, [album.round_id])
-    const chosen = new Set([...customer.rows.map(row => row.photo_id), ...include])
+    const chosen = new Set([...customer.rows.flatMap(row => row.photo_id ?? []), ...include])
     for (const id of exclude) chosen.delete(id)
     const selected = [...chosen]
+    // The studio confirmed a number of picks as they stood; if the client has changed them since, nothing may be
+    // frozen. The version catches a swap that leaves the number alone.
+    const moved = (expected: number | undefined, actual: number) => expected !== undefined && expected !== actual
+    if (moved(adjustments.expectedCount, selected.length) || moved(adjustments.expectedVersion, customer.rows[0]?.version ?? 0)) throw new StudioOperationError('Khách vừa đổi ảnh đã chọn', 409, 'selection.changed')
     if (!canFinalizeSelection(selectionLimit(album), selected.length)) throw new StudioOperationError('Số ảnh chưa đáp ứng giới hạn chốt', 409, 'selection.limitNotMet')
     const owned = await client.query<{ count: number }>(
       'SELECT count(*)::integer AS count FROM photos WHERE album_id = $1 AND id = ANY($2::uuid[])', [albumId, selected])
@@ -235,8 +241,8 @@ export async function reopenManagedSelection(pool: ConnectionPool, manager: Albu
   })
 }
 
-export interface SelectionResultItem { photoId: string; filename: string; notes: { text: string }[] }
-export interface SelectionResults { cycle: number; selectionVersionId: string; finalizedAt: string; versionNumber: number; total: number; notesCount: number; items: SelectionResultItem[]; nextCursor: string | null }
+export interface SelectionResultItem { photoId: string; filename: string; notes: { text: string }[]; sourceFileId: string; width: number | null; height: number | null }
+export interface SelectionResults { title: string; cycle: number; selectionVersionId: string; finalizedAt: string; versionNumber: number; total: number; notesCount: number; items: SelectionResultItem[]; nextCursor: string | null }
 export interface ResultPageOptions { limit?: number; cursor?: string; versionId?: string; search?: string; notesFilter?: 'all' | 'with' | 'without' }
 
 function parseResultCursor(value: string): { filename: string; id: string; versionId: string; search: string; notesFilter: string } {
@@ -259,8 +265,9 @@ export async function getManagedSelectionResults(pool: ConnectionPool, manager: 
   const search = page?.search ?? ''
   const notesFilter = page?.notesFilter ?? 'all'
   return withManagedAlbum(pool, manager, albumId, 'album.view', async client => {
-    const version = await client.query<{ id: string; version_number: number; cycle: number; finalized_at: Date; total: number; notes_count: number }>(
+    const version = await client.query<{ id: string; title: string; version_number: number; cycle: number; finalized_at: Date; total: number; notes_count: number }>(
       `SELECT v.id, v.version_number, v.cycle, v.finalized_at,
+        (SELECT a.title FROM albums a WHERE a.id = v.album_id) AS title,
         (SELECT count(*)::integer FROM selection_version_items i WHERE i.selection_version_id = v.id) AS total,
         (SELECT count(*)::integer FROM selection_version_items i WHERE i.selection_version_id = v.id AND jsonb_array_length(i.notes) > 0) AS notes_count
        FROM selection_versions v WHERE v.album_id = $1 AND ($2::uuid IS NULL OR v.id = $2::uuid)
@@ -268,19 +275,21 @@ export async function getManagedSelectionResults(pool: ConnectionPool, manager: 
     if (!version.rows[0]) throw new StudioOperationError('Album chưa được chốt', 404, 'selection.notFinalized')
     const versionId = version.rows[0].id
     if (after && (after.versionId !== versionId || after.search !== search || after.notesFilter !== notesFilter)) throw new StudioOperationError('Cursor kết quả không hợp lệ', 400, 'request.invalid')
-    const items = await client.query<{ photo_id: string; filename: string; notes: { text: string }[] }>(
-      `SELECT photo_id, filename, notes FROM selection_version_items
-       WHERE selection_version_id = $1 AND ($2::text IS NULL OR (filename, photo_id) > ($2::text, $3::uuid))
-       AND ($5 = '' OR position(lower($5) in lower(filename)) > 0)
-       AND ($6 = 'all' OR ($6 = 'with' AND jsonb_array_length(notes) > 0) OR ($6 = 'without' AND jsonb_array_length(notes) = 0))
-       ORDER BY filename, photo_id LIMIT $4`,
+    // What was finalized comes from the frozen items; `photos` only says which image to show for each.
+    const items = await client.query<{ photo_id: string; filename: string; notes: { text: string }[]; source_file_id: string; width: number | null; height: number | null }>(
+      `SELECT i.photo_id, i.filename, i.notes, p.source_file_id, p.width, p.height
+       FROM selection_version_items i JOIN photos p ON p.id = i.photo_id
+       WHERE i.selection_version_id = $1 AND ($2::text IS NULL OR (i.filename, i.photo_id) > ($2::text, $3::uuid))
+       AND ($5 = '' OR position(lower($5) in lower(i.filename)) > 0)
+       AND ($6 = 'all' OR ($6 = 'with' AND jsonb_array_length(i.notes) > 0) OR ($6 = 'without' AND jsonb_array_length(i.notes) = 0))
+       ORDER BY i.filename, i.photo_id LIMIT $4`,
       [versionId, after?.filename ?? null, after?.id ?? null, page?.limit ? page.limit + 1 : null, search, notesFilter])
     const hasMore = page?.limit ? items.rows.length > page.limit : false
     const rows = page?.limit ? items.rows.slice(0, page.limit) : items.rows
-    const mapped = rows.map(row => ({ photoId: row.photo_id, filename: row.filename, notes: row.notes.map(note => ({ text: note.text })) }))
+    const mapped = rows.map(row => ({ photoId: row.photo_id, filename: row.filename, notes: row.notes.map(note => ({ text: note.text })), sourceFileId: row.source_file_id, width: row.width, height: row.height }))
     const last = mapped.at(-1)
     return {
-      cycle: version.rows[0].cycle, selectionVersionId: versionId, finalizedAt: version.rows[0].finalized_at.toISOString(),
+      title: version.rows[0].title, cycle: version.rows[0].cycle, selectionVersionId: versionId, finalizedAt: version.rows[0].finalized_at.toISOString(),
       versionNumber: version.rows[0].version_number, total: version.rows[0].total, notesCount: version.rows[0].notes_count, items: mapped,
       nextCursor: hasMore && last ? Buffer.from(JSON.stringify({ filename: last.filename, id: last.photoId, versionId, search, notesFilter })).toString('base64url') : null,
     }

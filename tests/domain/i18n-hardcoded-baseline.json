@@ -1,11 +1,5 @@
 [
-  "app/components/album/AlbumResultRow.vue",
-  "app/components/album/AlbumResults.vue",
-  "app/components/album/AlbumResultsSelection.vue",
-  "app/components/album/AlbumResultsSummary.vue",
   "app/lib/analytics-model.ts",
-  "app/pages/guest/albums/[albumId]/results.vue",
-  "app/pages/studio/albums/[albumId]/results.vue",
   "server/albums/access.ts",
   "server/albums/album.ts",
   "server/albums/download-policy.ts",

@@ -11,7 +11,7 @@ export const ERROR_CODES = [
   'album.notPublished', 'album.publishBlocked', 'album.editLocked', 'album.deleteLocked', 'album.createLimited',
   'album.claimFailed',
   'link.invalid', 'link.adminRequired', 'link.adminInvalid',
-  'selection.closed', 'selection.notFinalized', 'selection.finalizeBlocked', 'selection.limitNotMet',
+  'selection.closed', 'selection.notFinalized', 'selection.finalizeBlocked', 'selection.limitNotMet', 'selection.changed',
   'selection.reopenBlocked', 'selection.joinRequired',
   'note.closed', 'note.photoNotSelected', 'note.invalid',
   'photo.notFound', 'photo.loadFailed',

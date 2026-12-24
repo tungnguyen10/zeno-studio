@@ -155,6 +155,14 @@
     "history": "Lịch sử chốt được lưu rõ ràng",
     "checking": "Đang kiểm tra đăng nhập"
   },
+  "finalize": {
+    "title": "Chốt album “{title}”?",
+    "selected": "Đã chọn {count} ảnh",
+    "selectedLimit": "Đã chọn {count} ảnh, giới hạn {limit}",
+    "warning": "Sau khi chốt, khách không đổi được lựa chọn, trừ khi bạn mở vòng chọn mới.",
+    "blocked": "Chưa chốt được: album yêu cầu {rule}.",
+    "cancel": "Hủy"
+  },
   "album": {
     "seoTitle": "Chi tiết album — Studio",
     "back": "Quay lại",
@@ -166,6 +174,8 @@
     "chosenUnit": "ảnh đã chọn",
     "inAlbumUnit": "ảnh trong album",
     "limit": "Giới hạn: {value}",
+    "limitMaximumShort": "{count}",
+    "limitMaximum": "tối đa {count} ảnh",
     "limitExact": "đúng {count} ảnh",
     "limitMinimum": "tối thiểu {count} ảnh",
     "limitRange": "{min}–{max} ảnh",
