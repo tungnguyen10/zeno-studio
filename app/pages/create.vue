@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { newAnalyticsAttemptId, trackAnalyticsEvent } from '~/lib/analytics-events'
-import { computed, nextTick, onMounted, ref, shallowRef, useId } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { AnalyticsIdentity } from '~~/shared/domain/analytics'
 import { photoCountBucket, normalizeAnalyticsError } from '~/lib/analytics-model'
@@ -12,6 +12,8 @@ const createPage = publicPage('/create')
 useSeoMeta({ title: createPage.title, description: createPage.description, ogTitle: createPage.title, ogDescription: createPage.description })
 const title = ref('')
 const folderUrl = ref('')
+// Added as the text arrives, so the browser's URL check passes however the form is submitted.
+watch(folderUrl, value => { if (/^drive\.google\.com\//i.test(value)) folderUrl.value = `https://${value}` })
 const expiresInDays = ref<15 | 30>(15)
 const { t } = useI18n()
 const durationOptions = computed(() => ([15, 30] as const).map(days => ({ value: days, label: t('create.form.days', { count: days }) })))
@@ -98,14 +100,17 @@ async function copyCustomerLink() {
           <div>
             <label :for="folderId" class="block text-sm font-semibold">{{ t('create.form.folderUrl') }}</label>
             <UiInput :id="folderId" v-model="folderUrl" required type="url" inputmode="url" name="folder-url" autocomplete="off" spellcheck="false" class="mt-1.5" placeholder="https://drive.google.com/drive/folders/…" :invalid="folderError" :aria-describedby="folderError ? folderErrorId : undefined" />
-            <div v-if="folderError" :id="folderErrorId" role="alert" class="mt-2 rounded-xl bg-danger-soft px-4 py-3 text-sm text-pretty text-danger">
-              <p class="font-semibold">{{ failureText(error) }}</p>
-              <template v-if="showSharingSteps">
-                <p v-if="errorCode === 'drive.empty'" class="mt-2 text-ink">{{ t('create.driveError.ifNotEmpty') }}</p>
-                <ol class="mt-2 list-decimal space-y-1 pl-5 text-ink">
-                  <li v-for="step in ['open', 'access', 'retry']" :key="step">{{ t(`create.driveError.${step}`) }}</li>
-                </ol>
-              </template>
+            <div v-if="folderError" :id="folderErrorId" role="alert" class="mt-2 flex gap-2.5 rounded-xl bg-danger-soft px-4 py-3 text-sm text-pretty text-danger">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5 shrink-0"><path d="M12 9v4M12 17h.01M12 3L2 20h20z" /></svg>
+              <div class="min-w-0">
+                <p class="font-semibold">{{ failureText(error) }}</p>
+                <template v-if="showSharingSteps">
+                  <p v-if="errorCode === 'drive.empty'" class="mt-2 text-ink">{{ t('create.driveError.ifNotEmpty') }}</p>
+                  <ol class="mt-2 list-decimal space-y-1 pl-5 text-ink">
+                    <li v-for="step in ['open', 'access', 'retry']" :key="step">{{ t(`create.driveError.${step}`) }}</li>
+                  </ol>
+                </template>
+              </div>
             </div>
           </div>
           <div class="grid items-start gap-3 min-[380px]:grid-cols-2">

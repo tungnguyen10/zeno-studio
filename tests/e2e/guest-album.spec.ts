@@ -365,6 +365,31 @@ for (const code of ['drive.busy', 'album.createLimited', undefined]) {
   })
 }
 
+for (const way of ['pasted', 'typed'] as const) {
+  test(`a ${way} folder link without a scheme gets https:// and Enter submits it`, async ({ page }) => {
+    const sent: unknown[] = []
+    await page.route('**/api/guest/albums', route => {
+      sent.push((route.request().postDataJSON() as { folderUrl: unknown }).folderUrl)
+      return route.fulfill({ json: { id: albumId, status: 'PUBLISHED', photoCount: 1, adminToken, customerToken } })
+    })
+    await page.goto('/create')
+    await expect(page.getByRole('button', { name: 'Tạo và xuất bản album' })).toBeEnabled()
+    await page.getByLabel('Tên album').fill('Album khách')
+    const link = 'drive.google.com/drive/u/1/folders/folder123'
+    // `fill` enters the text in one input event, as a paste does.
+    await (way === 'pasted' ? linkField(page).fill(link) : linkField(page).pressSequentially(link))
+    await expect(linkField(page)).toHaveValue(`https://${link}`)
+    await linkField(page).press('Enter')
+    await expect(page.getByRole('region', { name: 'Link album vừa tạo' })).toBeVisible()
+    expect(sent).toEqual([`https://${link}`])
+  })
+}
+
+test('the folder error carries a decorative warning icon', async ({ page }) => {
+  await failCreation(page, 'drive.linkInvalid')
+  await expect(page.getByRole('alert').locator('svg[aria-hidden="true"]')).toBeVisible()
+})
+
 test('Enter that confirms composed text does not submit the form', async ({ page }) => {
   let requests = 0
   await page.route('**/api/guest/albums', route => {
