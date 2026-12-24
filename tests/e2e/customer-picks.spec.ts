@@ -370,6 +370,45 @@ test('telling the studio shares only an editable message, and sends nothing to t
   expect(server.writes).toEqual([])
 })
 
+test('the finish sheet waits for the picks to be saved before it lets the count be sent', async ({ page }) => {
+  await stubSharing(page, 'ok')
+  const server = await mockAlbum(page, { chosen: [1, 3] })
+  await openPicks(page)
+  const release = server.holdSaves()
+  await remove(page, 1).click()
+  await tell(page).click()
+  const send = sheet(page).getByRole('button', { name: 'Chia sẻ lời nhắn' })
+  const copy = sheet(page).getByRole('button', { name: 'Sao chép lời nhắn' })
+  await expect(sheet(page).getByText('Đang lưu ảnh bạn chọn…')).toBeVisible()
+  await expect(send).toBeDisabled()
+  await expect(copy).toBeDisabled()
+  release()
+  await expect(send).toBeEnabled()
+  await expect(copy).toBeEnabled()
+  await expect(sheet(page).getByText('Đang lưu ảnh bạn chọn…')).toHaveCount(0)
+  await expect(sheet(page).getByRole('alert')).toHaveCount(0)
+  await expect(message(page)).toHaveValue(/ 1 ảnh /)
+  expect(server.selected.size).toBe(1)
+})
+
+test('a save that fails under the finish sheet is said there, with the count the server has', async ({ page }) => {
+  await stubSharing(page, 'ok')
+  const server = await mockAlbum(page, { chosen: [1, 3] })
+  await openPicks(page)
+  server.faults.save = 1
+  const release = server.holdSaves()
+  await remove(page, 1).click()
+  await tell(page).click()
+  await expect(sheet(page).getByRole('button', { name: 'Chia sẻ lời nhắn' })).toBeDisabled()
+  release()
+  await expect(sheet(page).getByRole('alert')).toHaveText(/\S/)
+  await expect(message(page)).toHaveValue(/ 2 ảnh /)
+  await expect(sheet(page).getByRole('button', { name: 'Chia sẻ lời nhắn' })).toBeEnabled()
+  // Longer than the toast lasts: the sheet keeps saying it.
+  await page.waitForTimeout(4500)
+  await expect(sheet(page).getByRole('alert')).toBeVisible()
+})
+
 test('without a share sheet the message is copied', async ({ page }) => {
   await stubSharing(page, 'missing')
   await mockAlbum(page, { chosen: [1] })

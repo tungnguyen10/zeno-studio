@@ -9,6 +9,9 @@ const props = defineProps<{
   unmet?: { kind: 'exact' | 'minimum'; count: number } | null
   /** The studio finalized while the sheet was open: the message stays, sending goes. */
   closed?: boolean
+  /** Picks still on their way to the server: the count is not yet what the studio sees. */
+  saving?: boolean
+  saveError?: string
 }>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
@@ -34,12 +37,16 @@ const text = computed({
   set: value => { edited.value = value },
 })
 
+const waiting = computed(() => !!props.saving && !props.closed)
+
 const canShare = ref(false)
 onMounted(() => { canShare.value = typeof navigator.share === 'function' })
 
 const feedback = ref<'' | 'messageOnlyCopied' | 'messageBlocked'>('')
 watch(text, () => { feedback.value = '' })
 const field = ref<{ $el: HTMLTextAreaElement }>()
+
+const statusLine = computed(() => waiting.value ? t('gallery.finish.saving') : feedback.value ? t(`share.feedback.${feedback.value}`) : '')
 
 async function copy() {
   feedback.value = ''
@@ -74,11 +81,12 @@ async function share() {
       <p class="text-sm leading-6 text-muted">{{ t('gallery.finish.body') }}</p>
       <p v-if="unmet" class="mt-3 rounded-xl border border-warn-line bg-warn-soft px-4 py-3 text-sm text-warn">{{ say(`gallery.finish.unmet.${unmet.kind}`, { count: unmet.count }) }}</p>
     </template>
+    <p v-if="saveError && !closed" role="alert" class="mt-3 text-sm font-semibold text-danger">{{ saveError }}</p>
     <UiTextarea ref="field" v-model="text" :aria-label="t('gallery.finish.label')" :lang="locale" :readonly="closed" spellcheck="false" autocomplete="off" rows="4" class="mt-3 min-h-24 field-sizing-content resize-y break-words text-base" />
     <div class="mt-3 flex flex-col gap-2">
-      <UiButton v-if="canShare && !closed" block @click="share">{{ t('gallery.finish.share') }}</UiButton>
-      <UiButton :variant="canShare && !closed ? 'secondary' : 'primary'" block @click="copy">{{ t('gallery.finish.copy') }}</UiButton>
+      <UiButton v-if="canShare && !closed" block :disabled="waiting" @click="share">{{ t('gallery.finish.share') }}</UiButton>
+      <UiButton :variant="canShare && !closed ? 'secondary' : 'primary'" block :disabled="waiting" @click="copy">{{ t('gallery.finish.copy') }}</UiButton>
     </div>
-    <p role="status" :class="feedback ? 'mt-2 text-sm' : 'sr-only'">{{ feedback ? t(`share.feedback.${feedback}`) : '' }}</p>
+    <p role="status" :class="statusLine ? ['mt-2 text-sm', waiting && 'text-muted'] : 'sr-only'">{{ statusLine }}</p>
   </UiModal>
 </template>

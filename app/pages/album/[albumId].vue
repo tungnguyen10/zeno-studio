@@ -62,7 +62,10 @@ const {
   completedParts, failedParts, transferMessage, prepareFiles, sharePrepared, downloadPart, cancelTransfer,
   singleSaving, singleMessage, sharePrompt, previewUrl, focusSingle, saveSingle, shareReadySingle, closePreview, singleStatus,
   photosMode, batches: saveBatches, batchState, saveBatch, retryBatch,
-} = useAlbumDownload(root, () => refreshAlbumState(), originals.getFile)
+} = useAlbumDownload(root, async () => {
+  await refreshAlbumState()
+  return overview.value?.download?.canSelected
+}, originals.getFile)
 const overview = ref<Overview | null>(null)
 const selectedIds = ref<string[]>([])
 const selectionVersion = ref(0)
@@ -157,6 +160,8 @@ const picksOpen = ref(false)
 const picksReady = ref(false)
 const picksCycle = ref(0)
 const finishOpen = ref(false)
+// The last save that did not take. Kept for the finish sheet, which the toast cannot be seen from.
+const saveFailure = shallowRef<Message | Failure | null>(null)
 let picksRun = 0
 // Picks already accounted for in the list on screen.
 let picksKnown: Set<string> | null = null
@@ -344,6 +349,11 @@ const unmetLimit = computed(() => {
   const minimum = settings.limitKind === 'minimum' ? settings.limitMin ?? settings.limitMax : settings.limitKind === 'range' ? settings.limitMin : null
   return minimum !== null && count < minimum ? { kind: 'minimum' as const, count: minimum } : null
 })
+function openFinish() {
+  // A failure from before is already behind the count on screen; one still on its way is not.
+  if (!pendingSelections.value) saveFailure.value = null
+  finishOpen.value = true
+}
 function pickSrc(photo: Photo) {
   return thumbnailState.value[photo.id] === 'failed' ? null : thumbnailSrc(photo, 'masonry')
 }
@@ -528,13 +538,14 @@ function toggle(photo: Photo) {
   if (!wanted) limitHit.value = false
   poppedId.value = wanted && !overLimit ? photo.id : null
   if (noteFirst) heldHearts.add(photo.id)
+  if (!pendingSelections.value) saveFailure.value = null
   pendingSelections.value++
   queuedToggles.set(photo.id, (queuedToggles.get(photo.id) ?? 0) + 1)
   const job: Promise<void> = selectionQueue.then(async () => {
     // Another open photo means this note was already saved on the way there.
     if (noteFirst && noteDraft.photoId.value === photo.id && !await noteDraft.flush()) {
       if (overview.value?.currentCycle === cycle) setSelected(photo.id, true)
-      status.value = UNSELECT_BLOCKED
+      status.value = saveFailure.value = UNSELECT_BLOCKED
       return
     }
     await saveSelection(photo.id, wanted, cycle)
@@ -594,12 +605,14 @@ async function saveSelection(photoId: string, wanted: boolean, queuedCycle: numb
     }
     trackAnalyticsEvent({ name: 'guest_selection_save_rejected', ...context, cycle: result.cycle, attempt_id, outcome: result.status })
     if (overview.value?.currentCycle !== result.cycle) return
-    if (result.status === 'limit_reached') explainLimit()
-    else status.value = CHANGED_ELSEWHERE
+    if (result.status === 'limit_reached') {
+      saveFailure.value = limitMessage.value
+      explainLimit()
+    } else status.value = saveFailure.value = CHANGED_ELSEWHERE
   } catch (cause) {
     trackAnalyticsEvent({ name: 'guest_selection_save_failed', ...context, attempt_id, ...normalizeAnalyticsError(cause) })
     if (overview.value?.currentCycle !== queuedCycle) return
-    status.value = { cause, action: 'save' }
+    status.value = saveFailure.value = { cause, action: 'save' }
   }
   selectionLoaded.value = false
   try { await loadSelection() }
@@ -1180,8 +1193,8 @@ onBeforeUnmount(() => {
       <button v-if="downloadBasket.size" type="button" class="focus-ring pointer-events-auto min-h-11 rounded-full border border-brand bg-white px-5 text-sm font-semibold text-brand shadow-lg tabular-nums" @click="openBasket">{{ say('gallery.island.basket', { count: downloadBasket.size }) }}</button>
       <SelectionDock v-if="dockVisible" :count="selectedIds.length" :max="maxSelected" :limit-text="messageText(limitMessage)" :covers="covers" :full="limitHit" :can-review="!!overview.joined" @review="showPicks" />
     </div>
-    <PicksList v-if="picksOpen && overview" :inert="!!focusPhoto" :items="picks.items.value" :removed="removedPicks" :notes="noteBodies" :count-text="picksCount" :editable="!picksExpired" :can-select="canSelect" :ready="picksReady && picks.started.value || !!picks.error.value" :has-more="picks.hasMore.value" :loading="picks.loading.value" :error-text="failureText(picks.error.value)" :notes-failed="notesFailed" :status="focusPhoto ? '' : statusText" :can-finish="!picksExpired && selectedIds.length > 0" :src="pickSrc" @open="openPhoto" @note="editPickNote" @remove="toggle" @undo="toggle" @back="closePicks" @finish="finishOpen = true" @end="picks.loadMore" @retry="picks.loadMore" @retry-notes="loadNotes" @thumb-error="handleThumbnailError" />
-    <FinishSheet v-if="finishOpen && overview" :title="overview.title" :count="selectedIds.length" :unmet="unmetLimit" :closed="picksExpired" @close="finishOpen = false" />
+    <PicksList v-if="picksOpen && overview" :inert="!!focusPhoto" :items="picks.items.value" :removed="removedPicks" :notes="noteBodies" :count-text="picksCount" :editable="!picksExpired" :can-select="canSelect" :ready="picksReady && picks.started.value || !!picks.error.value" :has-more="picks.hasMore.value" :loading="picks.loading.value" :error-text="failureText(picks.error.value)" :notes-failed="notesFailed" :status="focusPhoto ? '' : statusText" :can-finish="!picksExpired && selectedIds.length > 0" :src="pickSrc" @open="openPhoto" @note="editPickNote" @remove="toggle" @undo="toggle" @back="closePicks" @finish="openFinish" @end="picks.loadMore" @retry="picks.loadMore" @retry-notes="loadNotes" @thumb-error="handleThumbnailError" />
+    <FinishSheet v-if="finishOpen && overview" :title="overview.title" :count="selectedIds.length" :unmet="unmetLimit" :closed="picksExpired" :saving="pendingSelections > 0 || !selectionLoaded" :save-error="messageText(saveFailure)" @close="finishOpen = false" />
     <div v-if="focusPhoto" class="fixed inset-0 z-30 flex flex-col overscroll-contain bg-night text-white sm:flex-row" role="dialog" aria-modal="true" :aria-label="focusPhoto.filename">
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
         <div class="grid grid-cols-[5.5rem_minmax(0,1fr)_5.5rem] items-center px-2 pt-[max(.5rem,env(safe-area-inset-top))] pb-1">

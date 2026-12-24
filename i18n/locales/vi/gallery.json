@@ -252,6 +252,7 @@
     "unmet": {
       "exact": "Studio cần đúng {count} ảnh.",
       "minimum": "Studio cần ít nhất {count} ảnh."
-    }
+    },
+    "saving": "Đang lưu ảnh bạn chọn…"
   }
 }
