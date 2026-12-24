@@ -299,11 +299,6 @@ test.describe('homepage hero layout', () => {
     })
   }
 
-  test('keeps the workflow and the four questions under the hero', async ({ page }) => {
-    await page.goto('/')
-    await expect(page.locator('#how-it-works li')).toHaveCount(4)
-    await expect(page.locator('#faq summary')).toHaveCount(4)
-  })
 })
 
 test('a tap stops a scroll the sample customer had started', async ({ page }) => {
@@ -382,4 +377,157 @@ test('a blocked copy during the tour holds it, so the selected filenames stay pu
   await expect(demo(page).getByRole('textbox')).toHaveValue(START)
   await demo(page).getByRole('button', { name: 'Phát tiếp demo' }).click()
   await tourUntil(page, dock(page), 'Đã báo studio')
+})
+
+const story = (page: Page) => page.getByRole('region', { name: 'Zeno hoạt động thế nào' })
+const SCENES = [
+  ['Dò ảnh qua tin nhắn', 'Khách tả từng tấm, bạn đoán từng tấm. Đây là chỗ mất thời gian nhất.'],
+  ['Gửi một đường link', 'Dán link thư mục Drive, Zeno tạo album và soạn sẵn tin nhắn để bạn gửi.'],
+  ['Khách thả tim và ghi chú', 'Mở link là chọn được trên điện thoại, không cần tài khoản hay cài app.'],
+  ['Bạn có danh sách rõ ràng', 'Đúng tên file, kèm điều khách muốn chỉnh. Chốt xong là bắt tay vào làm.'],
+  ['Chép đúng file RAW', 'Zeno tìm file trên máy bạn và chép sang thư mục mới. Cần Chrome hoặc Edge trên máy tính.'],
+] as const
+const step = (page: Page, index: number) => story(page).getByRole('button', { name: `Bước ${index + 1}: ${SCENES[index]![0]}` })
+const current = (page: Page) => story(page).locator('button[aria-current="step"]')
+const storyRows = (page: Page) => page.getByTestId('story-row')
+
+/** Puts the story on screen; its observer reports on a rendered frame, which the page's clock holds too. */
+async function watchStory(page: Page) {
+  await story(page).getByTestId('story-stage').scrollIntoViewIfNeeded()
+  await page.clock.runFor(100)
+}
+
+test.describe('homepage story', () => {
+  test('tells the five scenes in order, four seconds each, only while it is visible', async ({ page }) => {
+    await page.clock.install()
+    await open(page)
+    await expect(story(page).getByRole('heading', { level: 3 })).toHaveText(SCENES.map(scene => scene[0]))
+    // Off screen nothing advances.
+    await page.clock.runFor(20_000)
+    await expect(current(page)).toHaveAccessibleName(`Bước 1: ${SCENES[0][0]}`)
+    await watchStory(page)
+    for (const index of [1, 2, 3, 4, 0]) {
+      await page.clock.runFor(4000)
+      await expect(current(page)).toHaveAccessibleName(`Bước ${index + 1}: ${SCENES[index]![0]}`)
+    }
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.clock.runFor(100)
+    const held = await current(page).getAttribute('aria-label')
+    await page.clock.runFor(20_000)
+    await expect(current(page)).toHaveAccessibleName(held!)
+  })
+
+  test('stops on the scene the visitor chooses, and pauses and plays', async ({ page }) => {
+    await page.clock.install()
+    await open(page)
+    await watchStory(page)
+    await step(page, 2).click()
+    await expect(current(page)).toHaveAccessibleName(`Bước 3: ${SCENES[2][0]}`)
+    await page.clock.runFor(20_000)
+    await expect(current(page)).toHaveAccessibleName(`Bước 3: ${SCENES[2][0]}`)
+    await story(page).getByRole('button', { name: 'Phát minh họa' }).click()
+    await page.clock.runFor(4100)
+    await expect(current(page)).toHaveAccessibleName(`Bước 4: ${SCENES[3][0]}`)
+    await story(page).getByRole('button', { name: 'Tạm dừng minh họa' }).click()
+    await page.clock.runFor(20_000)
+    await expect(current(page)).toHaveAccessibleName(`Bước 4: ${SCENES[3][0]}`)
+  })
+
+  test('follows the three photos the visitor chose, down to their RAW names', async ({ page }) => {
+    await page.clock.install()
+    await open(page)
+    const names = storyRows(page).locator('strong')
+    await expect(names).toHaveText([START, 'DSC_0421.jpg', 'DSC_0427.jpg'])
+    await expect(story(page).getByText('Đây là những ảnh bạn vừa thả tim.')).toHaveCount(0)
+    for (const number of ['0430', '0436', '0448']) await heart(page, number).click()
+    await expect(names).toHaveText(['DSC_0430.jpg', 'DSC_0436.jpg', 'DSC_0448.jpg'])
+    await expect(storyRows(page).locator('[data-note]')).toHaveText(['Cắt gần hơn', 'Không ghi chú', 'Mịn da giúp mình'])
+    await expect(story(page).getByText('Đây là những ảnh bạn vừa thả tim.')).toBeVisible()
+    await watchStory(page)
+    await step(page, 3).click()
+    await expect(story(page).getByTestId('story-list-title')).toHaveText('Cần chỉnh 3 ảnh')
+    await step(page, 4).click()
+    await expect(story(page).getByTestId('story-list-title')).toHaveText('Thư mục “Ảnh cần chỉnh”')
+    await expect(names).toHaveText(['DSC_0430.NEF', 'DSC_0436.NEF', 'DSC_0448.NEF'])
+  })
+
+  test('rests on the list of scene four with the hearts already shown when motion is reduced', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.clock.install()
+    await open(page)
+    await watchStory(page)
+    await page.clock.runFor(20_000)
+    await expect(current(page)).toHaveAccessibleName(`Bước 4: ${SCENES[3][0]}`)
+    await expect(story(page).getByRole('button', { name: 'Phát minh họa' })).toBeVisible()
+    // The tour's result: bride, rocks, bouquet, veil, rings; the strip holds the first of these.
+    await expect(page.getByTestId('strip-heart').and(page.locator('[data-on="true"]'))).toHaveCount(3)
+    await expect.poll(() => page.evaluate(() => document.getAnimations().map(animation => `${animation.constructor.name} ${(animation as CSSTransition).transitionProperty ?? ''} ${((animation.effect as KeyframeEffect).target as Element).className}`))).toEqual([])
+  })
+
+  test('shows hearts on the chosen photos of the closing strip once it is seen', async ({ page }) => {
+    await page.clock.install()
+    await open(page)
+    await heart(page, '0415').click()
+    const shown = page.getByTestId('strip-heart').and(page.locator('[data-on="true"]'))
+    await expect(shown).toHaveCount(0)
+    await page.getByRole('heading', { name: 'Gửi album đầu tiên hôm nay' }).scrollIntoViewIfNeeded()
+    await expect.poll(async () => { await page.clock.runFor(100); return shown.count() }).toBeGreaterThan(0)
+  })
+
+  for (const width of [390, 1440]) {
+    test(`can be read in full without JavaScript at ${width}px`, async ({ browser }) => {
+      const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width, height: 844 } })
+      const page = await context.newPage()
+      await page.goto('/')
+      for (const [title, body] of SCENES) {
+        await expect(story(page).getByRole('heading', { name: title })).toBeVisible()
+        await expect(story(page).getByText(body)).toBeVisible()
+        await expect(story(page).getByText(body)).toHaveCSS('opacity', '1')
+        expect(await story(page).getByText(body).evaluate(element => getComputedStyle(element.parentElement!).opacity)).toBe('1')
+      }
+      await context.close()
+    })
+  }
+
+  test('keeps all five descriptions for a screen reader on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.clock.install()
+    await open(page)
+    const tree = await story(page).ariaSnapshot()
+    for (const [title, body] of SCENES) {
+      expect(tree).toContain(title)
+      expect(tree).toContain(body)
+    }
+    // Only the current one is on screen.
+    await expect(story(page).getByText(SCENES[0][1]).locator('..')).toHaveCSS('opacity', '1')
+    await expect(story(page).getByText(SCENES[1][1]).locator('..')).toHaveCSS('opacity', '0')
+  })
+})
+
+test.describe('homepage lower sections', () => {
+  test('offer two ways to start, the questions and a last call to create', async ({ page }) => {
+    await open(page)
+    const start = page.getByRole('region', { name: 'Bắt đầu theo cách hợp với bạn' })
+    await expect(start.getByRole('link', { name: 'Tạo album' })).toHaveAttribute('href', '/create')
+    await expect(start.getByRole('link', { name: 'Đăng nhập studio' })).toHaveAttribute('href', '/studio')
+    await expect(page.locator('#faq summary')).toHaveCount(4)
+    await expect(page.getByRole('region', { name: 'Gửi album đầu tiên hôm nay' }).getByRole('link', { name: 'Tạo album' })).toHaveAttribute('href', '/create')
+    await expect(story(page).getByRole('link', { name: 'Chỉ cần lọc file? Mở công cụ lọc file' })).toHaveAttribute('href', '/tools/file-filter')
+    await expect(page.locator('#how-it-works')).toHaveCount(1)
+    const order = await page.locator('main h2').allTextContents()
+    expect(order).toEqual(['Studio nhận được', 'Theo chân ba tấm ảnh khách chọn', 'Bắt đầu theo cách hợp với bạn', 'Câu hỏi thường gặp', 'Gửi album đầu tiên hôm nay'])
+  })
+
+  test('keeps the box of a sample photo that fails to load', async ({ page }) => {
+    await page.route('**/images/demo/zeno-0003.webp', route => route.abort())
+    await page.clock.install()
+    await open(page)
+    await watchStory(page)
+    for (const locator of [demo(page).locator('[data-tile="confetti"]'), page.locator('[data-strip="confetti"]')]) {
+      const box = (await locator.boundingBox())!
+      expect(box.height).toBeGreaterThan(100)
+      expect(box.width).toBeGreaterThan(50)
+      expect(await locator.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
+    }
+  })
 })

@@ -27,38 +27,3 @@ export const DEMO_PHOTOS: readonly DemoPhoto[] = [
   sample('rings', '0451', 'demo/zeno-0005.webp', 240, 300, true),
   sample('palms', '0457', 'demo/zeno-0012.webp', 200, 300),
 ]
-
-// The rest of this file serves the old demo components; it goes with them.
-export interface OldDemoPhoto {
-  id: string
-  filename: string
-  width: number
-  height: number
-  src: string
-}
-
-const DIMENSIONS: Array<[number, number]> = [
-  [240, 300], [300, 200], [240, 300], [240, 300], [240, 300], [240, 300],
-  [240, 300], [300, 169], [300, 169], [300, 194], [300, 200], [200, 300],
-  [300, 200], [300, 201], [300, 200], [300, 200], [200, 300], [200, 300],
-  [200, 300], [300, 200], [240, 300], [240, 300], [240, 300], [200, 300],
-]
-
-export const OLD_DEMO_PHOTOS: readonly OldDemoPhoto[] = DIMENSIONS.map(([width, height], index) => {
-  const id = String(index + 1).padStart(4, '0')
-  return { id, filename: `ZENO_${id}.jpg`, width, height, src: `/images/demo/zeno-${id}.webp` }
-})
-
-export const DEMO_ALBUM = {
-  title: 'Bộ ảnh mẫu',
-  expiresLabel: '30/11/2026',
-} as const
-
-export function demoSubtitle(total: number): string {
-  return `${total} ảnh · Hạn ${DEMO_ALBUM.expiresLabel}`
-}
-
-/** Name of a photo inside the sample ZIP: the bundled bytes are WebP, so the extension says so. */
-export function demoZipEntryName(photo: OldDemoPhoto): string {
-  return photo.filename.replace(/\.[^.]+$/, '.webp')
-}

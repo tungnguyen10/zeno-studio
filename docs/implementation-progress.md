@@ -54,7 +54,7 @@ Chưa deploy bản này, chưa thay đổi cấu hình GA4/Vercel và chưa có 
 
 ## Homepage V4 và demo chọn ảnh — triển khai 23/11/2026
 
-Theo [đặc tả homepage V4](./homepage-v4-spec.md). Đã có trên branch `feat/homepage-v4`, chưa deploy.
+Theo [đặc tả homepage V4](./homepage-v4-spec.md). **Đã được thay** bằng trang chủ của V2 PR 3 (mục “Trang chủ” bên dưới): demo autoplay, chuyển layout và ZIP mẫu không còn. Phần dưới đây là ghi nhận tại thời điểm 23/11.
 
 - **Hero và quy trình:** copy V4, một CTA chính `/create`, header "Trải nghiệm chọn ảnh" + "Đăng nhập" (`/studio`), container 48/32/24/16px theo breakpoint 1100/760/350, headline dùng container units. Bốn bước quy trình dùng chung `WORKFLOW_STEPS` (JSON-LD và `llms.txt` theo nội dung mới). Phần "Dành cho ai", FAQ và CTA cuối trang giữ nguyên.
 - **Demo:** dựng bằng DOM thay cho Canvas của prototype (theo mục 7.2), dùng lại `BrandLogo`, `GalleryLayoutSwitch`, `PhotoTile`, `SelectionIsland` và `gallery-layout.ts`. Màn hình được layout ở 390×720 rồi scale vào khung tối đa 350px. Autoplay và chế độ tự chọn dùng chung reducer `app/lib/homepage-demo/selection.ts`; storyboard 18 giây chỉ điều phối action và cuộn, tọa độ cuộn/chạm tính từ card thật. Một vòng `requestAnimationFrame`, dừng khi tab ẩn hoặc khung hiện dưới 65%; reduced motion hiện ảnh tĩnh ở mốc 15,9 s.
@@ -69,7 +69,7 @@ Kiểm chứng tại máy: Vitest 62 file/330 test, `npm run typecheck`, `npm ru
 Theo [đặc tả V2](./superpowers/specs/2026-12-23-v2-i18n-ui-design.md) và [plan](./superpowers/plans/2026-12-23-i18n-foundation.md). Đã có trên branch `feat/i18n-foundation`, chưa deploy; chưa đặt `NUXT_PUBLIC_LOCALES` trên Vercel.
 
 - **Đã chạy được:** quy tắc chọn ngôn ngữ, từ điển en/vi/ja, đường dẫn `/vi` và `/ja` cho `/`, `/create`, `/tools/file-filter`, bộ chọn và gợi ý ngôn ngữ, cookie studio/khách, `hreflang` và sitemap, định dạng ngày/số theo ngôn ngữ. Không đặt biến thì chạy `vi`.
-- **Chưa dịch:** nội dung trang, tiêu đề/mô tả trang, lỗi API, `llms.txt` và gallery khách. Ở chế độ `en,vi,ja` mới dịch header, footer, bộ chọn và gợi ý; phần còn lại vẫn là tiếng Việt. Tiếng Nhật chưa có người duyệt.
+- **Chưa dịch (tại PR 1):** nội dung trang, tiêu đề/mô tả trang, lỗi API, `llms.txt` và gallery khách. Ở PR 1 mới dịch header, footer, bộ chọn và gợi ý; trang chủ được dịch ở PR 3. Tiếng Nhật chưa có người duyệt.
 
 Kiểm chứng tại máy ngày 24/12: `npm ci`, `npm run typecheck`, `npm run build` đạt; Vitest 70 file/418 test đạt; E2E Chromium 216 đạt, 51 bỏ qua; `test:e2e:i18n` Chromium 36/36; `test:e2e:analytics` 51 đạt, 1 bỏ qua. Build `node-server` chạy với biến không đặt, `en,vi,ja` và `en,vi` trả đúng `lang`, chuyển hướng và 404.
 
@@ -87,3 +87,14 @@ Theo [plan](./superpowers/plans/2026-12-24-create-and-share.md), Task 2–3, tr�
 - **Chưa làm:** dùng `ShareMessage` ở Studio (PR 5). Bảng chia sẻ hệ thống chưa thử trên thiết bị thật; tiếng Nhật chưa có người duyệt.
 
 Kiểm chứng tại máy ngày 24/12: `npm run typecheck`, `npm run build` đạt; Vitest 74 file/493 test; E2E Chromium 241 đạt, 51 bỏ qua; `test:e2e:i18n` Chromium và WebKit 186/186; `test:e2e:analytics` 51 đạt, 1 bỏ qua; `album-link` và `guest-album` trên WebKit 38/38. Chưa chạy `mobile-chrome`, phần E2E còn lại trên WebKit và các bài live Neon/Drive.
+
+## Trang chủ (V2, PR 3) — 24/12/2026
+
+Theo [plan](./superpowers/plans/2026-12-24-create-and-share.md), Task 4–6, và khung `Home`/`HomePhone` đã duyệt, trên branch `feat/v2-create-share`, chưa deploy.
+
+- **Đã chạy được (en/vi/ja, kể cả tiêu đề, mô tả, JSON-LD và `llms.txt`):** hero có ô dán link Drive và album mẫu chọn thử; phần kể chuyện năm cảnh theo ba tấm khách vừa chọn (4 giây mỗi cảnh, chỉ chạy khi đang hiển thị, dừng/phát/chọn cảnh; giảm chuyển động thì đứng ở cảnh bốn; không có JavaScript thì là danh sách năm bước); hai cách bắt đầu; FAQ; dải ảnh có tim và nút tạo album. Link dán ở trang chủ chỉ giữ trong bộ nhớ trang.
+- **Đã bỏ:** demo autoplay V4, chuyển layout, ZIP mẫu, các mục “Quy trình” và “Dành cho ai”.
+- **Cũng sửa:** lời nhắn gửi khách ở Studio theo ngôn ngữ giao diện đang dùng.
+- **Chưa làm:** tiếng Nhật và tiếng Anh cần người đọc thành thạo duyệt; chưa thử thiết bị thật, Safari thật và trình đọc màn hình.
+
+Kiểm chứng tại máy ngày 24/12: `npm run typecheck`, `npm run build` đạt; Vitest 79 file/514 test (hai bài domain từng quá giờ khi máy tải cao, chạy lại đạt); E2E Chromium 302 đạt, 51 bỏ qua; `test:e2e:i18n` Chromium và WebKit 250/250; `test:e2e:analytics` 51 đạt, 1 bỏ qua; `drive-link` và `guest-album` trên WebKit 31/31, `homepage-demo` trên WebKit đạt. Chưa chạy `mobile-chrome`, phần E2E còn lại trên WebKit và các bài live Neon/Drive. So với `origin/main` (viewport 1440, JS gzip): JavaScript trang chủ 224.248 → 215.952 byte sau khi cuộn hết trang; ảnh 171.534 → 263.498 byte (hai ảnh hero cỡ lớn), số file ảnh 24 → 10.

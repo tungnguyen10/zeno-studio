@@ -34,7 +34,8 @@ async function openBeforeHydration(page: Page, path: string) {
   let release!: () => void
   const gate = new Promise<void>((resolve) => { release = resolve })
   await page.route(url => url.pathname.startsWith('/_nuxt/'), async (route) => {
-    await gate
+    // Styles go through: WebKit shows nothing while one is pending.
+    if (route.request().resourceType() === 'script') await gate
     await route.continue()
   })
   await page.goto(path, { waitUntil: 'commit' })
@@ -55,7 +56,7 @@ test('keeps what was typed on /create before the page became interactive', async
 
 test('keeps what was typed on the homepage before the page became interactive', async ({ page }) => {
   const release = await openBeforeHydration(page, '/')
-  const field = page.getByRole('textbox', { name: 'Link thư mục Google Drive' })
+  const field = page.locator('input[type="url"]')
   await field.fill(LINK)
   release()
   await expect(page.getByRole('button', { name: 'Tạo album', exact: true }).first()).toBeEnabled()
