@@ -146,10 +146,12 @@ test('shows no counts for an expired guest album, whose choices the guest can no
   await page.route(`**/api/guest/albums/${albumId}/photos?*`, route => json(route, { items: photos, nextCursor: null, total: 6, selectedCount: 0 }))
   await page.route('https://drive.google.com/thumbnail**', route => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg }))
   await page.goto(`/guest/albums/${albumId}`)
-  await expect(summary(page)).toContainText('Hết hạn')
+  // Said once, with its date, not as a status and then again below it.
+  await expect(summary(page).getByText(/Hết hạn/)).toHaveText([/^Hết hạn \d/])
   await expect(summary(page)).not.toContainText('ảnh đã chọn')
+  // A tab that could only be empty would say the client chose nothing.
+  await expect(tabs(page)).toHaveText(['Tất cả'])
   await expect(summary(page).getByText('0', { exact: true })).toHaveCount(0)
-  await expect(tabs(page)).toHaveText(['Khách đã chọn', 'Có ghi chú', 'Tất cả'])
 })
 
 test('keeps a note clear of the file name under it', async ({ page }) => {

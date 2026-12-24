@@ -58,7 +58,8 @@ const filterTabs = computed(() => {
     { id: 'all', label: t('studio.album.tabAll'), count: w.photoCount },
   ]
   if (w.hasResults) tabs.push({ id: 'previous', label: t(currentStatus.value === 'PUBLISHED' ? 'studio.album.tabPreviousSet' : 'studio.album.tabFinalSet'), count: w.previousCount })
-  return countsHidden.value ? tabs.map(({ id, label }) => ({ id, label })) : tabs
+  // Where counts are hidden the picks and notes tabs could only be empty, as if the client had chosen nothing.
+  return countsHidden.value ? tabs.filter(tab => tab.id !== 'selected' && tab.id !== 'noted').map(({ id, label }) => ({ id, label })) : tabs
 })
 const expiresLabel = computed(() => workspace.value ? format.date(workspace.value.expiresAt) : '')
 // The expiry job deletes album data 30 days after the customer link expires (db/migrations/004_expiry.sql).
@@ -271,7 +272,8 @@ defineExpose({ reload: load })
           <aside aria-labelledby="album-title" class="space-y-5 lg:w-[340px] lg:flex-none lg:[@media(min-height:720px)]:sticky lg:[@media(min-height:720px)]:top-24">
             <div>
               <h1 id="album-title" class="break-words text-3xl font-bold leading-tight tracking-tight text-balance">{{ workspace.title }}</h1>
-              <p class="mt-1.5 text-[15px]" :class="currentStatus === 'EXPIRED' ? 'font-semibold text-danger' : 'text-muted'">{{ statusLabel }}</p>
+              <!-- An expired album says so once, with its date, below. -->
+              <p v-if="currentStatus !== 'EXPIRED'" class="mt-1.5 text-[15px] text-muted">{{ statusLabel }}</p>
             </div>
             <p v-if="!countsHidden" class="leading-tight">
               <span class="mr-1 text-[44px] font-bold tracking-tight tabular-nums lg:text-[56px]">{{ headline.count }}</span> <span class="text-[17px] font-semibold">{{ headline.unit }}</span>
