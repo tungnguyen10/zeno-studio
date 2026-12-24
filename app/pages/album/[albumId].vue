@@ -19,7 +19,7 @@ import DownloadSheet from '~/components/album/DownloadSheet.vue'
 import PhotoNotePanel from '~/components/album/PhotoNotePanel.vue'
 import InAppBrowserNotice from '~/components/album/InAppBrowserNotice.vue'
 import { buildAndroidIntentUrl, detectInAppBrowser, type InAppBrowser } from '~/lib/in-app-browser'
-import { useAlbumDownload } from '~/composables/useAlbumDownload'
+import { useAlbumDownload, type DownloadMode } from '~/composables/useAlbumDownload'
 import { useOriginalCache } from '~/composables/useOriginalCache'
 import { KeyedError, type Failure } from '~/lib/error-code'
 import type { Message } from '~/composables/useMessageText'
@@ -78,7 +78,9 @@ const layout = useGalleryLayout('zeno-gallery-layout', 'auto')
 // Photos of this participant known to carry a note; the server shows one only while its photo is chosen.
 const notedIds = ref(new Set<string>())
 // Size of the studio's final set, as last answered; the overview counts it only when downloads are allowed.
-const finalSetSize = ref(0)
+const finalSetSize = ref<number | null>(null)
+// The download sheet falls back to basket mode by itself; this is set only when the customer asked for it.
+const basketChosen = ref(false)
 const paged = usePagedPhotos<Photo>(async (params) => {
   const page = await $fetch<PhotoPageResponse<Photo>>(`${root}/photos`, { query: { limit: params.limit, filter: params.filter, ...(params.cursor ? { cursor: params.cursor } : {}) } })
   if (params.filter === 'final') finalSetSize.value = page.selectedCount
@@ -182,7 +184,8 @@ function explainLimit() {
 // A finalized album opens on the studio's final set; the rest of the album stays one tab away.
 const finalView = computed(() => !!overview.value?.joined && overview.value.status !== 'PUBLISHED')
 const pickingOthers = computed(() => downloadMode.value === 'basket' && canBasket.value)
-const finalCount = computed(() => finalView.value ? overview.value?.download?.selectedCount || finalSetSize.value : 0)
+// `null` until it is known: with downloads off only the final set itself can say how many photos it has.
+const finalCount = computed(() => finalView.value ? overview.value?.download?.selectedCount || finalSetSize.value : null)
 // A7 puts the download of the final set under its heading; the header button stands in for every other case.
 const finalDownload = computed(() => finalView.value && filter.value === 'final' && canBasket.value && !!overview.value?.download?.selectedCount && !pickingOthers.value)
 const headerDownload = computed(() => !finalDownload.value && !!(overview.value?.download?.canSelected || overview.value?.download?.canAll))
@@ -227,12 +230,14 @@ function showAll() {
 }
 function showFinalSet() {
   scrollToWall()
-  if (pickingOthers.value) setDownloadMode('selected')
+  if (pickingOthers.value) chooseDownloadMode('selected')
   showTab('final')
 }
+// Picking other photos to download is something the customer asked for, or has ticked photos in.
+const pickingWanted = () => pickingOthers.value && (basketChosen.value || downloadBasket.value.size > 0)
 // The tab a wall starts on, when the album is opened and each time its round changes.
 function startTab(): PhotoFilter {
-  return finalView.value && !pickingOthers.value ? 'final' : 'all'
+  return finalView.value && !pickingWanted() ? 'final' : 'all'
 }
 
 async function loadNotes() {
@@ -268,8 +273,10 @@ async function refreshAlbumState() {
   overview.value = next
   if (changed) {
     if (newRound) {
+      // A basket mode nobody asked for must not hide the final set behind the whole album.
+      if (finalView.value && pickingOthers.value && !pickingWanted()) setDownloadMode('selected')
       requestedTab = startTab()
-      finalSetSize.value = 0
+      finalSetSize.value = null
     }
     notedIds.value = new Set()
     selectionSeen.value = false
@@ -349,10 +356,9 @@ async function retryJoin() {
   error.value = null
   try {
     await joinAlbum()
-    if (!paged.items.value.length) {
-      requestedTab = startTab()
-      await loadPhotos()
-    }
+    // Joining is what reveals a finalized album, so the tab is decided again.
+    requestedTab = startTab()
+    if (!paged.items.value.length || paged.filter.value !== requestedTab) await loadPhotos()
     selectionLoaded.value = false
     await loadSelection()
     void loadNotes()
@@ -400,6 +406,16 @@ function showDownloadSheet() {
   if (downloadMode.value === 'selected' && !downloadSelectedCount.value) setDownloadMode('basket')
   openDownloadSheet()
   if (downloadMode.value === 'selected' && !downloadPlan.value) void prepareCurrentDownload()
+}
+
+function chooseDownloadMode(next: DownloadMode) {
+  basketChosen.value = next === 'basket'
+  setDownloadMode(next)
+}
+
+function openBasket() {
+  chooseDownloadMode('basket')
+  openDownloadSheet()
 }
 
 function downloadFinalSet() {
@@ -869,7 +885,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="sticky top-0 z-10 mb-1 flex items-center justify-between gap-2 bg-canvas pl-4 pr-2 sm:pl-8 sm:pr-6">
             <div role="group" :aria-label="t('gallery.tabs.label')" class="flex min-w-0 gap-4 min-[360px]:gap-[1.375rem]">
-              <button v-if="finalView" type="button" class="focus-ring min-h-[2.875rem] border-b-[3px] text-[0.9375rem] leading-tight tabular-nums" :class="filter === 'final' ? 'border-brand font-bold' : 'border-transparent font-semibold text-muted'" :aria-pressed="filter === 'final'" @click="showFinalSet">{{ say('gallery.tabs.final', { count: finalCount }) }}</button>
+              <button v-if="finalView" type="button" class="focus-ring min-h-[2.875rem] border-b-[3px] text-[0.9375rem] leading-tight tabular-nums" :class="filter === 'final' ? 'border-brand font-bold' : 'border-transparent font-semibold text-muted'" :aria-pressed="filter === 'final'" @click="showFinalSet">{{ finalCount === null ? t('gallery.tabs.finalUncounted') : say('gallery.tabs.final', { count: finalCount }) }}</button>
               <button type="button" class="focus-ring min-h-[2.875rem] border-b-[3px] text-[0.9375rem] leading-tight" :class="filter === 'all' ? 'border-brand font-bold' : 'border-transparent font-semibold text-muted'" :aria-pressed="filter === 'all'" @click="showAll">{{ t('gallery.tabs.all') }}</button>
               <button v-if="!finalView" type="button" class="focus-ring min-h-[2.875rem] border-b-[3px] text-[0.9375rem] leading-tight tabular-nums" :class="filter === 'selected' ? 'border-brand font-bold' : 'border-transparent font-semibold text-muted'" :aria-pressed="filter === 'selected'" :disabled="!overview.joined" @click="showPicks">{{ say('gallery.tabs.picks', { count: selectedIds.length }) }}</button>
             </div>
@@ -879,7 +895,7 @@ onBeforeUnmount(() => {
           <div v-if="!paged.started.value" role="status" :aria-label="t('gallery.loading.photos')" class="grid grid-cols-2 gap-1 px-1 sm:grid-cols-3 sm:gap-1.5 sm:px-1.5 lg:grid-cols-5">
             <UiPhotoSkeleton v-for="n in 10" :key="n" heart class="aspect-[.8]" />
           </div>
-          <div v-else-if="!visiblePhotos.length && !paged.loading.value" class="surface mx-4 p-6 text-center text-muted sm:mx-8 sm:p-8">{{ failureText(paged.error.value) || t(filter === 'selected' ? 'gallery.empty.selected' : 'gallery.empty.all') }}</div>
+          <div v-else-if="!visiblePhotos.length && !paged.loading.value" class="surface mx-4 p-6 text-center text-muted sm:mx-8 sm:p-8">{{ failureText(paged.error.value) || t(`gallery.empty.${filter === 'selected' || filter === 'final' ? filter : 'all'}`) }}</div>
           <ClientOnly v-else>
             <PhotoGallery
               class="px-1 sm:px-1.5"
@@ -931,7 +947,7 @@ onBeforeUnmount(() => {
     </main>
     <div v-if="!focusPhoto && overview && !overview.canJoin" class="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 px-2.5 pb-[max(.875rem,env(safe-area-inset-bottom))] sm:pb-6">
       <p role="status" aria-live="polite" class="max-w-sm rounded-full bg-ink/90 px-4 py-2 text-center text-sm text-white shadow-lg transition-opacity motion-reduce:transition-none" :class="status ? 'opacity-100' : 'opacity-0'">{{ statusText }}</p>
-      <button v-if="downloadBasket.size" type="button" class="focus-ring pointer-events-auto min-h-11 rounded-full border border-brand bg-white px-5 text-sm font-semibold text-brand shadow-lg tabular-nums" @click="showDownloadSheet">{{ say('gallery.island.basket', { count: downloadBasket.size }) }}</button>
+      <button v-if="downloadBasket.size" type="button" class="focus-ring pointer-events-auto min-h-11 rounded-full border border-brand bg-white px-5 text-sm font-semibold text-brand shadow-lg tabular-nums" @click="openBasket">{{ say('gallery.island.basket', { count: downloadBasket.size }) }}</button>
       <SelectionDock v-if="dockVisible" :count="selectedIds.length" :max="maxSelected" :limit-text="messageText(limitMessage)" :covers="covers" :full="limitHit" :can-review="!!overview.joined" @review="showPicks" />
     </div>
     <div v-if="focusPhoto" class="fixed inset-0 z-30 flex flex-col overscroll-contain bg-night text-white sm:flex-row" role="dialog" aria-modal="true" :aria-label="focusPhoto.filename">
@@ -993,6 +1009,6 @@ onBeforeUnmount(() => {
       <img :src="previewUrl" :alt="focusPhoto?.filename ?? t('gallery.preview.alt')" class="min-h-0 flex-1 object-contain">
       <p class="px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-white/70">{{ t('gallery.preview.help') }}</p>
     </div>
-    <DownloadSheet v-if="downloadSheetOpen && overview?.download" :mode="downloadMode" :basket-count="downloadBasket.size" :selected-count="downloadSelectedCount" :capabilities="overview.download" :plan="downloadPlan" :busy="downloadBusy" :error="downloadError" :share-eligible="shareEligible" :share-ready="shareReady" :share-status="shareStatus" :transfer-busy="transferBusy" :transfer-part="transferPart" :transfer-bytes="transferBytes" :completed-parts="completedParts" :failed-parts="failedParts" :transfer-message="transferMessage" :photos-mode="photosMode" :batches="saveBatches" :batch-state="batchState" @save-batch="saveBatch" @retry-batch="retryBatch" @close="closeDownloadSheet" @mode="setDownloadMode" @clear="clearBasket" @prepare="prepareCurrentDownload" @prepare-files="prepareFiles" @share="sharePrepared" @download-part="downloadPart" @cancel="cancelTransfer" />
+    <DownloadSheet v-if="downloadSheetOpen && overview?.download" :mode="downloadMode" :basket-count="downloadBasket.size" :selected-count="downloadSelectedCount" :capabilities="overview.download" :plan="downloadPlan" :busy="downloadBusy" :error="downloadError" :share-eligible="shareEligible" :share-ready="shareReady" :share-status="shareStatus" :transfer-busy="transferBusy" :transfer-part="transferPart" :transfer-bytes="transferBytes" :completed-parts="completedParts" :failed-parts="failedParts" :transfer-message="transferMessage" :photos-mode="photosMode" :batches="saveBatches" :batch-state="batchState" @save-batch="saveBatch" @retry-batch="retryBatch" @close="closeDownloadSheet" @mode="chooseDownloadMode" @clear="clearBasket" @prepare="prepareCurrentDownload" @prepare-files="prepareFiles" @share="sharePrepared" @download-part="downloadPart" @cancel="cancelTransfer" />
   </div>
 </template>

@@ -15,7 +15,8 @@
   },
   "empty": {
     "selected": "Chưa có ảnh được chọn.",
-    "all": "Album chưa có ảnh có thể hiển thị."
+    "all": "Album chưa có ảnh có thể hiển thị.",
+    "final": "Studio chưa đưa ảnh nào vào bộ ảnh đã chốt."
   },
   "photo": {
     "list": "Ảnh trong album",
@@ -190,7 +191,8 @@
     "label": "Ảnh đang xem",
     "final": "Ảnh đã chốt {count}",
     "all": "Tất cả ảnh",
-    "picks": "Ảnh bạn chọn {count}"
+    "picks": "Ảnh bạn chọn {count}",
+    "finalUncounted": "Ảnh đã chốt"
   },
   "intro": {
     "unlimited": "Chọn ảnh bạn thích trước ngày {date}. Mỗi lần chạm đều tự lưu.",

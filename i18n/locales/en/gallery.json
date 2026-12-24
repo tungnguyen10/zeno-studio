@@ -15,7 +15,8 @@
   },
   "empty": {
     "selected": "No photos selected yet.",
-    "all": "This album has no photos to show."
+    "all": "This album has no photos to show.",
+    "final": "The studio has not put any photos in the final set."
   },
   "photo": {
     "list": "Photos in this album",
@@ -190,7 +191,8 @@
     "label": "Photos shown",
     "final": "Final photos {count}",
     "all": "All photos",
-    "picks": "Your picks {count}"
+    "picks": "Your picks {count}",
+    "finalUncounted": "Final photos"
   },
   "intro": {
     "unlimited": "Choose your photos by {date}. Every tap saves by itself.",
