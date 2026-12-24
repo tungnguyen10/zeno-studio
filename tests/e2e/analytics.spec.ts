@@ -219,7 +219,7 @@ for (const surface of ['card', 'table', 'detail'] as const) {
     await page.route(`**/api/studio/${studioId}/albums/${workflowAlbumId}/photos?*`, route => route.fulfill({ json: { items: [], nextCursor: null, total: 1, selectedCount: 0 } }))
     let minted = 0
     await page.route(`**/api/studio/${studioId}/albums/${workflowAlbumId}/share`, route => { minted++; return route.fulfill({ json: { customerToken: workflowToken } }) })
-    const path = surface === 'detail' ? `/studio/albums/${workflowAlbumId}?studio=${studioId}` : '/studio'
+    const path = surface === 'detail' ? `/studio/albums/${workflowAlbumId}?studio=${studioId}` : '/studio?view=all'
     await page.goto(path)
     await page.getByRole('button', { name: 'Link và mã QR', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Chia sẻ Private title' })

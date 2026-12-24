@@ -129,7 +129,7 @@ test('signed-in studios switch from the account menu', async ({ page }) => {
   }
   await page.route(url => url.pathname.startsWith('/api/'), route => route.fulfill({ json: replies[new URL(route.request().url()).pathname] ?? { albums: [] } }))
   await page.goto('/studio')
-  const account = page.getByRole('banner').getByRole('button', { name: 'Tài khoản' })
+  const account = page.getByRole('banner').getByRole('button', { name: 'Account' })
   await account.click()
 
   // Escape closes the open list first, then the menu.

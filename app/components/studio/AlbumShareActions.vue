@@ -4,6 +4,7 @@ import type { AnalyticsIdentity } from '~~/shared/domain/analytics'
 import { photoCountBucket } from '~/lib/analytics-model'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import QRCode from 'qrcode'
+import { useI18n } from 'vue-i18n'
 import type { AlbumStatus } from '~~/shared/domain/album-status'
 import type { Failure } from '~/lib/error-code'
 import { buildShareMessage } from '~~/shared/domain/share-message'
@@ -21,11 +22,15 @@ const props = defineProps<{
   // List rows/cards: keep the link and QR in a dialog instead of growing inline.
   compact?: boolean
   albumTitle?: string
+  // Lead with "Remind", which opens the dialog that holds the reminder message.
+  remind?: boolean
+  hidePanel?: boolean
 }>()
 const emit = defineEmits<{ published: [] }>()
 
 // Tokens are stored hashed server-side and can't be re-read, so cache the resolved link here
 // to avoid minting a new customer token every time the studio reopens this page.
+const { t } = useI18n()
 const storageKey = `zeno-studio:album-link:${props.albumId}`
 
 const link = ref('')
@@ -70,12 +75,13 @@ const publishedNow = ref(false)
 const status = computed(() => publishedNow.value ? 'PUBLISHED' : props.status)
 const showPublish = computed(() => status.value === 'DRAFT' && props.canPublish)
 const showShare = computed(() => ['PUBLISHED', 'FINALIZED', 'DELIVERED'].includes(status.value) && props.canShare)
+const showRemind = computed(() => !!props.remind && status.value === 'PUBLISHED' && props.canShare)
 
 const base = 'focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors disabled:opacity-50 sm:px-5'
 const buttonClass = computed(() => [base, props.primary ? 'bg-brand text-white hover:bg-brand-dark' : 'border border-line bg-white text-brand hover:bg-tint'])
 // In list rows a secondary copy action shrinks to an icon so each row keeps one line of actions.
 const shareIconOnly = computed(() => props.compact && !props.primary)
-const shareLabel = computed(() => busy.value === 'share' ? 'Đang lấy link…' : copied.value ? 'Đã sao chép' : 'Sao chép link khách')
+const shareLabel = computed(() => t(busy.value === 'share' ? 'studio.share.gettingLink' : copied.value ? 'studio.share.copied' : 'studio.share.copyLink'))
 const iconButtonClass = 'focus-ring grid size-11 shrink-0 place-items-center rounded-full border border-line bg-white text-brand transition-colors hover:bg-tint disabled:opacity-50'
 
 function shared(content: 'link' | 'message' = 'link') {
@@ -94,7 +100,7 @@ async function request(action: 'publish' | 'share') {
       return `${location.origin}/album/${props.albumId}?token=${result.customerToken}`
     })
   // Start the clipboard write inside the click so Safari keeps the user activation.
-  const copying = copy(pending, 'Đã sao chép link khách hàng.', false)
+  const copying = copy(pending, t('studio.share.linkCopied'), false)
   try {
     link.value = await pending
     persistLink(link.value)
@@ -102,7 +108,7 @@ async function request(action: 'publish' | 'share') {
     if (ok) shared()
     if (action === 'publish') {
       publishedNow.value = true
-      if (ok) message.value = { text: 'Đã xuất bản và sao chép link khách hàng. Dán để gửi cho khách.', tone: 'info' }
+      if (ok) message.value = { text: t('studio.share.publishedCopied'), tone: 'info' }
       emit('published')
     }
   } catch (cause) {
@@ -137,11 +143,11 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
 const messageCopied = ref(false)
 
 async function copyMessage() {
-  messageCopied.value = await copy(buildShareMessage({ albumTitle: props.albumTitle, link: link.value }), 'Đã sao chép lời nhắn kèm link.', true, 'message')
+  messageCopied.value = await copy(buildShareMessage({ albumTitle: props.albumTitle, link: link.value }), t('studio.share.messageCopied'), true, 'message')
   if (messageCopied.value) copied.value = false
 }
 
-async function copy(source: string | Promise<string>, success = 'Đã sao chép link khách hàng.', report = true, content: 'link' | 'message' = 'link') {
+async function copy(source: string | Promise<string>, success = t('studio.share.linkCopied'), report = true, content: 'link' | 'message' = 'link') {
   try {
     if (typeof source !== 'string' && typeof ClipboardItem !== 'undefined') {
       await navigator.clipboard.write([new ClipboardItem({ 'text/plain': source.then(text => new Blob([text], { type: 'text/plain' })) })])
@@ -158,7 +164,7 @@ async function copy(source: string | Promise<string>, success = 'Đã sao chép 
   } catch {
     // A failed link request is reported by `request`; only report clipboard failures here.
     if (await Promise.resolve(source).then(() => true, () => false)) {
-      message.value = { text: 'Không sao chép được tự động. Mở link bên dưới hoặc chọn và sao chép trực tiếp.', tone: 'error' }
+      message.value = { text: t('studio.share.copyFailed'), tone: 'error' }
     }
     return false
   }
@@ -167,26 +173,27 @@ async function copy(source: string | Promise<string>, success = 'Đã sao chép 
 
 <template>
   <div class="contents">
-    <button v-if="showPublish" type="button" :disabled="busy !== null" :aria-busy="busy === 'publish'" :class="buttonClass" @click="request('publish')">{{ busy === 'publish' ? 'Đang xuất bản…' : 'Xuất bản' }}</button>
+    <button v-if="showPublish" type="button" :disabled="busy !== null" :aria-busy="busy === 'publish'" :class="buttonClass" @click="request('publish')">{{ busy === 'publish' ? t('studio.share.publishing') : t('studio.step.publish') }}</button>
+    <button v-if="showRemind" type="button" :disabled="busy !== null" :class="buttonClass" @click="openPanel">{{ t('studio.share.remind') }}</button>
     <button v-if="showShare" type="button" :disabled="busy !== null" :aria-busy="busy === 'share'" :aria-label="shareIconOnly ? shareLabel : undefined" :title="shareIconOnly ? shareLabel : undefined" :class="shareIconOnly ? iconButtonClass : buttonClass" @click="share">
       <svg v-if="copied" aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="size-4"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd" /></svg>
       <svg v-else aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" class="size-4"><path d="M8.5 11.5a3 3 0 0 0 4.24 0l2.5-2.5a3 3 0 0 0-4.24-4.24L10 5.76" /><path d="M11.5 8.5a3 3 0 0 0-4.24 0l-2.5 2.5a3 3 0 0 0 4.24 4.24l1-1" /></svg>
       <template v-if="!shareIconOnly">{{ shareLabel }}</template>
     </button>
     <template v-if="compact">
-      <button v-if="showShare" type="button" aria-label="Link và mã QR" title="Link và mã QR" :disabled="busy !== null" :class="iconButtonClass" @click="openPanel">
+      <button v-if="showShare && !remind && !hidePanel" type="button" :aria-label="t('studio.share.linkAndQr')" :title="t('studio.share.linkAndQr')" :disabled="busy !== null" :class="iconButtonClass" @click="openPanel">
         <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" class="size-5"><rect x="3" y="3" width="5.5" height="5.5" rx="1" /><rect x="11.5" y="3" width="5.5" height="5.5" rx="1" /><rect x="3" y="11.5" width="5.5" height="5.5" rx="1" /><path d="M11.5 11.5h2v2h-2zM15 15h2v2h-2zM15 11.5h2M11.5 15v2" /></svg>
       </button>
-      <UiModal v-model:open="panelOpen" :title="albumTitle ? `Chia sẻ ${albumTitle}` : 'Chia sẻ album'" description="Gửi link hoặc cho khách quét mã QR để mở album.">
+      <UiModal v-model:open="panelOpen" :title="albumTitle ? t('studio.share.dialogTitle', { title: albumTitle }) : t('studio.share.dialogTitlePlain')" :description="t('studio.share.dialogDescription')">
         <div v-if="link" class="space-y-4">
           <StudioAlbumShareLink :link="link" @copy="copy(link)" />
-          <UiButton variant="outline" block @click="copyMessage">{{ messageCopied ? 'Đã sao chép lời nhắn' : 'Sao chép link kèm lời nhắn' }}</UiButton>
+          <UiButton variant="outline" block @click="copyMessage">{{ t(messageCopied ? 'studio.share.messageDone' : 'studio.share.copyWithMessage') }}</UiButton>
           <div class="flex justify-center rounded-2xl border border-line bg-canvas p-4">
-            <img v-if="qrDataUrl" :src="qrDataUrl" :alt="`Mã QR mở album cho khách: ${link}`" width="200" height="200" class="rounded-lg">
-            <p v-else-if="qrError" role="alert" class="text-sm text-danger">Không tạo được mã QR.</p>
-            <p v-else class="grid size-[200px] place-items-center text-sm text-muted">Đang tạo mã QR…</p>
+            <img v-if="qrDataUrl" :src="qrDataUrl" :alt="t('studio.share.qrAlt', { link })" width="200" height="200" class="rounded-lg">
+            <p v-else-if="qrError" role="alert" class="text-sm text-danger">{{ t('studio.share.qrFailed') }}</p>
+            <p v-else class="grid size-[200px] place-items-center text-sm text-muted">{{ t('studio.share.qrLoading') }}</p>
           </div>
-          <p class="text-sm" :class="copied || messageCopied ? 'text-brand' : 'text-muted'" aria-hidden="true">{{ messageCopied ? 'Lời nhắn nhắc khách mở bằng Safari/Chrome đã được sao chép.' : copied ? 'Đã sao chép link khách hàng.' : 'Khách mở link hoặc quét mã để chọn ảnh.' }}</p>
+          <p class="text-sm" :class="copied || messageCopied ? 'text-brand' : 'text-muted'" aria-hidden="true">{{ t(messageCopied ? 'studio.share.messageHint' : copied ? 'studio.share.linkCopied' : 'studio.share.qrHint') }}</p>
         </div>
       </UiModal>
     </template>
@@ -194,13 +201,13 @@ async function copy(source: string | Promise<string>, success = 'Đã sao chép 
       <StudioAlbumShareLink :link="link" @copy="copy(link)" />
       <details class="group mt-2 rounded-xl border border-line bg-canvas px-3 text-sm" @toggle="toggleQr">
         <summary class="focus-ring -mx-1 flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-1 font-semibold text-brand [&::-webkit-details-marker]:hidden">
-          <span>Mã QR cho khách quét</span>
+          <span>{{ t('studio.share.qrSummary') }}</span>
           <span aria-hidden="true" class="text-muted transition-transform group-open:rotate-180">▾</span>
         </summary>
         <div class="flex justify-center pb-3 pt-1">
-          <img v-if="qrDataUrl" :src="qrDataUrl" :alt="`Mã QR mở album cho khách: ${link}`" width="160" height="160" class="rounded-lg">
-          <p v-else-if="qrError" role="alert" class="text-sm text-danger">Không tạo được mã QR.</p>
-          <p v-else class="text-sm text-muted">Đang tạo mã QR…</p>
+          <img v-if="qrDataUrl" :src="qrDataUrl" :alt="t('studio.share.qrAlt', { link })" width="160" height="160" class="rounded-lg">
+          <p v-else-if="qrError" role="alert" class="text-sm text-danger">{{ t('studio.share.qrFailed') }}</p>
+          <p v-else class="text-sm text-muted">{{ t('studio.share.qrLoading') }}</p>
         </div>
       </details>
     </div>

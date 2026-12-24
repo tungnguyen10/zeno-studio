@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { Failure } from '~/lib/error-code'
 import { effectiveStatus, type AlbumStatus } from '~~/shared/domain/album-status'
-import { albumManageItems, type AlbumManageAction, type StudioAlbum } from '~/lib/studio-album'
+import { albumManageItems, studioListReturn, type AlbumManageAction, type StudioAlbum } from '~/lib/studio-album'
 import type { Workspace } from '~/components/album/AlbumWorkspace.vue'
 import { useStudioStore } from '~/stores/studio'
 
@@ -10,10 +11,11 @@ const route = useRoute()
 const store = useStudioStore()
 const albumId = String(route.params.albumId)
 const studioId = typeof route.query.studio === 'string' ? route.query.studio : ''
-const listTo = `/studio?studio=${studioId}`
+const listTo = ref(`/studio?studio=${studioId}`)
 useSeoMeta({ title: 'Chi tiết album — Studio' })
 // Only needed for the role-gated actions; a failure leaves them hidden.
 onMounted(() => { void store.ensureStudios(studioId) })
+onMounted(() => { listTo.value = studioListReturn(studioId) })
 
 const workspace = ref<Workspace | null>(null)
 const workspaceView = useTemplateRef<{ reload: () => Promise<void> }>('workspaceView')
@@ -26,7 +28,10 @@ const album = computed<Omit<StudioAlbum, 'noteCount' | 'previewPhotos'> | null>(
   limitKind: workspace.value.settings.limitKind as StudioAlbum['limitKind'], limitMin: workspace.value.settings.limitMin,
   latestVersionNumber: null, archivedAt: workspace.value.archivedAt ?? null,
 })
-const manageItems = computed(() => store.canManage && status.value ? albumManageItems(status.value, !!workspace.value?.archivedAt) : [])
+const { t } = useI18n()
+const manageItems = computed(() => store.canManage && status.value
+  ? albumManageItems(status.value, !!workspace.value?.archivedAt).map(({ labelKey, ...item }) => ({ ...item, label: t(labelKey) }))
+  : [])
 
 const editOpen = ref(false)
 const deleteOpen = ref(false)

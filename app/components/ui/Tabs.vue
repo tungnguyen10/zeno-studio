@@ -1,8 +1,8 @@
 <script setup lang="ts" generic="T extends string">
-import { nextTick, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 
-const props = defineProps<{ items: ReadonlyArray<{ id: T; label: string; to?: RouteLocationRaw; count?: number }>; current: T; label: string }>()
+const props = defineProps<{ items: ReadonlyArray<{ id: T; label: string; to?: RouteLocationRaw; count?: number }>; current: T; label: string; variant?: 'pill' | 'underline' }>()
 defineEmits<{ select: [id: T] }>()
 
 const scroller = useTemplateRef<HTMLElement>('scroller')
@@ -18,7 +18,18 @@ function updateScrollCue() {
   canScrollRight.value = element.scrollWidth - element.clientWidth - element.scrollLeft > 4
 }
 
+// The underline tabs carry the page's place, so the current one is never left scrolled out of sight.
+function revealCurrent() {
+  if (props.variant !== 'underline') return
+  const current = list.value?.querySelector('[aria-pressed="true"], [aria-current="page"]')
+  if (!current || !scroller.value) return
+  const over = current.getBoundingClientRect().right - scroller.value.getBoundingClientRect().right
+  if (over > 0) scroller.value.scrollLeft += over + 16
+}
+watch(() => props.current, async () => { await nextTick(); revealCurrent() })
+
 onMounted(() => {
+  revealCurrent()
   updateScrollCue()
   observer = new ResizeObserver(updateScrollCue)
   if (scroller.value) observer.observe(scroller.value)
@@ -27,21 +38,24 @@ onMounted(() => {
 onBeforeUnmount(() => observer?.disconnect())
 watch(() => props.items, async () => { await nextTick(); updateScrollCue() })
 
-const base = 'focus-ring inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors'
-const active = 'bg-brand text-white'
-const idle = 'bg-white text-brand hover:bg-tint'
+const STYLES = {
+  pill: { base: 'rounded-full px-4 text-sm font-semibold', active: 'bg-brand text-white', idle: 'bg-white text-brand hover:bg-tint' },
+  underline: { base: 'border-b-[3px] text-[15px]', active: 'border-brand font-bold text-ink', idle: 'border-transparent font-medium text-muted hover:text-ink' },
+}
+const style = computed(() => STYLES[props.variant ?? 'pill'])
+const base = computed(() => ['focus-ring inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap transition-colors', style.value.base])
 </script>
 
 <template>
   <div class="relative min-w-0">
     <nav ref="scroller" :aria-label="label" class="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0" @scroll="updateScrollCue">
-    <ul ref="list" class="flex w-max gap-2">
+    <ul ref="list" class="flex w-max" :class="variant === 'underline' ? 'gap-5 sm:gap-7' : 'gap-2'">
       <li v-for="item in items" :key="item.id">
-        <NuxtLink v-if="item.to" :to="item.to" :aria-current="current === item.id ? 'page' : undefined" :class="[base, current === item.id ? active : idle]">
-          {{ item.label }} <span v-if="item.count !== undefined" class="tabular-nums opacity-80">({{ item.count }})</span>
+        <NuxtLink v-if="item.to" :to="item.to" :aria-current="current === item.id ? 'page' : undefined" :class="[base, current === item.id ? style.active : style.idle]">
+          {{ item.label }} <span v-if="item.count !== undefined" class="tabular-nums" :class="variant === 'underline' ? '' : 'opacity-80'">{{ variant === 'underline' ? item.count : `(${item.count})` }}</span>
         </NuxtLink>
-        <button v-else type="button" :aria-pressed="current === item.id" :class="[base, current === item.id ? active : idle]" @click="$emit('select', item.id)">
-          {{ item.label }} <span v-if="item.count !== undefined" class="tabular-nums opacity-80">({{ item.count }})</span>
+        <button v-else type="button" :aria-pressed="current === item.id" :class="[base, current === item.id ? style.active : style.idle]" @click="$emit('select', item.id)">
+          {{ item.label }} <span v-if="item.count !== undefined" class="tabular-nums" :class="variant === 'underline' ? '' : 'opacity-80'">{{ variant === 'underline' ? item.count : `(${item.count})` }}</span>
         </button>
       </li>
     </ul>
