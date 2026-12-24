@@ -8,7 +8,7 @@ export default defineEventHandler(async event => {
   const access = await requireAlbumAccess(event)
   setHeader(event, 'cache-control', 'no-store')
   return studioApi(async () => {
-    const options = readPhotoPageQuery(getQuery(event))
+    const options = readPhotoPageQuery(getQuery(event), 60, false, true)
     return listAlbumPhotos(getAppPool(), access, options.limit, options.cursor, options.filter)
   })
 })

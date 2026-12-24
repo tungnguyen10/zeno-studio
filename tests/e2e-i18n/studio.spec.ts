@@ -65,9 +65,6 @@ const albumPages = [
 // Vietnamese that files owned by other PRs still hard-code. Take an entry out when its file is translated:
 // anything not listed here fails the test.
 const UNTRANSLATED: Record<string, string[]> = {
-  'app/lib/gallery-layout.ts': ['Hàng đều', 'Lưới', 'So le', 'Danh sách'],
-  'app/components/album/GalleryLayoutSwitch.vue': ['Kiểu hiển thị'],
-  'app/components/album/PhotoTile.vue': ['Không tải được ảnh 1.jpg', 'Không tải được ảnh'],
   // A language names itself.
   'shared/i18n/locale.ts': ['Tiếng Việt'],
 }

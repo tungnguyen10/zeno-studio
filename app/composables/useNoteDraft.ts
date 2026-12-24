@@ -11,6 +11,13 @@ export interface NoteDraftOptions {
   delay?: number // default 800
 }
 
+/** Adds a suggested sentence on its own line, unless it is there already or the note would grow too long. */
+export function appendNoteSuggestion(text: string, suggestion: string, max = 5000): string {
+  if (text.split('\n').some(line => line.trim() === suggestion)) return text
+  const next = text.trim() ? `${text.replace(/\n+$/, '')}\n${suggestion}` : suggestion
+  return next.length > max ? text : next
+}
+
 /** The one open note draft. Kept in memory only; `open` and `close` drop it, so `flush` first. */
 export function useNoteDraft(options: NoteDraftOptions) {
   const delay = options.delay ?? 800

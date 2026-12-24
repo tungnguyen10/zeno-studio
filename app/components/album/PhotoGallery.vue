@@ -14,6 +14,8 @@ const props = withDefaults(defineProps<{
   label: string
   captionHeight?: number
   listRowHeight?: number
+  /** Narrow gaps, for a wall that runs to the screen edge. */
+  compact?: boolean
 }>(), { captionHeight: 48, listRowHeight: 96 })
 
 const emit = defineEmits<{ end: [] }>()
@@ -23,7 +25,10 @@ const container = ref<HTMLElement | null>(null)
 const width = ref(0)
 const scrollMargin = ref(0)
 
-const gap = computed(() => (width.value < 640 ? 8 : 12))
+const gap = computed(() => {
+  if (props.compact) return width.value < 640 ? 4 : 6
+  return width.value < 640 ? 8 : 12
+})
 const columns = computed(() => {
   if (props.layout === 'masonry') return gridColumns(width.value, width.value < 640 ? 150 : 220, gap.value)
   return gridColumns(width.value, width.value < 640 ? 150 : width.value < 1024 ? 190 : 210, gap.value)
@@ -115,7 +120,7 @@ onBeforeUnmount(() => {
         </template>
       </template>
     </ul>
-    <div v-if="loading && items.length" class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3" aria-hidden="true">
+    <div v-if="loading && items.length" class="mt-3 grid grid-cols-2 sm:grid-cols-4" :class="compact ? 'gap-1 sm:gap-1.5' : 'gap-2 sm:gap-3'" aria-hidden="true">
       <UiPhotoSkeleton v-for="n in 4" :key="n" class="h-40" />
     </div>
   </div>

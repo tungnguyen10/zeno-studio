@@ -4,7 +4,7 @@ import { formatDate, formatNumber } from '~~/shared/i18n/format'
 export function useLocaleFormat() {
   const { locale } = useAppLocale()
   return {
-    number: (value: number) => formatNumber(locale.value, value),
+    number: (value: number, options?: Intl.NumberFormatOptions) => formatNumber(locale.value, value, options),
     date: (value: string | Date, options?: Intl.DateTimeFormatOptions) => formatDate(locale.value, value, options),
   }
 }

@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{ platform: 'android' | 'ios'; app: string; link: string }>()
 defineEmits<{ continue: []; retry: [] }>()
+// LINE has its own menu entry for leaving the app.
+const step = computed(() => props.app === 'LINE' ? 'line' : props.platform)
 
+const { t } = useI18n()
 const copyState = ref<'idle' | 'copied' | 'failed'>('idle')
 
 async function copyLink() {
@@ -16,27 +20,29 @@ async function copyLink() {
 
 <template>
   <section class="surface mx-auto max-w-md p-5 shadow-sm sm:p-6" aria-labelledby="in-app-title">
-    <h1 id="in-app-title" class="text-xl font-semibold tracking-tight text-balance">Mở album bằng trình duyệt để chọn và tải ảnh ổn định</h1>
-    <p class="mt-2 text-sm leading-6 text-muted">Trình duyệt trong {{ app }} có thể không lưu được lựa chọn hoặc ảnh gốc.</p>
+    <h1 id="in-app-title" class="text-xl font-semibold tracking-tight text-balance">{{ t('gallery.inApp.title') }}</h1>
+    <p class="mt-2 text-sm leading-6 text-muted">{{ t('gallery.inApp.body', { app }) }}</p>
     <ol class="mt-4 space-y-2 text-sm leading-6">
-      <template v-if="platform === 'ios'">
-        <li>1. Bấm nút <strong aria-label="ba chấm">⋯</strong> ở góc màn hình.</li>
-        <li>2. Chọn <strong>Mở bằng Safari</strong> (hoặc Mở trong trình duyệt).</li>
-      </template>
-      <template v-else>
-        <li>1. Bấm nút <strong aria-label="ba chấm">⋮</strong> ở góc màn hình.</li>
-        <li>2. Chọn <strong>Mở bằng trình duyệt</strong> (Chrome).</li>
-      </template>
+      <li>
+        1. <i18n-t keypath="gallery.inApp.tapMenu" scope="global">
+          <template #menu><strong :aria-label="t('gallery.inApp.dots')">{{ platform === 'ios' ? '⋯' : '⋮' }}</strong></template>
+        </i18n-t>
+      </li>
+      <li>
+        2. <i18n-t :keypath="`gallery.inApp.${step}Step`" scope="global">
+          <template #action><strong>{{ t(`gallery.inApp.${step}Action`) }}</strong></template>
+        </i18n-t>
+      </li>
     </ol>
     <div class="mt-5 flex flex-col gap-2">
-      <UiButton v-if="platform === 'android'" block @click="$emit('retry')">Thử mở lại trình duyệt</UiButton>
-      <UiButton :variant="platform === 'android' ? 'secondary' : 'primary'" block @click="copyLink">{{ copyState === 'copied' ? 'Đã sao chép link' : 'Sao chép link' }}</UiButton>
-      <UiButton variant="ghost" block @click="$emit('continue')">Tiếp tục ở đây</UiButton>
+      <UiButton v-if="platform === 'android'" block @click="$emit('retry')">{{ t('gallery.inApp.retry') }}</UiButton>
+      <UiButton :variant="platform === 'android' ? 'secondary' : 'primary'" block @click="copyLink">{{ t(copyState === 'copied' ? 'gallery.inApp.copied' : 'gallery.inApp.copyLink') }}</UiButton>
+      <UiButton variant="ghost" block @click="$emit('continue')">{{ t('gallery.inApp.continue') }}</UiButton>
     </div>
     <p v-if="copyState === 'failed'" role="alert" class="mt-3 text-sm text-danger">
-      Không sao chép được tự động. Nhấn giữ link dưới đây để sao chép:
+      {{ t('gallery.inApp.copyFailed') }}
       <span class="mt-1 block break-all select-all text-ink" translate="no">{{ link }}</span>
     </p>
-    <p v-else role="status" :class="copyState === 'copied' ? 'mt-3 text-sm text-brand' : 'sr-only'">{{ copyState === 'copied' ? 'Đã sao chép link. Dán vào Safari/Chrome để mở album.' : '' }}</p>
+    <p v-else role="status" :class="copyState === 'copied' ? 'mt-3 text-sm text-brand' : 'sr-only'">{{ copyState === 'copied' ? t('gallery.inApp.copiedHelp') : '' }}</p>
   </section>
 </template>

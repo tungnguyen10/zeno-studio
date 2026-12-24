@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useNoteDraft, type NoteDraftOptions, type NoteSaveInput, type NoteSaveResult } from '../../app/composables/useNoteDraft'
+import { appendNoteSuggestion, useNoteDraft, type NoteDraftOptions, type NoteSaveInput, type NoteSaveResult } from '../../app/composables/useNoteDraft'
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -714,5 +714,30 @@ describe('note draft when a reply is lost', () => {
     expect(draft.state.value).toBe('idle')
     expect(draft.dirty.value).toBe(false)
     expect(save).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('appendNoteSuggestion', () => {
+  it('writes the suggestion into an empty note', () => {
+    expect(appendNoteSuggestion('', 'Brighten')).toBe('Brighten')
+    expect(appendNoteSuggestion('  \n', 'Brighten')).toBe('Brighten')
+  })
+
+  it('puts it on a new line after what is there, without leaving a blank one', () => {
+    expect(appendNoteSuggestion('Smooth skin', 'Brighten')).toBe('Smooth skin\nBrighten')
+    expect(appendNoteSuggestion('Smooth skin\n', 'Brighten')).toBe('Smooth skin\nBrighten')
+  })
+
+  it('does not add a line that is already there', () => {
+    expect(appendNoteSuggestion('Brighten\nSmooth skin', 'Brighten')).toBe('Brighten\nSmooth skin')
+    expect(appendNoteSuggestion('Smooth skin\n Brighten ', 'Brighten')).toBe('Smooth skin\n Brighten ')
+    expect(appendNoteSuggestion('Brighten the faces', 'Brighten')).toBe('Brighten the faces\nBrighten')
+  })
+
+  it('leaves the note alone when the result would be too long', () => {
+    const full = 'a'.repeat(4991)
+    expect(appendNoteSuggestion(full, 'Brighten')).toBe(`${full}\nBrighten`)
+    expect(appendNoteSuggestion(`${full}a`, 'Brighten')).toBe(`${full}a`)
+    expect(appendNoteSuggestion('', 'Brighten', 3)).toBe('')
   })
 })
