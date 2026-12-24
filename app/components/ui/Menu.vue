@@ -23,6 +23,21 @@ function placePanel() {
   }
 }
 
+// WebKit does not focus a pressed button, so a press on an item drops focus to nothing before the click lands.
+// Preventing the default instead would make the browser ring the items this component focuses after a mouse open.
+// The press ends on mouseup, not pointerup: after a tap, the mousedown that drops focus follows pointerup.
+let pressed = false
+function onPressStart() {
+  pressed = true
+  window.addEventListener('mouseup', onPressEnd)
+  window.addEventListener('pointercancel', onPressEnd)
+}
+function onPressEnd() {
+  pressed = false
+  window.removeEventListener('mouseup', onPressEnd)
+  window.removeEventListener('pointercancel', onPressEnd)
+}
+
 function onViewportChange() { close(false) }
 
 function itemButtons() {
@@ -35,7 +50,7 @@ function close(returnFocus = true) {
   if (returnFocus) trigger.value?.focus()
 }
 
-// Trigger presses do not move focus, so closing this way has to put it back on the trigger.
+// WebKit does not focus the pressed trigger, so closing this way has to put focus back on it.
 function toggle() {
   if (open.value) close()
   else open.value = true
@@ -61,6 +76,7 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 function onFocusOut(event: FocusEvent) {
+  if (pressed && !event.relatedTarget) return
   if (!root.value?.contains(event.relatedTarget as Node | null)) close(false)
 }
 
@@ -79,6 +95,7 @@ watch(open, async value => {
   }
 })
 onBeforeUnmount(() => {
+  onPressEnd()
   document.removeEventListener('pointerdown', onDocumentPointer)
   window.removeEventListener('resize', onViewportChange)
   window.removeEventListener('scroll', onViewportChange, true)
@@ -86,8 +103,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <!-- WebKit does not focus a pressed button: the focused item would lose focus to nothing and close the panel before the click. -->
-  <div ref="root" class="relative" @keydown="onKeydown" @focusout="onFocusOut" @mousedown.prevent>
+  <div ref="root" class="relative" @keydown="onKeydown" @focusout="onFocusOut" @pointerdown="onPressStart">
     <button
       v-if="iconOnly"
       ref="trigger"

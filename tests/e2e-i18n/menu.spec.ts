@@ -1,11 +1,11 @@
-import { expect, test, type Page, type Route } from '@playwright/test'
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
 
 const albumId = '11111111-1111-4111-8111-111111111111'
 const studioId = '22222222-2222-4222-8222-222222222222'
 const versionId = '33333333-3333-4333-8333-333333333333'
 const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 
-async function openExportMenu(page: Page) {
+async function openResults(page: Page) {
   const exported: string[] = []
   await page.route(url => url.pathname.startsWith('/api/'), route => {
     const { pathname } = new URL(route.request().url())
@@ -19,12 +19,23 @@ async function openExportMenu(page: Page) {
   await page.goto(`/studio/albums/${albumId}/results?studio=${studioId}`)
   await page.waitForFunction(() =>
     (document.querySelector('#__nuxt') as (Element & { __vue_app__?: { $nuxt: { isHydrating: boolean } } }) | null)?.__vue_app__?.$nuxt.isHydrating === false)
-  const trigger = page.getByRole('button', { name: 'Xuất danh sách / ghi chú' })
-  await trigger.click()
-  const first = page.getByRole('button', { name: 'TXT', exact: true })
-  await expect(first).toBeFocused()
-  return { exported, trigger, first, second: page.getByRole('button', { name: 'Selection CSV' }) }
+  return {
+    exported,
+    trigger: page.getByRole('button', { name: 'Xuất danh sách / ghi chú' }),
+    first: page.getByRole('button', { name: 'TXT', exact: true }),
+    second: page.getByRole('button', { name: 'Selection CSV' }),
+    last: page.getByRole('button', { name: 'Notes TXT' }),
+  }
 }
+
+async function openExportMenu(page: Page) {
+  const menu = await openResults(page)
+  await menu.trigger.click()
+  await expect(menu.first).toBeFocused()
+  return menu
+}
+
+const showsRing = (item: Locator) => item.evaluate(element => element.matches(':focus-visible'))
 
 test.use({ locale: 'en-US' })
 
@@ -53,11 +64,51 @@ test('arrows move between items and Escape returns to the trigger', async ({ pag
   await expect(trigger).toBeFocused()
 })
 
-test('tabbing out closes the menu', async ({ page }) => {
-  const { first } = await openExportMenu(page)
-  await page.keyboard.press('Shift+Tab')
-  await page.keyboard.press('Shift+Tab')
+test('tabbing back out closes the menu, but not while focus is on the trigger', async ({ page, browserName }) => {
+  const { trigger, first } = await openExportMenu(page)
+  // Safari on macOS reaches buttons only with Option held.
+  const back = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Shift+Tab' : 'Shift+Tab'
+  await page.keyboard.press(back)
+  await expect(trigger).toBeFocused()
+  await expect(first).toBeVisible()
+  await page.keyboard.press(back)
   await expect(first).toBeHidden()
+})
+
+test('tabbing past the last item closes the menu', async ({ page }) => {
+  const { first, last } = await openExportMenu(page)
+  await page.keyboard.press('ArrowUp')
+  await expect(last).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(first).toBeHidden()
+})
+
+test('opening and closing by mouse shows no focus ring', async ({ page }) => {
+  const { trigger, first } = await openExportMenu(page)
+  expect(await showsRing(first)).toBe(false)
+  await trigger.click()
+  await expect(trigger).toBeFocused()
+  expect(await showsRing(trigger)).toBe(false)
+})
+
+test('opening by keyboard shows the focus ring', async ({ page }) => {
+  const { trigger, first } = await openResults(page)
+  await trigger.press('Enter')
+  await expect(first).toBeFocused()
+  expect(await showsRing(first)).toBe(true)
+})
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+  test('a tap chooses a menu item', async ({ page }) => {
+    const { exported, trigger, first, second } = await openResults(page)
+    await trigger.tap()
+    await expect(first).toBeFocused()
+    await second.tap()
+    await expect.poll(() => exported.length).toBe(1)
+    await expect(first).toBeHidden()
+  })
 })
 
 test('an outside press closes the menu', async ({ page }) => {
