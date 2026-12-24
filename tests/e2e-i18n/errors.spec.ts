@@ -130,7 +130,8 @@ for (const { language, browser, create } of languages) {
         return json(route, null)
       })
       await page.goto(`/studio/albums/${albumId}/results?studio=${studioId}`)
-      await page.getByRole('button', { name: 'Xuất danh sách / ghi chú' }).click()
+      const results = JSON.parse(readFileSync(`i18n/locales/${language}/results.json`, 'utf8')) as { export: string }
+      await page.getByRole('button', { name: results.export, exact: true }).click()
       await page.getByRole('button', { name: 'Selection CSV' }).click()
       await expect(page.getByText(errors.code.selection!.notFinalized!, { exact: true })).toBeVisible()
       await expectNoRawText(page)
