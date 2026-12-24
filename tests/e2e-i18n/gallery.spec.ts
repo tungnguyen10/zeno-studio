@@ -14,6 +14,7 @@ const languages = [
 
 const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 
+// The download rights report one pick from the start, so the sheet does not depend on the 4 s poll.
 async function mockAlbum(page: Page, limitReached = false) {
   let selected = false
   await page.route('https://drive.google.com/thumbnail**', route => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg }))
@@ -23,7 +24,7 @@ async function mockAlbum(page: Page, limitReached = false) {
     if (path.endsWith('/access')) return json(route, { album: {
       id: albumId, title: 'Mai & Quang', status: 'PUBLISHED', currentCycle: 1, expiresAt: '2030-01-01T00:00:00Z', joined: true, canJoin: false,
       settings: { limitKind: 'maximum', limitMin: null, limitMax: 5 },
-      download: { canSingle: true, canSelected: true, canAll: true, reason: null, selectedSource: 'live', selectedCount: selected ? 1 : 0 },
+      download: { canSingle: true, canSelected: true, canAll: true, reason: null, selectedSource: 'live', selectedCount: 1 },
     } })
     if (path.endsWith('/photos')) return json(route, { items: [{ id: photoId, sourceFileId: 'drive', filename: 'A.jpg', width: 800, height: 1000, status: 'READY', sortOrder: 0, selected: false }], nextCursor: null, total: 1, selectedCount: 0 })
     if (path.endsWith('/selection')) return json(route, { version: 0, selectedPhotoIds: selected ? [photoId] : [] })

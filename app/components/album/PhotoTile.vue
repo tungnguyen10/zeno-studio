@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { GalleryLayout } from '~/lib/gallery-layout'
 
 const props = withDefaults(defineProps<{
@@ -18,6 +19,7 @@ const props = withDefaults(defineProps<{
   captionHeight: number
 }>(), { interactive: true })
 const emit = defineEmits<{ activate: []; error: [] }>()
+const { t } = useI18n()
 
 const overlayCaption = computed(() => props.layout === 'justified' || props.layout === 'masonry')
 const imageWidth = computed(() => (props.layout === 'list' ? 64 : props.box.width))
@@ -46,7 +48,7 @@ watch(() => props.src, () => { loaded.value = false })
       :aria-pressed="interactive ? pressed : undefined"
       @click="interactive && emit('activate')"
     >
-      <span v-if="failed" role="img" :aria-label="`Không tải được ảnh ${filename}`" class="flex size-full items-center justify-center bg-white/60 p-2 text-center text-xs text-muted">Không tải được ảnh</span>
+      <span v-if="failed" role="img" :aria-label="t('gallery.photo.loadFailedNamed', { name: filename })" class="flex size-full items-center justify-center bg-white/60 p-2 text-center text-xs text-muted">{{ t('gallery.photo.loadFailed') }}</span>
       <img
         v-else
         :src="src"

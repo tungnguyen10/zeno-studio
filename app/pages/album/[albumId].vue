@@ -4,6 +4,7 @@ import { normalizeAnalyticsError, photoCountBucket } from '~/lib/analytics-model
 import { newAnalyticsAttemptId, trackAnalyticsEvent } from '~/lib/analytics-events'
 import { reportGalleryOpen } from '~/lib/studio-analytics'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { DownloadCapabilities } from '~~/shared/domain/download-policy'
 import { driveFitSrcset, driveFocusSrc, driveFocusSrcset, driveGridSrc, driveGridSrcset, driveThumbnailUrl, focusWidthCap } from '~/lib/drive-image'
 import type { GalleryLayout } from '~/lib/gallery-layout'
@@ -19,7 +20,8 @@ import InAppBrowserNotice from '~/components/album/InAppBrowserNotice.vue'
 import { buildAndroidIntentUrl, detectInAppBrowser, type InAppBrowser } from '~/lib/in-app-browser'
 import { useAlbumDownload } from '~/composables/useAlbumDownload'
 import { useOriginalCache } from '~/composables/useOriginalCache'
-import { LocalError, type Failure } from '~/lib/error-code'
+import { KeyedError, type Failure } from '~/lib/error-code'
+import type { Message } from '~/composables/useMessageText'
 import { useNoteDraft, type NoteSaveInput, type NoteSaveResult } from '~/composables/useNoteDraft'
 
 type Photo = { id: string; sourceFileId: string; filename: string; width: number | null; height: number | null; status: 'READY' | 'MISSING' | 'BROKEN'; sortOrder: number; selected: boolean }
@@ -27,9 +29,17 @@ type Overview = { analytics?: AnalyticsIdentity; id: string; title: string; stat
 type SaveResult = { cycle: number; changed: boolean; status: 'saved' | 'conflict' | 'limit_reached'; version: number; selected: boolean; count: number }
 // For requests a note can wait on: without it a stalled one holds the customer in the photo.
 const NOTE_WAIT_TIMEOUT = 15000
+// One object per message, so a repeated failure neither restarts its timer nor is announced again.
+const SYNC_LOST: Message = { key: 'gallery.status.syncLost' }
+const SYNC_PENDING: Message = { key: 'gallery.status.syncPending' }
+const UNSELECT_BLOCKED: Message = { key: 'gallery.status.unselectBlocked' }
+const CHANGED_ELSEWHERE: Message = { key: 'gallery.status.changedElsewhere' }
+const OPEN_NOT_COUNTED: Message = { key: 'gallery.status.openNotCounted' }
 const route = useRoute()
 const analyticsConfig = useRuntimeConfig().public
 const format = useLocaleFormat()
+const { t } = useI18n()
+const { say, messageText } = useMessageText()
 const galleryReady = ref(false)
 let reportedOpen = false
 let active = true
@@ -58,7 +68,7 @@ const noteDraft = useNoteDraft({
   onSaved: result => {
     if (result.changed) trackAnalyticsEvent({ name: 'photo_note_saved', analytics: overview.value?.analytics, cycle: result.cycle, actor_type: 'customer', screen_name: 'guest_album' })
   },
-  onStale: () => { void refreshAlbumState().catch(() => { status.value = 'Mất kết nối đồng bộ. Đang thử lại…' }) },
+  onStale: () => { void refreshAlbumState().catch(() => { status.value = SYNC_LOST }) },
 })
 const { text: noteText, state: noteState, conflict: noteConflict, dirty: noteDirty, needsAttention: noteNeedsAttention, restoring: noteRestoring } = noteDraft
 const noteOpen = ref(false)
@@ -68,10 +78,10 @@ const filter = computed<PhotoFilter>({ get: () => paged.filter.value, set: value
 const busy = ref(false)
 const loading = ref(true)
 const error = shallowRef<Failure | null>(null)
-const status = shallowRef<string | Failure>('')
+const status = shallowRef<Message | Failure | null>(null)
 const { failureText } = useErrorText()
-const statusText = computed(() => typeof status.value === 'string' ? status.value : failureText(status.value))
-const singleText = computed(() => typeof singleMessage.value === 'string' ? singleMessage.value : failureText(singleMessage.value))
+const statusText = computed(() => messageText(status.value))
+const singleText = computed(() => messageText(singleMessage.value))
 const thumbnailState = ref<Record<string, 'proxy' | 'original' | 'failed'>>({})
 const focusImageFailed = ref(false)
 const focusStage = ref<'drive' | 'original'>('drive')
@@ -127,25 +137,26 @@ function toggleNote() {
   noteOpen.value = !noteOpen.value
   if (noteOpen.value) void nextTick(() => document.getElementById('focus-note')?.focus({ preventScroll: true }))
 }
-const limitLabel = computed(() => {
+function limitReached(): Message {
   const s = overview.value?.settings
-  if (!s || s.limitKind === 'unlimited') return 'Không giới hạn'
-  if (s.limitKind === 'range') return `${s.limitMin}–${s.limitMax} ảnh`
-  return `${s.limitMax ?? s.limitMin} ảnh`
-})
+  if (!s || s.limitKind === 'unlimited') return { key: 'gallery.limit.reached.unlimited' }
+  if (s.limitKind === 'range') return { key: 'gallery.limit.reached.range', params: { min: s.limitMin ?? 0, max: s.limitMax ?? 0 } }
+  return { key: 'gallery.limit.reached.count', params: { count: s.limitMax ?? s.limitMin ?? 0 } }
+}
 const subtitle = computed(() => {
   const o = overview.value
   if (!o) return ''
-  const prefix = o.status === 'PUBLISHED' ? (paged.total.value ? `${paged.total.value} ảnh · ` : '') : 'Bộ ảnh đã chốt · '
-  return `${prefix}Hạn ${format.date(o.expiresAt)}`
+  const date = format.date(o.expiresAt)
+  if (o.status !== 'PUBLISHED') return t('gallery.subtitle.finalized', { date })
+  return paged.total.value ? say('gallery.subtitle.published', { count: paged.total.value, date }) : t('gallery.subtitle.due', { date })
 })
 const limitHint = computed(() => {
   const s = overview.value?.settings
   if (!s || s.limitKind === 'unlimited') return ''
-  if (s.limitKind === 'range') return `Chọn từ ${s.limitMin}–${s.limitMax} ảnh`
-  if (s.limitKind === 'exact') return `Cần chọn đúng ${s.limitMax ?? s.limitMin} ảnh`
-  if (s.limitKind === 'minimum') return `Chọn ít nhất ${s.limitMin ?? s.limitMax} ảnh`
-  return `Chọn tối đa ${s.limitMax ?? s.limitMin} ảnh`
+  if (s.limitKind === 'range') return say('gallery.limit.hint.range', { min: s.limitMin ?? 0, max: s.limitMax ?? 0 })
+  if (s.limitKind === 'exact') return say('gallery.limit.hint.exact', { count: s.limitMax ?? s.limitMin ?? 0 })
+  if (s.limitKind === 'minimum') return say('gallery.limit.hint.minimum', { count: s.limitMin ?? s.limitMax ?? 0 })
+  return say('gallery.limit.hint.maximum', { count: s.limitMax ?? s.limitMin ?? 0 })
 })
 
 async function loadSelection() {
@@ -185,7 +196,7 @@ async function loadOverview(token: string | null): Promise<Overview> {
   } catch (cause) {
     const code = (cause as { statusCode?: number } | null)?.statusCode
     if (code !== 403) throw cause
-    if (!token) throw new LocalError('Link thiếu mã truy cập, hãy xin lại link đầy đủ từ người gửi hoặc studio')
+    if (!token) throw new KeyedError('gallery.missingToken')
     // Redeem only when the cookie is missing/stale; redeeming on every load would mint a new participant token each time.
     await $fetch(`${root}/access`, { method: 'POST', body: { token } })
     return (await $fetch<{ album: Overview }>(`${root}/access`)).album
@@ -207,7 +218,7 @@ async function enter() {
       catch (cause) { error.value = { cause, action: 'loadAlbum' } }
     }
     if (!current()) return
-    const selectionPromise = loadSelection().catch(() => { status.value = 'Chưa đồng bộ được lựa chọn. Đang thử lại…' })
+    const selectionPromise = loadSelection().catch(() => { status.value = SYNC_PENDING })
     await loadPhotos()
     if (!current()) return
     loading.value = false
@@ -221,7 +232,7 @@ async function enter() {
     }
     if (current() && import.meta.client) {
       pollTimer = setInterval(() => {
-        if (document.visibilityState === 'visible' && !busy.value && !pendingSelections.value && (!focusPhoto.value || !selectionLoaded.value)) void refreshAlbumState().catch(() => { status.value = 'Mất kết nối đồng bộ. Đang thử lại…' })
+        if (document.visibilityState === 'visible' && !busy.value && !pendingSelections.value && (!focusPhoto.value || !selectionLoaded.value)) void refreshAlbumState().catch(() => { status.value = SYNC_LOST })
       }, 4000)
     }
   } catch (cause) { if (current()) error.value = { cause, action: 'loadAlbum' } }
@@ -264,7 +275,7 @@ function toggle(photo: Photo) {
     // Another open photo means this note was already saved on the way there.
     if (noteFirst && noteDraft.photoId.value === photo.id && !await noteDraft.flush()) {
       if (overview.value?.currentCycle === cycle) setSelected(photo.id, true)
-      status.value = 'Chưa bỏ chọn được vì ghi chú chưa lưu.'
+      status.value = UNSELECT_BLOCKED
       return
     }
     await saveSelection(photo.id, wanted, cycle)
@@ -306,7 +317,7 @@ async function saveSelection(photoId: string, wanted: boolean, queuedCycle: numb
     }
     trackAnalyticsEvent({ name: 'guest_selection_save_rejected', ...context, cycle: result.cycle, attempt_id, outcome: result.status })
     if (overview.value?.currentCycle !== result.cycle) return
-    status.value = result.status === 'limit_reached' ? `Đã đạt giới hạn ${limitLabel.value}` : 'Lựa chọn đã thay đổi ở thiết bị khác. Đã đồng bộ lại.'
+    status.value = result.status === 'limit_reached' ? limitReached() : CHANGED_ELSEWHERE
   } catch (cause) {
     trackAnalyticsEvent({ name: 'guest_selection_save_failed', ...context, attempt_id, ...normalizeAnalyticsError(cause) })
     if (overview.value?.currentCycle !== queuedCycle) return
@@ -314,7 +325,7 @@ async function saveSelection(photoId: string, wanted: boolean, queuedCycle: numb
   }
   selectionLoaded.value = false
   try { await loadSelection() }
-  catch { status.value = 'Mất kết nối đồng bộ. Đang thử lại…' }
+  catch { status.value = SYNC_LOST }
 }
 
 function likeFocusPhoto() {
@@ -558,7 +569,7 @@ watch(focusIndex, index => { if (index >= 0 && index >= visiblePhotos.value.leng
 
 watch(status, message => {
   clearTimeout(statusTimer)
-  if (message) statusTimer = setTimeout(() => { if (status.value === message) status.value = '' }, 4000)
+  if (message) statusTimer = setTimeout(() => { if (status.value === message) status.value = null }, 4000)
 })
 
 function thumbnailBase(photo: Photo, mode: GalleryLayout) {
@@ -644,7 +655,7 @@ function warnUnsavedNote(event: BeforeUnloadEvent) {
 
 onBeforeRouteLeave(async () => {
   if (await noteDraft.flush()) return true
-  return window.confirm('Ghi chú chưa được lưu. Rời trang và bỏ bản nháp?')
+  return window.confirm(t('gallery.note.leave'))
 })
 
 onMounted(() => {
@@ -661,7 +672,7 @@ watch(galleryReady, ready => {
   if (!ready || reportedOpen) return
   reportedOpen = true
   void reportGalleryOpen(albumId, analyticsConfig.studioGalleryAnalyticsEnabled)
-    .catch(() => { status.value = 'Không ghi được lượt mở album vào thống kê studio.' })
+    .catch(() => { status.value = OPEN_NOT_COUNTED })
 })
 onBeforeUnmount(() => {
   active = false
@@ -687,7 +698,7 @@ onBeforeUnmount(() => {
     <SiteHeader />
     <main class="mx-auto max-w-7xl px-4 pb-28 pt-5 sm:px-8 sm:pt-8">
       <InAppBrowserNotice v-if="inAppGate && inAppNoticeVisible" :app="inAppGate.app" :platform="inAppGate.platform" :link="inAppGate.link" @continue="continueInApp" @retry="openInBrowser" />
-      <div v-else-if="loading" role="status" aria-busy="true" aria-label="Đang mở album">
+      <div v-else-if="loading" role="status" aria-busy="true" :aria-label="t('gallery.loading.album')">
         <UiSkeleton class="h-9 w-2/3 max-w-md sm:h-12" />
         <UiSkeleton class="mt-3 h-4 w-48 max-w-full" />
         <div class="mt-6 flex justify-end">
@@ -696,7 +707,7 @@ onBeforeUnmount(() => {
         <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
           <UiPhotoSkeleton v-for="n in 10" :key="n" heart class="aspect-[.8]" />
         </div>
-        <span class="sr-only">Đang mở album…</span>
+        <span class="sr-only">{{ t('gallery.loading.albumText') }}</span>
       </div>
       <UiNotice v-else-if="error && !overview" tone="error" class="p-5 sm:p-6">{{ failureText(error) }}</UiNotice>
       <template v-else-if="overview">
@@ -706,22 +717,22 @@ onBeforeUnmount(() => {
         </div>
         <div v-if="overview.canJoin && error" class="surface mt-6 max-w-md p-5 shadow-sm sm:mt-8 sm:p-6">
           <p role="alert" class="text-sm text-danger">{{ failureText(error) }}</p>
-          <UiButton class="mt-4" :loading="busy" @click="retryJoin">Thử lại</UiButton>
+          <UiButton class="mt-4" :loading="busy" @click="retryJoin">{{ t('gallery.retry') }}</UiButton>
         </div>
-        <div v-else-if="overview.canJoin" role="status" aria-busy="true" aria-label="Đang vào album" class="mt-8 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
+        <div v-else-if="overview.canJoin" role="status" aria-busy="true" :aria-label="t('gallery.loading.joining')" class="mt-8 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
           <UiPhotoSkeleton v-for="n in 10" :key="n" heart class="aspect-[.8]" />
-          <span class="sr-only">Đang vào album…</span>
+          <span class="sr-only">{{ t('gallery.loading.joiningText') }}</span>
         </div>
         <template v-else>
           <div class="mb-3 mt-5 flex items-center justify-between gap-3 px-1 sm:mb-4 sm:mt-6 sm:px-0">
-            <p class="text-sm font-semibold text-muted">{{ filter === 'selected' ? 'Ảnh đã chọn' : '' }}</p>
+            <p class="text-sm font-semibold text-muted">{{ filter === 'selected' ? t('gallery.selectedPhotos') : '' }}</p>
             <GalleryLayoutSwitch v-model="layout" @changed="next => trackAnalyticsEvent({ name: 'gallery_view_changed', analytics: overview?.analytics, cycle: overview?.currentCycle, actor_type: 'customer', screen_name: 'guest_album', layout: next, surface: 'customer' })" />
           </div>
-          <p v-if="overview.status === 'PUBLISHED' && !selectionLoaded" role="status" class="mb-3 px-1 text-xs text-muted sm:px-0">Đang đồng bộ lựa chọn…</p>
-          <div v-if="!paged.started.value" role="status" aria-label="Đang tải ảnh" class="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
+          <p v-if="overview.status === 'PUBLISHED' && !selectionLoaded" role="status" class="mb-3 px-1 text-xs text-muted sm:px-0">{{ t('gallery.loading.selection') }}</p>
+          <div v-if="!paged.started.value" role="status" :aria-label="t('gallery.loading.photos')" class="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
             <UiPhotoSkeleton v-for="n in 10" :key="n" heart class="aspect-[.8]" />
           </div>
-          <div v-else-if="!visiblePhotos.length && !paged.loading.value" class="surface p-6 text-center text-muted sm:p-8">{{ failureText(paged.error.value) || (filter === 'selected' ? 'Chưa có ảnh được chọn.' : 'Album chưa có ảnh có thể hiển thị.') }}</div>
+          <div v-else-if="!visiblePhotos.length && !paged.loading.value" class="surface p-6 text-center text-muted sm:p-8">{{ failureText(paged.error.value) || t(filter === 'selected' ? 'gallery.empty.selected' : 'gallery.empty.all') }}</div>
           <ClientOnly v-else>
             <PhotoGallery
               :items="visiblePhotos"
@@ -730,7 +741,7 @@ onBeforeUnmount(() => {
               :has-more="paged.hasMore.value"
               :loading="paged.loading.value"
               :caption-height="56"
-              label="Ảnh trong album"
+              :label="t('gallery.photo.list')"
               @end="paged.loadMore"
             >
               <template #default="{ item: photo, box, layout: mode, eager, priority }">
@@ -743,15 +754,15 @@ onBeforeUnmount(() => {
                   :eager="eager"
                   :priority="priority"
                   :failed="thumbnailState[photo.id] === 'failed'"
-                  :action-label="`Mở ảnh ${photo.filename}`"
+                  :action-label="t('gallery.photo.open', { name: photo.filename })"
                   :caption-height="56"
                   @activate="openPhoto(photo)"
                   @error="handleThumbnailError(photo.id)"
                 >
                   <template v-if="overview.status === 'PUBLISHED' || (downloadMode === 'basket' && canBasket)" #action>
                     <div class="flex items-center gap-1">
-                      <label v-if="downloadMode === 'basket' && canBasket" class="focus-ring grid min-h-11 min-w-11 place-items-center rounded-full bg-white/95 shadow-sm" :title="`Tải ${photo.filename}`"><input type="checkbox" class="size-5 accent-brand" :aria-label="`Tải ${photo.filename}`" :checked="downloadBasket.has(photo.id)" @change="toggleBasket(photo.id)"></label>
-                      <button v-if="overview.status === 'PUBLISHED'" type="button" class="focus-ring grid size-11 shrink-0 place-items-center rounded-full border text-lg shadow-sm transition-colors disabled:cursor-wait disabled:opacity-50" :class="selectedSet.has(photo.id) ? 'border-heart bg-heart-soft text-heart' : 'border-line bg-white/90 text-muted'" :aria-label="`${selectedSet.has(photo.id) ? 'Bỏ chọn' : 'Chọn'} ${photo.filename}`" :aria-pressed="selectedSet.has(photo.id)" :disabled="!canSelect" @click="toggle(photo)">♥</button>
+                      <label v-if="downloadMode === 'basket' && canBasket" class="focus-ring grid min-h-11 min-w-11 place-items-center rounded-full bg-white/95 shadow-sm" :title="t('gallery.photo.basket', { name: photo.filename })"><input type="checkbox" class="size-5 accent-brand" :aria-label="t('gallery.photo.basket', { name: photo.filename })" :checked="downloadBasket.has(photo.id)" @change="toggleBasket(photo.id)"></label>
+                      <button v-if="overview.status === 'PUBLISHED'" type="button" class="focus-ring grid size-11 shrink-0 place-items-center rounded-full border text-lg shadow-sm transition-colors disabled:cursor-wait disabled:opacity-50" :class="selectedSet.has(photo.id) ? 'border-heart bg-heart-soft text-heart' : 'border-line bg-white/90 text-muted'" :aria-label="t(selectedSet.has(photo.id) ? 'gallery.photo.unselect' : 'gallery.photo.select', { name: photo.filename })" :aria-pressed="selectedSet.has(photo.id)" :disabled="!canSelect" @click="toggle(photo)"><UiHeartIcon class="size-5" /></button>
                     </div>
                   </template>
                 </PhotoTile>
@@ -760,7 +771,7 @@ onBeforeUnmount(() => {
           </ClientOnly>
           <div v-if="paged.error.value && visiblePhotos.length" role="alert" class="mt-6 flex flex-wrap items-center justify-center gap-2 text-center text-sm text-danger">
             {{ failureText(paged.error.value) }}
-            <UiButton variant="secondary" size="sm" @click="paged.loadMore">Thử lại</UiButton>
+            <UiButton variant="secondary" size="sm" @click="paged.loadMore">{{ t('gallery.retry') }}</UiButton>
           </div>
         </template>
       </template>
@@ -774,59 +785,59 @@ onBeforeUnmount(() => {
         <div class="flex items-center gap-3 px-3 pt-[max(.5rem,env(safe-area-inset-top))] pb-2 sm:px-5 sm:py-3">
           <p class="shrink-0 text-sm font-semibold tabular-nums text-white/90">{{ focusIndex + 1 }} / {{ focusTotal }}</p>
           <h2 class="min-w-0 flex-1 truncate text-sm text-white/70" :title="focusPhoto.filename">{{ focusPhoto.filename }}</h2>
-          <label v-if="downloadMode === 'basket' && canBasket" class="grid size-11 shrink-0 place-items-center rounded-full bg-white/10" :title="`Tải ${focusPhoto.filename}`"><input type="checkbox" class="size-5 accent-brand" :aria-label="`Tải ${focusPhoto.filename}`" :checked="downloadBasket.has(focusPhoto.id)" @change="toggleBasket(focusPhoto.id)"></label>
-          <button v-if="overview?.download?.canSingle" type="button" :aria-label="`Tải ảnh gốc ${focusPhoto.filename}`" :aria-busy="singleSaving || singleStatus === 'loading'" :disabled="singleSaving" class="relative grid size-11 shrink-0 place-items-center rounded-full text-xl hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white disabled:cursor-wait" :title="singleStatus === 'ready' ? 'Ảnh gốc đã sẵn sàng' : 'Tải ảnh gốc'" @click="saveSingle(focusPhoto.id)">
+          <label v-if="downloadMode === 'basket' && canBasket" class="grid size-11 shrink-0 place-items-center rounded-full bg-white/10" :title="t('gallery.photo.basket', { name: focusPhoto.filename })"><input type="checkbox" class="size-5 accent-brand" :aria-label="t('gallery.photo.basket', { name: focusPhoto.filename })" :checked="downloadBasket.has(focusPhoto.id)" @change="toggleBasket(focusPhoto.id)"></label>
+          <button v-if="overview?.download?.canSingle" type="button" :aria-label="t('gallery.viewer.downloadNamed', { name: focusPhoto.filename })" :aria-busy="singleSaving || singleStatus === 'loading'" :disabled="singleSaving" class="relative grid size-11 shrink-0 place-items-center rounded-full text-xl hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white disabled:cursor-wait" :title="t(singleStatus === 'ready' ? 'gallery.viewer.originalReady' : 'gallery.viewer.download')" @click="saveSingle(focusPhoto.id)">
             <span v-if="singleSaving || singleStatus === 'loading'" aria-hidden="true" class="absolute inset-1.5 animate-spin rounded-full border-2 border-white/15 border-t-white/70 motion-reduce:animate-none" />
             <span aria-hidden="true">↓</span>
             <span v-if="singleStatus === 'ready'" aria-hidden="true" class="absolute right-1.5 top-1.5 size-2 rounded-full bg-green-400" />
           </button>
-          <button ref="focusCloseButton" type="button" class="grid size-11 shrink-0 place-items-center rounded-full text-xl hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white" aria-label="Đóng ảnh" @click="closePhoto">✕</button>
+          <button ref="focusCloseButton" type="button" class="grid size-11 shrink-0 place-items-center rounded-full text-xl hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white" :aria-label="t('gallery.viewer.close')" @click="closePhoto">✕</button>
         </div>
         <div ref="stageEl" class="relative flex min-h-0 flex-1 touch-manipulation items-center justify-center px-2 pb-2 select-none sm:px-20 sm:pb-6" @touchstart.passive="onStageTouchStart" @touchend.passive="onStageTouchEnd">
-          <p v-if="focusImageFailed" role="alert" class="p-6 text-center text-white/80">Không tải được ảnh gốc từ Google Drive.</p>
+          <p v-if="focusImageFailed" role="alert" class="p-6 text-center text-white/80">{{ t('gallery.viewer.imageFailed') }}</p>
           <div v-else class="photo-placeholder relative overflow-hidden rounded-md sm:rounded-lg" :class="focusBox ? '' : 'size-full'" :style="focusBox ? { width: `${focusBox.width}px`, height: `${focusBox.height}px` } : undefined" :data-loading="!focusLoaded ? '' : undefined" @dblclick="handleStageDoubleClick">
             <img v-if="focusBox" :key="focusPhoto.id" :src="focusSrc(focusPhoto)" :srcset="focusSrcset(focusPhoto)" :sizes="focusStage === 'drive' ? focusSizes(focusPhoto) : undefined" :alt="focusPhoto.filename" decoding="async" fetchpriority="high" referrerpolicy="no-referrer" class="absolute inset-0 size-full object-contain transition-opacity duration-200" :class="focusLoaded ? 'opacity-100' : 'opacity-0'" @load="handleFocusImageLoad" @error="handleFocusImageError">
-            <span aria-hidden="true" class="pointer-events-none absolute inset-0 grid place-items-center text-8xl text-white drop-shadow-lg transition-[opacity,transform] duration-300 motion-reduce:transition-none" :class="heartPop ? 'scale-100 opacity-100' : 'scale-50 opacity-0'">♥</span>
+            <span aria-hidden="true" class="pointer-events-none absolute inset-0 grid place-items-center text-8xl text-white drop-shadow-lg transition-[opacity,transform] duration-300 motion-reduce:transition-none" :class="heartPop ? 'scale-100 opacity-100' : 'scale-50 opacity-0'"><UiHeartIcon class="size-24" /></span>
           </div>
-          <button v-if="hasPrev" type="button" class="absolute left-2 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-black/45 backdrop-blur hover:bg-black/65 focus-visible:outline-2 focus-visible:outline-white sm:left-4 sm:size-12" aria-label="Ảnh trước" @click="step(-1)">
+          <button v-if="hasPrev" type="button" class="absolute left-2 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-black/45 backdrop-blur hover:bg-black/65 focus-visible:outline-2 focus-visible:outline-white sm:left-4 sm:size-12" :aria-label="t('gallery.viewer.previous')" @click="step(-1)">
             <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
           </button>
-          <button v-if="hasNext" type="button" class="absolute right-2 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-black/45 backdrop-blur hover:bg-black/65 focus-visible:outline-2 focus-visible:outline-white sm:right-4 sm:size-12" aria-label="Ảnh tiếp theo" @click="step(1)">
+          <button v-if="hasNext" type="button" class="absolute right-2 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-black/45 backdrop-blur hover:bg-black/65 focus-visible:outline-2 focus-visible:outline-white sm:right-4 sm:size-12" :aria-label="t('gallery.viewer.next')" @click="step(1)">
             <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
           </button>
         </div>
         <div v-if="sharePrompt" class="flex justify-center px-3 pb-3">
           <button type="button" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-brand" @click="shareReadySingle">
             <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-4"><path d="M10 3.5v9M6 9l4 4 4-4M4 16.5h12" /></svg>
-            Ảnh gốc đã sẵn sàng — Lưu vào Ảnh
+            {{ t('gallery.viewer.saveToPhotos') }}
           </button>
         </div>
         <p v-if="singleMessage" role="status" class="px-3 pb-3 text-center text-xs text-white/80">{{ singleText }}</p>
       </div>
       <aside v-if="overview?.status === 'PUBLISHED' || noteUnsettled" class="shrink-0 rounded-t-2xl bg-white px-3 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] text-ink sm:max-h-none sm:w-80 sm:overflow-y-auto sm:rounded-none sm:p-5 lg:w-96" :class="noteOpen ? 'max-h-[45dvh] overflow-y-auto overscroll-contain' : ''">
         <div class="flex items-center gap-2 sm:block">
-          <button type="button" class="focus-ring min-h-11 min-w-0 flex-1 rounded-full border text-base font-semibold transition-colors disabled:cursor-wait disabled:opacity-50 sm:min-h-12 sm:w-full" :class="focusSelected ? 'border-heart bg-heart text-white' : 'border-line-strong bg-white text-brand'" :aria-pressed="focusSelected" :disabled="!canSelect" @click="toggle(focusPhoto)">{{ focusSelected ? '♥ Đã chọn' : '♡ Chọn ảnh' }}</button>
+          <button type="button" class="focus-ring inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-full border text-base font-semibold transition-colors disabled:cursor-wait disabled:opacity-50 sm:min-h-12 sm:w-full" :class="focusSelected ? 'border-heart bg-heart text-white' : 'border-line-strong bg-white text-brand'" :aria-pressed="focusSelected" :disabled="!canSelect" @click="toggle(focusPhoto)"><UiHeartIcon :filled="focusSelected" class="size-5 shrink-0" />{{ t(focusSelected ? 'gallery.viewer.selected' : 'gallery.viewer.select') }}</button>
           <button v-if="showNote" type="button" class="focus-ring inline-flex min-h-11 max-w-[50%] shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-4 text-sm font-semibold text-brand sm:hidden" :aria-expanded="noteOpen" aria-controls="focus-note-panel" @click="toggleNote">
             <span aria-hidden="true">{{ noteOpen ? '⌄' : '✎' }}</span>
-            <span class="truncate"><span class="sr-only">Ghi chú: </span>{{ noteOpen ? 'Thu gọn' : notePreview || 'Ghi chú' }}</span>
-            <span v-if="noteState === 'load-error'" class="text-heart"><span aria-hidden="true">!</span><span class="sr-only">(lỗi tải)</span></span>
-            <span v-else-if="noteNeedsAttention && !noteOpen" class="text-heart"><span aria-hidden="true">!</span><span class="sr-only">Ghi chú chưa được lưu</span></span>
+            <span class="truncate"><span class="sr-only">{{ t('gallery.note.prefix') }} </span>{{ noteOpen ? t('gallery.note.collapse') : notePreview || t('gallery.note.title') }}</span>
+            <span v-if="noteState === 'load-error'" class="text-heart"><span aria-hidden="true">!</span><span class="sr-only">{{ t('gallery.note.loadErrorFlag') }}</span></span>
+            <span v-else-if="noteNeedsAttention && !noteOpen" class="text-heart"><span aria-hidden="true">!</span><span class="sr-only">{{ t('gallery.note.unsavedFlag') }}</span></span>
           </button>
         </div>
         <div id="focus-note-panel" :class="noteOpen ? 'block' : 'hidden sm:block'">
           <PhotoNotePanel v-if="showNote" :key="focusPhoto.id" v-model:text="noteText" :state="noteState" :conflict="noteConflict" :dirty="noteDirty" @retry="noteDraft.flush()" @reload="openNote(focusPhoto.id)" @discard="discardNote" @keep-mine="noteDraft.keepMine()" @use-theirs="noteDraft.useTheirs()" />
-          <p v-else-if="overview?.joined" class="mt-3 text-sm text-muted">Chọn ảnh này để ghi chú cần chỉnh sửa.</p>
+          <p v-else-if="overview?.joined" class="mt-3 text-sm text-muted">{{ t('gallery.note.selectFirst') }}</p>
         </div>
         <p role="status" aria-live="polite" :class="status ? 'mt-1 text-xs text-muted' : 'sr-only'">{{ statusText }}</p>
       </aside>
     </div>
-    <div v-if="previewUrl" class="fixed inset-0 z-40 flex flex-col bg-black text-white" role="dialog" aria-modal="true" aria-label="Lưu ảnh gốc">
+    <div v-if="previewUrl" class="fixed inset-0 z-40 flex flex-col bg-black text-white" role="dialog" aria-modal="true" :aria-label="t('gallery.preview.title')">
       <div class="flex items-center gap-3 px-3 pt-[max(.5rem,env(safe-area-inset-top))] pb-2">
-        <p class="min-w-0 flex-1 text-sm font-semibold">Nhấn giữ ảnh, chọn “Lưu vào Ảnh”</p>
-        <button type="button" class="grid size-11 shrink-0 place-items-center rounded-full text-xl hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white" aria-label="Đóng ảnh gốc" @click="closePreview">✕</button>
+        <p class="min-w-0 flex-1 text-sm font-semibold">{{ t('gallery.preview.instruction') }}</p>
+        <button type="button" class="grid size-11 shrink-0 place-items-center rounded-full text-xl hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white" :aria-label="t('gallery.preview.close')" @click="closePreview">✕</button>
       </div>
-      <img :src="previewUrl" :alt="focusPhoto?.filename ?? 'Ảnh gốc'" class="min-h-0 flex-1 object-contain">
-      <p class="px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-white/70">Nếu không thấy mục lưu, hãy mở link album bằng Safari (menu ⋯ → Mở trong trình duyệt).</p>
+      <img :src="previewUrl" :alt="focusPhoto?.filename ?? t('gallery.preview.alt')" class="min-h-0 flex-1 object-contain">
+      <p class="px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-white/70">{{ t('gallery.preview.help') }}</p>
     </div>
     <DownloadSheet v-if="downloadSheetOpen && overview?.download" :mode="downloadMode" :basket-count="downloadBasket.size" :selected-count="overview.download.selectedCount" :capabilities="overview.download" :plan="downloadPlan" :busy="downloadBusy" :error="downloadError" :share-eligible="shareEligible" :share-ready="shareReady" :share-status="shareStatus" :transfer-busy="transferBusy" :transfer-part="transferPart" :transfer-bytes="transferBytes" :completed-parts="completedParts" :failed-parts="failedParts" :transfer-message="transferMessage" :photos-mode="photosMode" :batches="saveBatches" :batch-state="batchState" @save-batch="saveBatch" @retry-batch="retryBatch" @close="closeDownloadSheet" @mode="setDownloadMode" @clear="clearBasket" @prepare="prepareCurrentDownload" @prepare-files="prepareFiles" @share="sharePrepared" @download-part="downloadPart" @cancel="cancelTransfer" />
   </div>

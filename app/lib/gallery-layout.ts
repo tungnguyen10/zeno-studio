@@ -1,10 +1,13 @@
+// The home demo still reads Vietnamese labels; the switch itself translates by `value`.
+import { layout as names } from '../../i18n/locales/vi/gallery.json'
+
 export type GalleryLayout = 'justified' | 'grid' | 'masonry' | 'list'
 
 export const GALLERY_LAYOUTS: { value: GalleryLayout; label: string }[] = [
-  { value: 'justified', label: 'Hàng đều' },
-  { value: 'grid', label: 'Lưới' },
-  { value: 'masonry', label: 'So le' },
-  { value: 'list', label: 'Danh sách' },
+  { value: 'justified', label: names.justified },
+  { value: 'grid', label: names.grid },
+  { value: 'masonry', label: names.masonry },
+  { value: 'list', label: names.list },
 ]
 
 export interface Dimensions { width: number | null; height: number | null }

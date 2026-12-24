@@ -229,11 +229,11 @@ test('shows the note field only while the photo is selected', async ({ page }) =
   await page.getByRole('button', { name: 'Mở ảnh Ảnh F.JPG' }).click()
   await expect(page.getByText('Chọn ảnh này để ghi chú cần chỉnh sửa.')).toBeVisible()
   await expect(page.getByLabel('Ghi chú chỉnh sửa')).toHaveCount(0)
-  await page.getByRole('button', { name: '♡ Chọn ảnh' }).click()
+  await page.getByRole('button', { name: 'Chọn ảnh', exact: true }).click()
   await expect(page.getByLabel('Ghi chú chỉnh sửa')).toHaveValue('Chỉnh sáng')
-  await page.getByRole('button', { name: '♥ Đã chọn' }).click()
+  await page.getByRole('button', { name: 'Đã chọn', exact: true }).click()
   await expect(page.getByLabel('Ghi chú chỉnh sửa')).toHaveCount(0)
-  await page.getByRole('button', { name: '♡ Chọn ảnh' }).click()
+  await page.getByRole('button', { name: 'Chọn ảnh', exact: true }).click()
   await expect(page.getByLabel('Ghi chú chỉnh sửa')).toHaveValue('Chỉnh sáng')
 })
 
@@ -307,7 +307,7 @@ test('hearts respond instantly and saves are sent in order; double-click selects
   await expect.poll(() => selectionPuts).toEqual([1, 2])
   await page.getByRole('button', { name: 'Mở ảnh Nav 0.JPG' }).click()
   await page.getByRole('dialog').getByRole('img', { name: 'Nav 0.JPG' }).dblclick()
-  await expect(page.getByRole('button', { name: '♥ Đã chọn' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Đã chọn', exact: true })).toBeVisible()
   await expect.poll(() => selectionPuts).toEqual([1, 2, 3])
 })
 
@@ -339,7 +339,7 @@ test.describe('focus view on mobile', () => {
     await page.goto(`/album/${albumId}`)
     await page.getByRole('button', { name: 'Mở ảnh Nav 0.JPG' }).click()
     const aside = page.getByRole('dialog').locator('aside')
-    await expect(page.getByRole('button', { name: '♥ Đã chọn' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Đã chọn', exact: true })).toBeVisible()
     await expect(page.getByLabel('Ghi chú chỉnh sửa')).toBeHidden()
     expect((await aside.boundingBox())!.height).toBeLessThan(90)
 
@@ -359,7 +359,7 @@ test.describe('focus view on mobile', () => {
     await expect(page.getByRole('dialog', { name: 'Nav 1.JPG' })).toBeVisible()
     await expect(page.getByRole('button', { name: /Ghi chú/ })).toHaveCount(0)
     // Off centre: the dev server's Nuxt DevTools button floats over the middle of the collapsed panel.
-    await page.getByRole('button', { name: '♡ Chọn ảnh' }).click({ position: { x: 24, y: 22 } })
+    await page.getByRole('button', { name: 'Chọn ảnh', exact: true }).click({ position: { x: 24, y: 22 } })
     await expect(page.getByRole('button', { name: /Ghi chú/ })).toHaveAttribute('aria-expanded', 'false')
   })
 })

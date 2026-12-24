@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { GALLERY_LAYOUTS, type GalleryLayout } from '~/lib/gallery-layout'
 
+const { t } = useI18n()
 const layout = defineModel<GalleryLayout>({ required: true })
 const emit = defineEmits<{ changed: [layout: GalleryLayout] }>()
 
@@ -19,15 +21,15 @@ const ICONS: Record<GalleryLayout, string> = {
 </script>
 
 <template>
-  <div class="inline-flex rounded-full border border-line bg-white p-0.5" role="group" aria-label="Kiểu hiển thị">
+  <div class="inline-flex rounded-full border border-line bg-white p-0.5" role="group" :aria-label="t('gallery.layout.label')">
     <button
       v-for="option in GALLERY_LAYOUTS"
       :key="option.value"
       type="button"
       class="focus-ring grid size-11 place-items-center rounded-full transition-colors"
       :class="layout === option.value ? 'bg-brand text-white' : 'text-muted hover:bg-tint'"
-      :aria-label="option.label"
-      :title="option.label"
+      :aria-label="t(`gallery.layout.${option.value}`)"
+      :title="t(`gallery.layout.${option.value}`)"
       :aria-pressed="layout === option.value"
       @click="chooseLayout(option.value)"
     >
