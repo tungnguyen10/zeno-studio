@@ -7,14 +7,11 @@ import ja from '../../i18n/locales/ja/errors.json'
 import vi from '../../i18n/locales/vi/errors.json'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
-// These report browser file errors, not API errors.
-const exempt = ['app/composables/useLocalPhotoFilter.ts', 'app/services/local-filter/copyEngine.ts']
 const rawMessage = /\b(cause|error|body|err|e|data|reason)(\.value)?\??\.message\b|\.statusMessage\b/
 
 const offending = readdirSync(join(root, 'app'), { recursive: true, withFileTypes: true })
   .filter(entry => entry.isFile() && /\.(ts|vue)$/.test(entry.name))
   .map(entry => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/'))
-  .filter(file => !exempt.includes(file))
   .flatMap(file => readFileSync(join(root, file), 'utf8').split('\n')
     .flatMap((line, index) => rawMessage.test(line) ? [`${file}:${index + 1}`] : []))
 

@@ -12,6 +12,7 @@ const groups = {
   auth: (locale: Locale) => import(`./locales/${locale}/auth.json`),
   analytics: (locale: Locale) => import(`./locales/${locale}/analytics.json`),
   results: (locale: Locale) => import(`./locales/${locale}/results.json`),
+  filter: (locale: Locale) => import(`./locales/${locale}/filter.json`),
 }
 
 export async function loadMessages(locale: Locale): Promise<Record<string, unknown>> {

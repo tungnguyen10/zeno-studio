@@ -1,19 +1,20 @@
+import type { FilterText } from '~~/app/lib/local-filter-error'
 import type { LocalFile } from '~~/shared/domain/file-matching'
 
 type EnumerableDirectory = FileSystemDirectoryHandle & { entries(): AsyncIterableIterator<[string, FileSystemHandle]> }
 export interface IndexedFile extends LocalFile { handle: FileSystemFileHandle }
-export interface ScanResult { files: IndexedFile[]; warnings: string[] }
+export interface ScanResult { files: IndexedFile[]; warnings: FilterText[] }
 
 export async function scanDirectory(
   source: FileSystemDirectoryHandle,
   options: { excludedPaths?: string[]; signal?: AbortSignal; onProgress?: (count: number) => void } = {},
 ): Promise<ScanResult> {
   const files: IndexedFile[] = []
-  const warnings: string[] = []
+  const warnings: FilterText[] = []
   const excluded = new Set((options.excludedPaths ?? []).map(path => path.normalize('NFC').toLowerCase()))
   let seen = 0
   async function visit(directory: FileSystemDirectoryHandle, prefix: string, depth: number): Promise<void> {
-    if (depth > 64) { warnings.push(`Bỏ qua ${prefix}: vượt giới hạn 64 cấp.`); return }
+    if (depth > 64) { warnings.push({ key: 'filter.code.scan.depth', params: { path: prefix } }); return }
     try {
       for await (const [name, handle] of (directory as EnumerableDirectory).entries()) {
         if (options.signal?.aborted) throw new DOMException('Scan stopped', 'AbortError')
@@ -39,7 +40,7 @@ export async function scanDirectory(
       if (error instanceof DOMException && error.name === 'AbortError') throw error
       // The chosen folder itself is gone (moved, deleted, unplugged): the caller must ask for another one.
       if (depth === 0 && error instanceof DOMException && error.name === 'NotFoundError') throw error
-      warnings.push(`Không đọc được ${prefix || source.name}.`)
+      warnings.push({ key: 'filter.code.scan.unreadable', params: { path: prefix || source.name } })
     }
   }
   await visit(source, '', 0)
