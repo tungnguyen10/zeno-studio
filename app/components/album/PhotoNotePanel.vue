@@ -15,7 +15,10 @@ const { t } = useI18n()
 const SUGGESTIONS = ['brighten', 'smoothSkin', 'removePerson', 'cropCloser'] as const
 // A chip writes through the same model as typing, so saving and conflicts behave alike.
 function suggest(key: typeof SUGGESTIONS[number]) {
-  text.value = appendNoteSuggestion(text.value, t(`gallery.note.suggestions.${key}`))
+  // Leaving the field makes an IME commit its word now; committed later, it would overwrite the suggestion.
+  const field = root.value?.querySelector('textarea')
+  field?.blur()
+  text.value = appendNoteSuggestion(field?.value ?? text.value, t(`gallery.note.suggestions.${key}`))
 }
 const root = ref<HTMLElement | null>(null)
 const copyMessage = ref<'' | 'copied' | 'copyFailed'>('')
@@ -88,7 +91,8 @@ async function copy() {
       </div>
     </div>
     <template v-else>
-      <label class="block text-lg font-bold leading-snug"><span class="flex min-h-11 items-center max-sm:pr-12 sm:min-h-0">{{ t('gallery.note.label') }}</span><UiTextarea id="focus-note" v-model="text" :readonly="state === 'stale'" maxlength="5000" rows="3" name="photo-note" class="mt-2 py-3 text-base font-normal leading-normal sm:min-h-36 [@media(max-height:500px)]:min-h-0" :placeholder="t('gallery.note.placeholder')" @input="takeInput" /></label>
+      <h3 id="focus-note-heading" tabindex="-1" class="focus-ring flex min-h-11 items-center text-lg font-bold leading-snug max-sm:pr-12 sm:min-h-0">{{ t('gallery.note.label') }}</h3>
+      <UiTextarea id="focus-note" v-model="text" aria-labelledby="focus-note-heading" :readonly="state === 'stale'" maxlength="5000" rows="3" name="photo-note" class="mt-2 py-3 text-base font-normal leading-normal sm:min-h-36 [@media(max-height:500px)]:min-h-0" :placeholder="t('gallery.note.placeholder')" @input="takeInput" />
       <div v-if="state !== 'stale'" role="group" :aria-label="t('gallery.note.suggestions.label')" class="mt-3 flex flex-wrap gap-2">
         <button v-for="key in SUGGESTIONS" :key="key" type="button" class="focus-ring min-h-11 rounded-full border border-line-strong bg-white px-3.5 text-sm font-semibold text-brand" @click="suggest(key)">{{ t(`gallery.note.suggestions.${key}`) }}</button>
       </div>

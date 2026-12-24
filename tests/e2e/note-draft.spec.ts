@@ -590,6 +590,19 @@ test('a word still being composed is saved to the photo it was typed on', async 
   expect(server.notes[photoB]!.body).toBe('')
 })
 
+test('a suggestion tapped while a word is being composed keeps both', async ({ page }) => {
+  const server = await mockAlbum(page)
+  await openNote(page)
+  await compose(page, 'Chỉnh sáng')
+  // As an IME does: leaving the field commits the word.
+  await noteField(page).evaluate(field => field.addEventListener('blur', () => field.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true })), { once: true }))
+  // A tap on iOS does not move the focus by itself.
+  await page.getByRole('button', { name: 'Cắt cận hơn' }).evaluate((button: HTMLElement) => button.click())
+  await noteField(page).evaluate(field => field.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true })))
+  await expect(noteField(page)).toHaveValue('Chỉnh sáng\nCắt cận hơn')
+  await expect.poll(() => server.notes[photoA]!.body).toBe('Chỉnh sáng\nCắt cận hơn')
+})
+
 test('a conflict keeps the word still being composed', async ({ page }) => {
   const server = await mockAlbum(page)
   await openNote(page)
@@ -647,7 +660,7 @@ test('a note write that never answers times out and can be abandoned', async ({ 
   await page.getByRole('button', { name: 'Đóng ghi chú' }).click()
   await expect(noteField(page)).toBeHidden()
   await page.getByRole('button', { name: 'Đóng ảnh' }).click()
-  await expect(page.getByText('Đang lưu ghi chú…')).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Đang lưu ghi chú…', visible: true })).toBeVisible()
   await page.clock.fastForward(15_000)
   await expect(page.getByText(SAVE_ERROR)).toBeVisible()
   await expect(dialog(page, photoA)).toBeVisible()
@@ -659,7 +672,7 @@ test('a note write that never answers times out and can be abandoned', async ({ 
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
-test('stepping while a save is pending opens the collapsed note', async ({ page }) => {
+test('stepping while a save is pending says so without raising the closed note', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 })
   const server = await mockAlbum(page)
   server.noteGate = new Promise<void>(() => {})
@@ -668,7 +681,9 @@ test('stepping while a save is pending opens the collapsed note', async ({ page 
   await noteField(page).fill('Chỉnh sáng')
   await page.getByRole('button', { name: 'Đóng ghi chú' }).click()
   await page.getByRole('button', { name: 'Ảnh tiếp theo' }).click()
-  await expect(page.getByText('Đang lưu ghi chú…')).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Đang lưu ghi chú…', visible: true })).toBeVisible()
+  await expect(noteField(page)).toBeHidden()
+  await expect(dialog(page, photoA)).toBeVisible()
 })
 
 test('a selection write that never answers does not hold the photo open', async ({ page }) => {

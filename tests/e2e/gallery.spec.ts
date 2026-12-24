@@ -348,7 +348,7 @@ test.describe('focus view on mobile', () => {
     await expect(noteToggle).toHaveAttribute('aria-expanded', 'false')
     await noteToggle.click()
     await expect(noteToggle).toHaveAttribute('aria-expanded', 'true')
-    await expect(page.getByLabel('Bạn muốn chỉnh gì?')).toBeFocused()
+    await expect(page.getByRole('heading', { name: 'Bạn muốn chỉnh gì?' })).toBeFocused()
     await page.getByLabel('Bạn muốn chỉnh gì?').fill('Làm sáng da')
     await expect.poll(() => savedNotes).toEqual(['Làm sáng da'])
     await page.getByRole('button', { name: 'Đóng ghi chú' }).click()

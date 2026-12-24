@@ -28,6 +28,11 @@ const range = computed(() => {
 })
 const visible = computed(() => props.items.slice(range.value.first, range.value.last).map((item, offset) => ({ item, index: range.value.first + offset })))
 
+// Read from the event: it can arrive after the viewer has closed, when the ref is already empty.
+function follow(event: Event) {
+  scrollLeft.value = (event.target as HTMLElement).scrollLeft
+}
+
 // Keeps the open photo in the middle.
 async function centre() {
   await nextTick()
@@ -50,7 +55,7 @@ onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
-  <div ref="strip" role="group" :aria-label="t('gallery.viewer.filmstrip')" class="shrink-0 overflow-x-auto overscroll-contain py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" @scroll.passive="scrollLeft = strip!.scrollLeft">
+  <div ref="strip" role="group" :aria-label="t('gallery.viewer.filmstrip')" class="shrink-0 overflow-x-auto overscroll-contain py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" @scroll.passive="follow">
     <div class="relative h-13" :style="{ width: `${items.length * PITCH + EDGE * 2 - (PITCH - WIDTH)}px` }">
       <button
         v-for="{ item, index } in visible"

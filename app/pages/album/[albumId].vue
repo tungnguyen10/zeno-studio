@@ -38,6 +38,7 @@ const UNSELECT_BLOCKED: Message = { key: 'gallery.status.unselectBlocked' }
 const CHANGED_ELSEWHERE: Message = { key: 'gallery.status.changedElsewhere' }
 const OPEN_NOT_COUNTED: Message = { key: 'gallery.status.openNotCounted' }
 const NOTES_NOT_LOADED: Message = { key: 'gallery.status.notesNotLoaded' }
+const NOTE_SAVING: Message = { key: 'gallery.note.saving' }
 const route = useRoute()
 const analyticsConfig = useRuntimeConfig().public
 const format = useLocaleFormat()
@@ -164,14 +165,46 @@ const showNote = computed(() => focusSelected.value || noteUnsettled.value)
 const focusBox = computed(() => focusPhoto.value ? fitBox(focusPhoto.value) : null)
 
 const noteToggle = ref<HTMLButtonElement | null>(null)
+const noteCloseButton = ref<HTMLButtonElement | null>(null)
+// Below 640 px the note is a sheet over the viewer; from there up it is part of the side panel.
+const phone = ref(false)
+let phoneQuery: MediaQueryList | undefined
+const followWidth = () => { phone.value = !!phoneQuery?.matches }
+const sheetUp = computed(() => phone.value && noteOpen.value && showNote.value)
 function showNoteSheet() {
   noteOpen.value = true
-  void nextTick(() => document.getElementById('focus-note')?.focus({ preventScroll: true }))
+  // The heading, not the field: the keyboard would cover the suggestions.
+  void nextTick(() => (document.getElementById('focus-note-heading') ?? noteCloseButton.value)?.focus({ preventScroll: true }))
 }
 function closeNoteSheet() {
   noteOpen.value = false
+  // A save that fails brings the sheet back through `noteNeedsAttention`; a failure already read may be put away.
+  if (!noteNeedsAttention.value) void noteDraft.flush()
   void nextTick(() => noteToggle.value?.focus({ preventScroll: true }))
 }
+function handleNoteFocus(event: FocusEvent) {
+  // A field being typed in stays on screen when the phone is turned upright.
+  if (event.target instanceof HTMLTextAreaElement) noteOpen.value = true
+}
+// A keyboard covers the bottom of the layout viewport, so the sheet is lifted by what it covers.
+const sheetLift = shallowRef<{ transform: string; maxHeight: string }>()
+function followKeyboard() {
+  const viewport = window.visualViewport
+  // Pinch zoom shrinks the visual viewport too, and is no keyboard.
+  const covered = viewport && viewport.scale <= 1.01 ? Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)) : 0
+  sheetLift.value = viewport && covered ? { transform: `translateY(-${covered}px)`, maxHeight: `min(75dvh, ${viewport.height}px)` } : undefined
+}
+function stopFollowingKeyboard() {
+  window.visualViewport?.removeEventListener('resize', followKeyboard)
+  window.visualViewport?.removeEventListener('scroll', followKeyboard)
+  sheetLift.value = undefined
+}
+watch(sheetUp, up => {
+  if (!up) return stopFollowingKeyboard()
+  window.visualViewport?.addEventListener('resize', followKeyboard)
+  window.visualViewport?.addEventListener('scroll', followKeyboard)
+  followKeyboard()
+})
 const maxSelected = computed(() => {
   const s = overview.value?.settings
   return !s || s.limitKind === 'unlimited' || s.limitKind === 'minimum' ? null : s.limitMax ?? s.limitMin
@@ -213,11 +246,13 @@ function smallSrc(id: string, photo: Photo | undefined) {
 }
 // Reading the list makes this follow pages as they arrive.
 const covers = computed(() => selectedIds.value.slice(-3).map(id => ({ id, src: smallSrc(id, visiblePhotos.value.find(item => item.id === id) ?? knownPhotos.get(id)) })))
+// Kept apart from the wall's: a strip image is another size and may fail on its own.
+const stripFailed = ref(new Set<string>())
 // Getters: with thousands of photos, only the thumbnails on screen are worked out, and a heart does not rebuild the list.
 const stripItems = computed(() => visiblePhotos.value.map(photo => ({
   id: photo.id,
   filename: photo.filename,
-  get src() { return smallSrc(photo.id, photo) },
+  get src() { return stripFailed.value.has(photo.id) ? `${root}/photos/${photo.id}/image?variant=thumbnail` : smallSrc(photo.id, photo) },
   get selected() { return filter.value === 'final' || selectedSet.value.has(photo.id) },
 })))
 
@@ -526,10 +561,11 @@ function pushViewerEntry() {
 // A restore after `discard` is waited for like a save: leaving now would drop it.
 const notePending = () => noteDirty.value || noteState.value === 'saving' || noteRestoring.value
 
-// The collapsed panel on mobile would hide why the photo has not moved yet.
-function flushNoteBeforeMoving() {
-  if (notePending()) noteOpen.value = true
-  return noteDraft.flush()
+// A closed sheet stays down while saving; the message says why the photo has not moved yet.
+async function flushNoteBeforeMoving() {
+  if (notePending() && phone.value && !noteOpen.value) status.value = NOTE_SAVING
+  try { return await noteDraft.flush() }
+  finally { if (status.value === NOTE_SAVING) status.value = null }
 }
 
 // ✕ and Escape end here too: the viewer is only hidden once `popstate` reports that its entry is gone.
@@ -547,6 +583,7 @@ async function closePhoto() {
 }
 
 function handlePopState() {
+  const asked = backPending
   backPending = false
   // Leaving the album is for the route leave guard.
   if (location.pathname !== albumPath) return
@@ -557,6 +594,12 @@ function handlePopState() {
   if (previewUrl.value) {
     closePreview()
     pushViewerEntry()
+    return
+  }
+  // The customer's Back puts the note sheet away first; one the viewer asked for goes through.
+  if (!asked && sheetUp.value) {
+    pushViewerEntry()
+    closeNoteSheet()
     return
   }
   // A running save can leave more to send even when the text looks saved.
@@ -700,6 +743,7 @@ function handleFocusKey(event: KeyboardEvent) {
   if (event.isComposing || event.keyCode === 229 || !focusPhoto.value || downloadSheetOpen.value) return
   if (event.key === 'Escape') {
     if (previewUrl.value) closePreview()
+    else if (sheetUp.value) closeNoteSheet()
     else void closePhoto()
     return
   }
@@ -841,6 +885,9 @@ onBeforeRouteLeave(async () => {
 
 onMounted(() => {
   albumPath = location.pathname
+  phoneQuery = window.matchMedia('(max-width: 639.98px)')
+  phoneQuery.addEventListener('change', followWidth)
+  followWidth()
   window.addEventListener('keydown', handleFocusKey)
   // Capture: runs ahead of Vue Router's own listener, so the entry is updated however soon the router reads it.
   window.addEventListener('popstate', handlePopState, true)
@@ -871,6 +918,8 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', flushNoteWhenHidden)
   stageObserver?.disconnect()
   cancelPreloads()
+  phoneQuery?.removeEventListener('change', followWidth)
+  if (sheetUp.value) stopFollowingKeyboard()
   document.documentElement.style.overflow = ''
 })
 </script>
@@ -995,7 +1044,7 @@ onBeforeUnmount(() => {
           </button>
           <div class="min-w-0 text-center">
             <p class="text-[0.9375rem] font-semibold tabular-nums">{{ focusIndex + 1 }} / {{ wallTotal }}</p>
-            <h2 class="sr-only">{{ focusPhoto.filename }}</h2>
+            <h2 class="sr-only sm:not-sr-only"><span class="block truncate text-xs text-white/70" :title="focusPhoto.filename">{{ focusPhoto.filename }}</span></h2>
           </div>
           <div class="flex justify-end">
             <label v-if="downloadMode === 'basket' && canBasket" class="grid size-11 shrink-0 place-items-center rounded-full bg-white/10" :title="t('gallery.photo.basket', { name: focusPhoto.filename })"><input type="checkbox" class="size-5 accent-brand" :aria-label="t('gallery.photo.basket', { name: focusPhoto.filename })" :checked="downloadBasket.has(focusPhoto.id)" @change="toggleBasket(focusPhoto.id)"></label>
@@ -1019,8 +1068,8 @@ onBeforeUnmount(() => {
             <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
           </button>
         </div>
-        <PhotoFilmstrip :class="!(overview?.status === 'PUBLISHED' || noteUnsettled) && 'pb-[max(.875rem,env(safe-area-inset-bottom))]'" :items="stripItems" :current-id="focusPhoto.id" :total="wallTotal" @open="openFromStrip" @end="paged.loadMore" @error="handleThumbnailError" />
-        <div v-if="sharePrompt" class="flex justify-center px-3 pb-3">
+        <PhotoFilmstrip :class="!(overview?.status === 'PUBLISHED' || noteUnsettled) && 'pb-[max(.875rem,env(safe-area-inset-bottom))]'" :items="stripItems" :current-id="focusPhoto.id" :total="wallTotal" :inert="sheetUp" @open="openFromStrip" @end="paged.loadMore" @error="stripFailed.add($event)" />
+        <div v-if="sharePrompt" class="flex justify-center px-3 pb-3" :inert="sheetUp">
           <button type="button" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-brand" @click="shareReadySingle">
             <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-4"><path d="M10 3.5v9M6 9l4 4 4-4M4 16.5h12" /></svg>
             {{ t('gallery.viewer.saveToPhotos') }}
@@ -1029,7 +1078,7 @@ onBeforeUnmount(() => {
         <p v-if="singleMessage" role="status" class="px-3 pb-3 text-center text-xs text-white/80">{{ singleText }}</p>
       </div>
       <aside v-if="overview?.status === 'PUBLISHED' || noteUnsettled" class="shrink-0 px-3.5 pt-2 pb-[max(.875rem,env(safe-area-inset-bottom))] sm:flex sm:w-80 sm:flex-col sm:overflow-y-auto sm:bg-white sm:p-6 sm:text-ink lg:w-[23.75rem]">
-        <div class="flex shrink-0 items-stretch gap-2.5">
+        <div class="flex shrink-0 items-stretch gap-2.5" :inert="sheetUp">
           <button v-if="showNote" ref="noteToggle" type="button" class="inline-flex min-h-14 max-w-[55%] shrink-0 items-center justify-center gap-1.5 rounded-full border border-white/45 px-[1.125rem] text-[0.9375rem] font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:hidden" :aria-expanded="noteOpen" aria-controls="focus-note-panel" @click="showNoteSheet">
             {{ t(noteText.trim() ? 'gallery.note.edit' : 'gallery.note.add') }}
             <span v-if="noteState === 'load-error'" class="text-heart-bright"><span aria-hidden="true">!</span><span class="sr-only">{{ t('gallery.note.loadErrorFlag') }}</span></span>
@@ -1038,8 +1087,8 @@ onBeforeUnmount(() => {
           <button type="button" class="inline-flex min-h-14 min-w-0 flex-1 items-center justify-center gap-2.5 rounded-full px-4 text-[1.0625rem] font-bold leading-tight transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[.98] disabled:cursor-wait disabled:opacity-50 motion-reduce:transition-none sm:focus-visible:outline-brand" :class="[focusSelected ? 'bg-heart text-white' : 'bg-white text-brand sm:border sm:border-line-strong', poppedId === focusPhoto.id && 'motion-safe:animate-heart-pop']" :aria-pressed="focusSelected" :disabled="!canSelect" @click="toggle(focusPhoto)" @animationend="poppedId = null"><UiHeartIcon :filled="focusSelected" class="size-6 shrink-0" />{{ t(focusSelected ? 'gallery.viewer.selected' : 'gallery.viewer.select') }}</button>
         </div>
         <!-- On a phone the note is a sheet over the bottom of the viewer; from 640 px it is part of the side panel. -->
-        <div id="focus-note-panel" class="sm:mt-5" :class="!showNote ? '' : noteOpen ? 'max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-10 max-sm:max-h-[75dvh] max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:rounded-t-[1.375rem] max-sm:bg-white max-sm:px-4 max-sm:pt-2.5 max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] max-sm:text-ink motion-safe:max-sm:animate-dock-up' : 'max-sm:hidden'">
-          <button v-if="showNote && noteOpen" type="button" class="focus-ring absolute right-2 top-2.5 grid size-11 place-items-center rounded-full sm:hidden" :aria-label="t('gallery.note.close')" @click="closeNoteSheet">
+        <div id="focus-note-panel" class="sm:mt-5" :style="sheetUp ? sheetLift : undefined" @focusin="handleNoteFocus" :class="!showNote ? '' : noteOpen ? 'max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-10 max-sm:max-h-[75dvh] max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:rounded-t-[1.375rem] max-sm:bg-white max-sm:px-4 max-sm:pt-2.5 max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] max-sm:text-ink motion-safe:max-sm:animate-dock-up' : 'max-sm:hidden'">
+          <button v-if="showNote && noteOpen" ref="noteCloseButton" type="button" class="focus-ring absolute right-2 top-2.5 grid size-11 place-items-center rounded-full sm:hidden" :aria-label="t('gallery.note.close')" @click="closeNoteSheet">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="size-5"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
           <PhotoNotePanel v-if="showNote" :key="focusPhoto.id" v-model:text="noteText" :state="noteState" :conflict="noteConflict" :dirty="noteDirty" @retry="noteDraft.flush()" @reload="openNote(focusPhoto.id)" @discard="discardNote" @keep-mine="noteDraft.keepMine()" @use-theirs="noteDraft.useTheirs()" />
