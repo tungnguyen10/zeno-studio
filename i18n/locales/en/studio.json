@@ -145,7 +145,8 @@
     "qrFailed": "Could not create the QR code.",
     "qrLoading": "Creating the QR code…",
     "qrHint": "Your client opens the link or scans the code to choose photos.",
-    "qrSummary": "QR code for your client"
+    "qrSummary": "QR code for your client",
+    "named": "{action}: {title}"
   },
   "landing": {
     "filter": "File filter",

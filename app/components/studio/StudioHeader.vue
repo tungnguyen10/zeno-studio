@@ -76,8 +76,30 @@ async function signOut() {
   }
 }
 
+// On narrow phones the row scrolls; the current page's link is never left outside it.
+const tabs = ref<HTMLElement | null>(null)
+function revealCurrent() {
+  const row = tabs.value
+  const current = row?.querySelector('[aria-current="page"]')
+  if (!row || !current) return
+  const box = row.getBoundingClientRect()
+  const item = current.getBoundingClientRect()
+  if (item.right > box.right) row.scrollLeft += item.right - box.right + 8
+  else if (item.left < box.left) row.scrollLeft -= box.left - item.left + 8
+}
+// The row and its links change size with the screen, the role and the language.
+let observer: ResizeObserver | undefined
+onMounted(() => {
+  observer = new ResizeObserver(revealCurrent)
+  if (tabs.value) observer.observe(tabs.value)
+  if (tabs.value?.firstElementChild) observer.observe(tabs.value.firstElementChild)
+})
+onBeforeUnmount(() => observer?.disconnect())
+watch(() => route.path, revealCurrent, { flush: 'post' })
+
 const focusRing = 'focus-ring'
-const tabClass = 'focus-ring inline-flex min-h-12 items-center gap-1 whitespace-nowrap border-b-[3px] text-[15px] transition-colors'
+// The ring is drawn inside the link: the scrolling row clips anything outside it.
+const tabClass = 'focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-brand inline-flex min-h-12 items-center gap-1 whitespace-nowrap border-b-[3px] text-[15px] transition-colors'
 const tabIdle = 'border-transparent font-medium text-muted hover:text-ink'
 const tabActive = 'border-brand font-bold text-ink'
 </script>
@@ -96,7 +118,7 @@ const tabActive = 'border-brand font-bold text-ink'
         </div>
       </div>
 
-      <nav :aria-label="t('studio.header.nav')" class="order-last w-full overflow-x-auto [scrollbar-width:none] lg:order-none lg:w-auto">
+      <nav ref="tabs" :aria-label="t('studio.header.nav')" class="order-last w-full overflow-x-auto [scrollbar-width:none] lg:order-none lg:w-auto">
         <ul class="flex w-max gap-5 px-1 sm:gap-7">
           <li>
             <NuxtLink :to="{ path: '/studio', query: withStudio }" :class="[tabClass, onAlbums ? tabActive : tabIdle]" :aria-current="onAlbums ? 'page' : undefined">{{ t('studio.header.albums') }}</NuxtLink>

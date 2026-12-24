@@ -145,7 +145,8 @@
     "qrFailed": "Không tạo được mã QR.",
     "qrLoading": "Đang tạo mã QR…",
     "qrHint": "Khách mở link hoặc quét mã để chọn ảnh.",
-    "qrSummary": "Mã QR cho khách quét"
+    "qrSummary": "Mã QR cho khách quét",
+    "named": "{action}: {title}"
   },
   "landing": {
     "filter": "Lọc file",

@@ -221,7 +221,7 @@ for (const surface of ['card', 'table', 'detail'] as const) {
     await page.route(`**/api/studio/${studioId}/albums/${workflowAlbumId}/share`, route => { minted++; return route.fulfill({ json: { customerToken: workflowToken } }) })
     const path = surface === 'detail' ? `/studio/albums/${workflowAlbumId}?studio=${studioId}` : '/studio?view=all'
     await page.goto(path)
-    await page.getByRole('button', { name: 'Link và mã QR', exact: true }).click()
+    await page.getByRole('button', { name: 'Link và mã QR: Private title', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Chia sẻ Private title' })
     await expect(dialog.getByRole('img', { name: /Mã QR/ })).toBeVisible()
     expect(await events(page, 'album_shared')).toHaveLength(0)
@@ -233,7 +233,7 @@ for (const surface of ['card', 'table', 'detail'] as const) {
     ])
     expect(minted).toBe(1)
     await page.reload()
-    await page.getByRole('button', { name: 'Sao chép link khách', exact: true }).click()
+    await page.getByRole('button', { name: 'Sao chép link khách: Private title', exact: true }).click()
     expect(await events(page, 'album_shared')).toHaveLength(1)
     expect(minted).toBe(1)
   })

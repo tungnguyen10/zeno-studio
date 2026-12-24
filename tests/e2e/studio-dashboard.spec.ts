@@ -313,7 +313,9 @@ test.describe('studio overview', () => {
       settings: { limitKind: 'unlimited', limitMin: null, limitMax: null }, photoCount: 0, selectedCount: 0,
     }))
     await page.route(`**/api/studio/${studioId}/albums/${id}/photos?*`, route => json(route, { items: [], nextCursor: null, total: 0, selectedCount: 0 }))
-    await page.route(`**/api/studio/${studioId}/albums/${id}/results*`, route => json(route, { selectionVersionId: 'v', versionNumber: 1, finalizedAt: '2026-10-17T00:00:00Z', total: 0, notesCount: 0, items: [], nextCursor: null }))
+    const versionId = 'd0000000-0000-4000-8000-000000000001'
+    await page.route(`**/api/studio/${studioId}/albums/${id}/results*`, route => json(route, { selectionVersionId: versionId, versionNumber: 1, finalizedAt: '2026-10-17T00:00:00Z', total: 1, notesCount: 0, items: [{ photoId: 'p', filename: '01.jpg', notes: [] }], nextCursor: null }))
+    await page.route(`**/api/studio/${studioId}/albums/${id}/selections/${versionId}/filter-manifest`, route => json(route, { albumId: id, selectionVersionId: versionId, versionNumber: 1, finalizedAt: '2026-10-17T00:00:00Z', items: [{ photoId: 'p', originalFilename: '01.jpg', notes: [] }] }))
     await openOverview(page, studio, 'owner', '/studio?view=all&status=FINALIZED&q=vy&sort=name')
     const expectSameList = async () => {
       await expect(page.getByRole('button', { name: /^Tất cả album/ })).toHaveAttribute('aria-pressed', 'true')
@@ -325,6 +327,9 @@ test.describe('studio overview', () => {
 
     await page.locator('tbody').getByRole('link', { name: 'Vy & Khoa' }).click()
     await page.getByRole('link', { name: /Xem kết quả/ }).first().click()
+    await page.getByRole('link', { name: 'Lọc ảnh gốc' }).click()
+    await expect(page).toHaveURL(new RegExp(`/albums/${id}/filter`))
+    await page.getByRole('link', { name: '← Ảnh đã chốt' }).click()
     await page.getByRole('link', { name: '← Chi tiết album' }).click()
     await page.getByRole('link', { name: '← Album' }).click()
     await expectSameList()
@@ -346,6 +351,75 @@ test.describe('studio overview', () => {
     await page.setViewportSize({ width: 320, height: 800 })
     await openOverview(page, studio, 'owner', '/studio?view=all')
     await expect(page.getByRole('button', { name: /^Tất cả album/ })).toBeInViewport({ ratio: 0.9 })
+  })
+
+  test('brings the current tab back when it is hidden on the left', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 })
+    await openOverview(page, studio)
+    await expect(section(page, 'Sẵn sàng chốt')).toBeVisible()
+    await page.getByRole('button', { name: /^Tất cả album/ }).click()
+    await expect(page.getByRole('button', { name: 'Tổng quan' })).not.toBeInViewport({ ratio: 0.9 })
+    // The header link changes the current tab without a press on the tabs themselves.
+    await page.getByRole('navigation', { name: 'Điều hướng studio' }).getByRole('link', { name: 'Album', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Tổng quan' })).toBeInViewport({ ratio: 0.9 })
+  })
+
+  test('keeps the focus ring of a header link inside the scrolling row', async ({ page }) => {
+    await openOverview(page, studio)
+    const link = page.getByRole('navigation', { name: 'Điều hướng studio' }).getByRole('link', { name: 'Thành viên' })
+    await page.getByRole('navigation', { name: 'Điều hướng studio' }).getByRole('link', { name: 'Album', exact: true }).focus()
+    await page.keyboard.press('Tab')
+    await expect(link).toBeFocused()
+    // The row scrolls, so it clips whatever a link draws outside of it.
+    expect(await link.evaluate(element => {
+      const style = getComputedStyle(element)
+      const reach = Math.max(0, parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset))
+      const row = element.closest('nav')!.getBoundingClientRect()
+      const box = element.getBoundingClientRect()
+      return style.outlineStyle !== 'none' && box.top - reach >= row.top && box.bottom + reach <= row.bottom
+    })).toBe(true)
+  })
+
+  test('keeps the current header link in sight on a very narrow phone', async ({ page }) => {
+    await page.setViewportSize({ width: 240, height: 800 })
+    await page.route(`**/api/studio/${studioId}/members`, route => json(route, { members: [], invitations: [] }))
+    await openOverview(page, studio, 'owner', `/studio/analytics?studio=${studioId}`)
+    const current = page.getByRole('navigation', { name: 'Điều hướng studio' }).locator('[aria-current="page"]')
+    await expect(current).toHaveText('Thống kê')
+    await expect(current).toBeInViewport({ ratio: 0.9 })
+  })
+
+  test('names the repeated share buttons after their album', async ({ page }) => {
+    await openOverview(page, studio)
+    await expect(page.getByRole('button', { name: 'Nhắc khách: Bin', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Sao chép link khách: Mai & Quang', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Sao chép link khách: Thu & Nam', exact: true })).toBeVisible()
+  })
+
+  test('gives a finished album without a picture a plain cover', async ({ page }) => {
+    await openOverview(page, studio)
+    const cover = section(page, 'Đã kết thúc').getByRole('link', { name: /My & Tuan/ }).locator('[data-strip] > *')
+    await expect(cover).toHaveAttribute('data-frame', 'blank')
+  })
+
+  test.describe('on a dense screen', () => {
+    test.use({ deviceScaleFactor: 2 })
+
+    test('loads sharper thumbnails where the small strips are wide', async ({ page }) => {
+      await page.setViewportSize({ width: 600, height: 800 })
+      await openOverview(page, studio)
+      const thumbnail = item(page, 'Bin').locator('[data-strip] img').first()
+      await thumbnail.scrollIntoViewIfNeeded()
+      await expect.poll(() => thumbnail.evaluate((image: HTMLImageElement) => image.currentSrc)).toMatch(/&sz=w320$/)
+    })
+
+    test('keeps the small thumbnails where the small strips are narrow', async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await openOverview(page, studio)
+      const thumbnail = item(page, 'Bin').locator('[data-strip] img').first()
+      await thumbnail.scrollIntoViewIfNeeded()
+      await expect.poll(() => thumbnail.evaluate((image: HTMLImageElement) => image.currentSrc)).toMatch(/&sz=w160$/)
+    })
   })
 
   test('does not overflow on any width', async ({ page }) => {

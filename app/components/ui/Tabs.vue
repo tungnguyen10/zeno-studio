@@ -23,8 +23,10 @@ function revealCurrent() {
   if (props.variant !== 'underline') return
   const current = list.value?.querySelector('[aria-pressed="true"], [aria-current="page"]')
   if (!current || !scroller.value) return
-  const over = current.getBoundingClientRect().right - scroller.value.getBoundingClientRect().right
-  if (over > 0) scroller.value.scrollLeft += over + 16
+  const box = scroller.value.getBoundingClientRect()
+  const item = current.getBoundingClientRect()
+  if (item.right > box.right) scroller.value.scrollLeft += item.right - box.right + 16
+  else if (item.left < box.left) scroller.value.scrollLeft -= box.left - item.left + 16
 }
 watch(() => props.current, async () => { await nextTick(); revealCurrent() })
 

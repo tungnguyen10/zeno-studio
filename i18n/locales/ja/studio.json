@@ -145,7 +145,8 @@
     "qrFailed": "QRコードを作成できませんでした。",
     "qrLoading": "QRコードを作成中…",
     "qrHint": "お客様はリンクを開くかコードを読み取って写真を選びます。",
-    "qrSummary": "お客様向けQRコード"
+    "qrSummary": "お客様向けQRコード",
+    "named": "{action}：{title}"
   },
   "landing": {
     "filter": "ファイル抽出",
