@@ -1,3 +1,200 @@
 {
-  "selectedPhotos": "Selected photos"
+  "selectedPhotos": "Selected photos",
+  "retry": "Try again",
+  "loading": {
+    "album": "Opening album",
+    "albumText": "Opening album…",
+    "joining": "Joining album",
+    "joiningText": "Joining album…",
+    "photos": "Loading photos",
+    "selection": "Syncing your selection…"
+  },
+  "subtitle": {
+    "published": "{count} photo · Expires {date} | {count} photos · Expires {date}",
+    "due": "Expires {date}",
+    "finalized": "Selection finalized · Expires {date}"
+  },
+  "limit": {
+    "hint": {
+      "range": "Choose {min}–{max} photos",
+      "exact": "Choose exactly {count} photo | Choose exactly {count} photos",
+      "minimum": "Choose at least {count} photo | Choose at least {count} photos",
+      "maximum": "Choose up to {count} photo | Choose up to {count} photos"
+    },
+    "reached": {
+      "range": "You’ve reached the limit of {min}–{max} photos",
+      "count": "You’ve reached the limit of {count} photo | You’ve reached the limit of {count} photos",
+      "unlimited": "You’ve reached the selection limit"
+    }
+  },
+  "empty": {
+    "selected": "No photos selected yet.",
+    "all": "This album has no photos to show."
+  },
+  "photo": {
+    "list": "Photos in this album",
+    "open": "Open photo {name}",
+    "select": "Select {name}",
+    "unselect": "Unselect {name}",
+    "basket": "Download {name}",
+    "loadFailed": "Couldn’t load the photo",
+    "loadFailedNamed": "Couldn’t load photo {name}"
+  },
+  "layout": {
+    "label": "Layout",
+    "justified": "Justified rows",
+    "grid": "Grid",
+    "masonry": "Masonry",
+    "list": "List"
+  },
+  "viewer": {
+    "close": "Close photo",
+    "previous": "Previous photo",
+    "next": "Next photo",
+    "downloadNamed": "Download original {name}",
+    "download": "Download original",
+    "originalReady": "Original is ready",
+    "saveToPhotos": "Original is ready — Save to Photos",
+    "imageFailed": "Couldn’t load the original photo from Google Drive.",
+    "selected": "Selected",
+    "select": "Select photo"
+  },
+  "note": {
+    "prefix": "Note:",
+    "title": "Note",
+    "collapse": "Collapse",
+    "loadErrorFlag": "(failed to load)",
+    "unsavedFlag": "Note not saved",
+    "selectFirst": "Select this photo to add a retouching note.",
+    "label": "Retouching note",
+    "placeholder": "What would you like changed in this photo?",
+    "autosave": "Your note saves as you type.",
+    "saving": "Saving note…",
+    "saved": "Note saved",
+    "loading": "Loading note",
+    "loadingText": "Loading note…",
+    "loadFailed": "Couldn’t load the note. Try again.",
+    "reload": "Reload note",
+    "conflict": "This note was just edited on another device",
+    "mine": "Your version",
+    "theirs": "Version on the other device",
+    "empty": "(empty)",
+    "keepMine": "Use my version",
+    "useTheirs": "Use the other version",
+    "stale": "This note wasn’t saved because the album was finalized, a new selection round was opened or the photo is no longer selected.",
+    "saveError": "Couldn’t save the note. What you typed is still here.",
+    "copy": "Copy",
+    "discardDraft": "Discard draft",
+    "discardChanges": "Discard changes",
+    "copied": "Note copied.",
+    "copyFailed": "Couldn’t copy. Press and hold the highlighted text to copy it.",
+    "leave": "Your note isn’t saved. Leave the page and discard the draft?"
+  },
+  "preview": {
+    "title": "Save original photo",
+    "instruction": "Press and hold the photo, then choose “Save to Photos”",
+    "close": "Close original photo",
+    "alt": "Original photo",
+    "help": "If you don’t see a save option, open the album link in Safari (menu ⋯ → Open in browser)."
+  },
+  "status": {
+    "syncLost": "Lost the sync connection. Retrying…",
+    "syncPending": "Your selection isn’t synced yet. Retrying…",
+    "unselectBlocked": "Couldn’t unselect because the note isn’t saved.",
+    "changedElsewhere": "The selection changed on another device. It has been synced.",
+    "openNotCounted": "This album visit couldn’t be added to the studio’s statistics."
+  },
+  "missingToken": "This link is missing its access code. Ask the sender or the studio for the full link.",
+  "island": {
+    "selected": "{count} photo selected | {count} photos selected",
+    "finalized": "{count} photo finalized | {count} photos finalized",
+    "basket": "{count} photo to download | {count} photos to download",
+    "viewAll": "View all",
+    "viewSelected": "View selected",
+    "download": "Download"
+  },
+  "download": {
+    "title": "Download originals",
+    "basketNote": "Photos you pick for download are kept only on this page. Reloading clears them.",
+    "close": "Close downloads",
+    "finalizedSet": "Download the finalized set · {count} photo | Download the finalized set · {count} photos",
+    "currentSet": "Download selected · {count} photo | Download selected · {count} photos",
+    "chooseOther": "Pick other photos to download · {count} photo | Pick other photos to download · {count} photos",
+    "all": "Download the whole album",
+    "waiting": "The studio allows downloads after the current selection is finalized.",
+    "clear": "Clear download picks",
+    "planning": "Planning…",
+    "prepare": "Prepare {count} photo | Prepare {count} photos",
+    "prepareAll": "Prepare the whole album",
+    "plan": "Download plan",
+    "saveTitle": "Save {count} original to Photos | Save {count} originals to Photos",
+    "saveHelp": "Tap Save, then choose “Save Images”. Transferred {saved}/{total} photos.",
+    "zipSummary": "Download ZIP files (saved to the Files app)",
+    "partFile": "Part {part}: {filename}",
+    "partSize": "{count} photo · {size} MB | {count} photos · {size} MB",
+    "downloadPart": "Download part {part}",
+    "retryPart": "Retry part {part}",
+    "overLimit": "Saving to Photos supports up to 300 photos at a time. Pick fewer photos, or download ZIP files to the Files app.",
+    "photoCount": "{count} photo | {count} photos",
+    "partCount": "{count} part | {count} parts",
+    "partsHelp": "Each part downloads separately to keep ZIP files small.",
+    "preparing": "Preparing…",
+    "prepareFiles": "Prepare originals",
+    "openShare": "Open the save/share sheet",
+    "transferred": "Transferred",
+    "unavailable": "{count} photo isn’t available on Drive. | {count} photos aren’t available on Drive.",
+    "progress": "Downloading part {part} · {size} MB",
+    "stop": "Stop download",
+    "partFailed": "Part {part} failed: {reason}"
+  },
+  "batch": {
+    "readyAll": "Save {count} photo to Photos | Save {count} photos to Photos",
+    "readyRange": "Save photos {from}–{to} to Photos",
+    "savedAll": "Save sheet opened for {count} photo | Save sheet opened for {count} photos",
+    "savedRange": "Save sheet opened for photos {from}–{to}",
+    "errorAll": "Retry {count} photo | Retry {count} photos",
+    "errorRange": "Retry photos {from}–{to}",
+    "waitingAll": "Waiting to prepare {count} photo | Waiting to prepare {count} photos",
+    "waitingRange": "Waiting to prepare photos {from}–{to}",
+    "loading": "Preparing {loaded}/{total}…"
+  },
+  "transfer": {
+    "shareUnsupported": "This browser can’t share files. Open Safari or Chrome, or download the ZIP below.",
+    "shareFailed": "Couldn’t open the share sheet. Download the original files or the ZIP.",
+    "shared": "The save/share sheet is open. Choose where to save on your device.",
+    "zipToFiles": "Safari is downloading the ZIP to the Files app (Downloads). To save to Photos, use the “Save to Photos” button above.",
+    "processing": "Your browser is handling the originals. If you don’t see the file, try this part again.",
+    "batchShareFailed": "Couldn’t open the save sheet. Tap Save to Photos again.",
+    "partsDone": "Transferred {done}/{total} parts",
+    "stopped": "Download stopped. Your picks are kept."
+  },
+  "downloadError": {
+    "rightsChanged": "Download access has changed. Reopen the album to check.",
+    "rightsChangedShort": "Download access has changed",
+    "shareTooLarge": "The photos are over this device’s sharing limit",
+    "noOriginal": "Drive didn’t return the original photo",
+    "prepareStopped": "Stopped preparing the photos",
+    "noZip": "Drive didn’t return the ZIP part",
+    "zipTooLarge": "The ZIP part is over the memory limit",
+    "batchUnsupported": "This browser can’t save several photos at once. Open the link in Safari.",
+    "tooLargeDirect": "The photo is too large to save straight to Photos. Your browser will download the original file."
+  },
+  "inApp": {
+    "title": "Open the album in your browser to select and download reliably",
+    "body": "The browser inside {app} may not save your selection or original photos.",
+    "dots": "three dots",
+    "tapMenu": "Tap the {menu} button in the corner of the screen.",
+    "iosStep": "Choose {action} (or Open in browser).",
+    "iosAction": "Open in Safari",
+    "androidStep": "Choose {action} (Chrome).",
+    "androidAction": "Open in browser",
+    "lineStep": "Choose {action}.",
+    "lineAction": "Open in default browser",
+    "retry": "Try opening the browser again",
+    "copyLink": "Copy link",
+    "copied": "Link copied",
+    "continue": "Continue here",
+    "copyFailed": "Couldn’t copy automatically. Press and hold the link below to copy it:",
+    "copiedHelp": "Link copied. Paste it into Safari or Chrome to open the album."
+  }
 }

@@ -32,6 +32,11 @@ describe('detectInAppBrowser', () => {
     expect(detectInAppBrowser(tiktokAndroid)).toEqual({ app: 'TikTok', platform: 'android' })
   })
 
+  it('recognises LINE on iOS and Android', () => {
+    expect(detectInAppBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/14.0.0')).toEqual({ app: 'LINE', platform: 'ios' })
+    expect(detectInAppBrowser('Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0 Mobile Safari/537.36 Line/14.0.0/IAB')).toEqual({ app: 'LINE', platform: 'android' })
+  })
+
   it('ignores regular browsers', () => {
     expect(detectInAppBrowser(safari)).toBeNull()
     expect(detectInAppBrowser(chrome)).toBeNull()

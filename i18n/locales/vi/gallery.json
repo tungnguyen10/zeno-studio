@@ -1,3 +1,200 @@
 {
-  "selectedPhotos": "Ảnh đã chọn"
+  "selectedPhotos": "Ảnh đã chọn",
+  "retry": "Thử lại",
+  "loading": {
+    "album": "Đang mở album",
+    "albumText": "Đang mở album…",
+    "joining": "Đang vào album",
+    "joiningText": "Đang vào album…",
+    "photos": "Đang tải ảnh",
+    "selection": "Đang đồng bộ lựa chọn…"
+  },
+  "subtitle": {
+    "published": "{count} ảnh · Hạn {date}",
+    "due": "Hạn {date}",
+    "finalized": "Bộ ảnh đã chốt · Hạn {date}"
+  },
+  "limit": {
+    "hint": {
+      "range": "Chọn từ {min}–{max} ảnh",
+      "exact": "Cần chọn đúng {count} ảnh",
+      "minimum": "Chọn ít nhất {count} ảnh",
+      "maximum": "Chọn tối đa {count} ảnh"
+    },
+    "reached": {
+      "range": "Đã đạt giới hạn {min}–{max} ảnh",
+      "count": "Đã đạt giới hạn {count} ảnh",
+      "unlimited": "Đã đạt giới hạn chọn ảnh"
+    }
+  },
+  "empty": {
+    "selected": "Chưa có ảnh được chọn.",
+    "all": "Album chưa có ảnh có thể hiển thị."
+  },
+  "photo": {
+    "list": "Ảnh trong album",
+    "open": "Mở ảnh {name}",
+    "select": "Chọn {name}",
+    "unselect": "Bỏ chọn {name}",
+    "basket": "Tải {name}",
+    "loadFailed": "Không tải được ảnh",
+    "loadFailedNamed": "Không tải được ảnh {name}"
+  },
+  "layout": {
+    "label": "Kiểu hiển thị",
+    "justified": "Hàng đều",
+    "grid": "Lưới",
+    "masonry": "So le",
+    "list": "Danh sách"
+  },
+  "viewer": {
+    "close": "Đóng ảnh",
+    "previous": "Ảnh trước",
+    "next": "Ảnh tiếp theo",
+    "downloadNamed": "Tải ảnh gốc {name}",
+    "download": "Tải ảnh gốc",
+    "originalReady": "Ảnh gốc đã sẵn sàng",
+    "saveToPhotos": "Ảnh gốc đã sẵn sàng — Lưu vào Ảnh",
+    "imageFailed": "Không tải được ảnh gốc từ Google Drive.",
+    "selected": "Đã chọn",
+    "select": "Chọn ảnh"
+  },
+  "note": {
+    "prefix": "Ghi chú:",
+    "title": "Ghi chú",
+    "collapse": "Thu gọn",
+    "loadErrorFlag": "(lỗi tải)",
+    "unsavedFlag": "Ghi chú chưa được lưu",
+    "selectFirst": "Chọn ảnh này để ghi chú cần chỉnh sửa.",
+    "label": "Ghi chú chỉnh sửa",
+    "placeholder": "Bạn muốn chỉnh gì ở ảnh này?",
+    "autosave": "Ghi chú tự lưu khi bạn gõ.",
+    "saving": "Đang lưu ghi chú…",
+    "saved": "Đã lưu ghi chú",
+    "loading": "Đang tải ghi chú",
+    "loadingText": "Đang tải ghi chú…",
+    "loadFailed": "Không tải được ghi chú. Vui lòng thử lại.",
+    "reload": "Thử tải lại ghi chú",
+    "conflict": "Ghi chú này vừa được sửa ở thiết bị khác",
+    "mine": "Bản của bạn",
+    "theirs": "Bản trên máy kia",
+    "empty": "(để trống)",
+    "keepMine": "Dùng bản của tôi",
+    "useTheirs": "Dùng bản kia",
+    "stale": "Ghi chú này chưa được lưu vì album đã chốt, đã mở vòng chọn mới hoặc ảnh không còn được chọn.",
+    "saveError": "Chưa lưu được ghi chú. Nội dung bạn gõ vẫn còn ở đây.",
+    "copy": "Sao chép",
+    "discardDraft": "Bỏ bản nháp",
+    "discardChanges": "Bỏ thay đổi",
+    "copied": "Đã sao chép ghi chú.",
+    "copyFailed": "Không sao chép được. Hãy giữ vào phần chữ đang được chọn để sao chép.",
+    "leave": "Ghi chú chưa được lưu. Rời trang và bỏ bản nháp?"
+  },
+  "preview": {
+    "title": "Lưu ảnh gốc",
+    "instruction": "Nhấn giữ ảnh, chọn “Lưu vào Ảnh”",
+    "close": "Đóng ảnh gốc",
+    "alt": "Ảnh gốc",
+    "help": "Nếu không thấy mục lưu, hãy mở link album bằng Safari (menu ⋯ → Mở trong trình duyệt)."
+  },
+  "status": {
+    "syncLost": "Mất kết nối đồng bộ. Đang thử lại…",
+    "syncPending": "Chưa đồng bộ được lựa chọn. Đang thử lại…",
+    "unselectBlocked": "Chưa bỏ chọn được vì ghi chú chưa lưu.",
+    "changedElsewhere": "Lựa chọn đã thay đổi ở thiết bị khác. Đã đồng bộ lại.",
+    "openNotCounted": "Không ghi được lượt mở album vào thống kê studio."
+  },
+  "missingToken": "Link thiếu mã truy cập, hãy xin lại link đầy đủ từ người gửi hoặc studio",
+  "island": {
+    "selected": "{count} ảnh đã chọn",
+    "finalized": "{count} ảnh đã chốt",
+    "basket": "{count} ảnh trong giỏ tải",
+    "viewAll": "Xem tất cả",
+    "viewSelected": "Xem ảnh đã chọn",
+    "download": "Tải xuống"
+  },
+  "download": {
+    "title": "Tải ảnh gốc",
+    "basketNote": "Ảnh bạn chọn để tải chỉ giữ trong trang này; tải lại trang sẽ xóa giỏ.",
+    "close": "Đóng tải ảnh",
+    "finalizedSet": "Tải bộ ảnh đã chốt · {count} ảnh",
+    "currentSet": "Tải ảnh đang chọn · {count} ảnh",
+    "chooseOther": "Chọn ảnh khác để tải · {count} ảnh",
+    "all": "Tải toàn album",
+    "waiting": "Studio sẽ mở quyền tải sau khi chốt vòng chọn hiện tại.",
+    "clear": "Hủy chọn ảnh tải",
+    "planning": "Đang lập kế hoạch…",
+    "prepare": "Chuẩn bị tải {count} ảnh",
+    "prepareAll": "Chuẩn bị tải toàn album",
+    "plan": "Kế hoạch tải ảnh",
+    "saveTitle": "Lưu {count} ảnh gốc vào Ảnh",
+    "saveHelp": "Bấm Lưu, rồi chọn “Lưu hình ảnh”. Đã chuyển {saved}/{total} ảnh.",
+    "zipSummary": "Tải file ZIP (lưu vào app Tệp)",
+    "partFile": "Phần {part}: {filename}",
+    "partSize": "{count} ảnh · {size} MB",
+    "downloadPart": "Tải phần {part}",
+    "retryPart": "Thử lại phần {part}",
+    "overLimit": "Lưu vào Ảnh hỗ trợ tối đa 300 ảnh mỗi lượt. Hãy chọn ít ảnh hơn, hoặc tải ZIP vào app Tệp.",
+    "photoCount": "{count} ảnh",
+    "partCount": "{count} phần",
+    "partsHelp": "Mỗi phần tải riêng để tránh ZIP quá lớn.",
+    "preparing": "Đang chuẩn bị…",
+    "prepareFiles": "Chuẩn bị ảnh gốc",
+    "openShare": "Mở bảng lưu/chia sẻ",
+    "transferred": "Đã chuyển",
+    "unavailable": "{count} ảnh không khả dụng trên Drive.",
+    "progress": "Đang tải phần {part} · {size} MB",
+    "stop": "Dừng tải",
+    "partFailed": "Phần {part} lỗi: {reason}"
+  },
+  "batch": {
+    "readyAll": "Lưu {count} ảnh vào Ảnh",
+    "readyRange": "Lưu ảnh {from}–{to} vào Ảnh",
+    "savedAll": "Đã mở bảng lưu {count} ảnh",
+    "savedRange": "Đã mở bảng lưu ảnh {from}–{to}",
+    "errorAll": "Thử lại {count} ảnh",
+    "errorRange": "Thử lại ảnh {from}–{to}",
+    "waitingAll": "Chờ chuẩn bị {count} ảnh",
+    "waitingRange": "Chờ chuẩn bị ảnh {from}–{to}",
+    "loading": "Đang chuẩn bị {loaded}/{total}…"
+  },
+  "transfer": {
+    "shareUnsupported": "Trình duyệt này không hỗ trợ chia sẻ file. Hãy mở Safari/Chrome hoặc tải ZIP bên dưới.",
+    "shareFailed": "Không mở được bảng chia sẻ. Hãy tải file gốc hoặc ZIP.",
+    "shared": "Đã mở bảng lưu/chia sẻ; hãy chọn nơi lưu trên thiết bị.",
+    "zipToFiles": "Safari đang tải ZIP vào app Tệp (Downloads). Muốn vào Ảnh, dùng nút “Lưu vào Ảnh” ở trên.",
+    "processing": "Trình duyệt đang xử lý ảnh gốc. Nếu chưa thấy file, hãy thử lại phần này.",
+    "batchShareFailed": "Không mở được bảng lưu ảnh. Bấm lại nút Lưu vào Ảnh.",
+    "partsDone": "Đã chuyển {done}/{total} phần",
+    "stopped": "Đã dừng tải. Giỏ ảnh vẫn được giữ."
+  },
+  "downloadError": {
+    "rightsChanged": "Quyền tải đã thay đổi. Vui lòng mở lại album để kiểm tra.",
+    "rightsChangedShort": "Quyền tải đã thay đổi",
+    "shareTooLarge": "Ảnh vượt giới hạn chia sẻ trên thiết bị",
+    "noOriginal": "Drive không trả về ảnh gốc",
+    "prepareStopped": "Đã dừng chuẩn bị ảnh",
+    "noZip": "Drive không trả về phần ZIP",
+    "zipTooLarge": "Phần ZIP vượt giới hạn bộ nhớ",
+    "batchUnsupported": "Trình duyệt này không lưu được nhiều ảnh. Hãy mở link bằng Safari.",
+    "tooLargeDirect": "Ảnh quá lớn để lưu trực tiếp vào Ảnh; trình duyệt sẽ tải file gốc."
+  },
+  "inApp": {
+    "title": "Mở album bằng trình duyệt để chọn và tải ảnh ổn định",
+    "body": "Trình duyệt trong {app} có thể không lưu được lựa chọn hoặc ảnh gốc.",
+    "dots": "ba chấm",
+    "tapMenu": "Bấm nút {menu} ở góc màn hình.",
+    "iosStep": "Chọn {action} (hoặc Mở trong trình duyệt).",
+    "iosAction": "Mở bằng Safari",
+    "androidStep": "Chọn {action} (Chrome).",
+    "androidAction": "Mở bằng trình duyệt",
+    "lineStep": "Chọn {action}.",
+    "lineAction": "Mở bằng trình duyệt mặc định",
+    "retry": "Thử mở lại trình duyệt",
+    "copyLink": "Sao chép link",
+    "copied": "Đã sao chép link",
+    "continue": "Tiếp tục ở đây",
+    "copyFailed": "Không sao chép được tự động. Nhấn giữ link dưới đây để sao chép:",
+    "copiedHelp": "Đã sao chép link. Dán vào Safari/Chrome để mở album."
+  }
 }

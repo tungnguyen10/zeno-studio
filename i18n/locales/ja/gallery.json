@@ -1,3 +1,200 @@
 {
-  "selectedPhotos": "選んだ写真"
+  "selectedPhotos": "選んだ写真",
+  "retry": "再試行",
+  "loading": {
+    "album": "アルバムを開いています",
+    "albumText": "アルバムを開いています…",
+    "joining": "アルバムに参加しています",
+    "joiningText": "アルバムに参加しています…",
+    "photos": "写真を読み込んでいます",
+    "selection": "選択内容を同期しています…"
+  },
+  "subtitle": {
+    "published": "{count}枚・期限 {date}",
+    "due": "期限 {date}",
+    "finalized": "選択確定済み・期限 {date}"
+  },
+  "limit": {
+    "hint": {
+      "range": "{min}～{max}枚を選んでください",
+      "exact": "ちょうど{count}枚を選んでください",
+      "minimum": "{count}枚以上を選んでください",
+      "maximum": "{count}枚まで選べます"
+    },
+    "reached": {
+      "range": "上限（{min}～{max}枚）に達しました",
+      "count": "上限の{count}枚に達しました",
+      "unlimited": "選択の上限に達しました"
+    }
+  },
+  "empty": {
+    "selected": "まだ写真が選ばれていません。",
+    "all": "このアルバムには表示できる写真がありません。"
+  },
+  "photo": {
+    "list": "アルバム内の写真",
+    "open": "写真{name}を開く",
+    "select": "{name}を選ぶ",
+    "unselect": "{name}の選択を解除",
+    "basket": "{name}をダウンロード対象にする",
+    "loadFailed": "写真を読み込めません",
+    "loadFailedNamed": "写真{name}を読み込めません"
+  },
+  "layout": {
+    "label": "表示形式",
+    "justified": "行をそろえる",
+    "grid": "グリッド",
+    "masonry": "タイル",
+    "list": "リスト"
+  },
+  "viewer": {
+    "close": "写真を閉じる",
+    "previous": "前の写真",
+    "next": "次の写真",
+    "downloadNamed": "元の写真{name}をダウンロード",
+    "download": "元の写真をダウンロード",
+    "originalReady": "元の写真の準備ができました",
+    "saveToPhotos": "元の写真の準備ができました — 「写真」に保存",
+    "imageFailed": "Google Driveから元の写真を読み込めませんでした。",
+    "selected": "選択中",
+    "select": "この写真を選ぶ"
+  },
+  "note": {
+    "prefix": "メモ：",
+    "title": "メモ",
+    "collapse": "閉じる",
+    "loadErrorFlag": "（読み込み失敗）",
+    "unsavedFlag": "メモは保存されていません",
+    "selectFirst": "レタッチのメモを書くには、この写真を選んでください。",
+    "label": "レタッチのメモ",
+    "placeholder": "この写真をどう直したいですか？",
+    "autosave": "入力したメモは自動で保存されます。",
+    "saving": "メモを保存しています…",
+    "saved": "メモを保存しました",
+    "loading": "メモを読み込んでいます",
+    "loadingText": "メモを読み込んでいます…",
+    "loadFailed": "メモを読み込めませんでした。もう一度お試しください。",
+    "reload": "メモを再読み込み",
+    "conflict": "このメモは別の端末で編集されました",
+    "mine": "あなたの内容",
+    "theirs": "別の端末の内容",
+    "empty": "（空欄）",
+    "keepMine": "自分の内容を使う",
+    "useTheirs": "別の端末の内容を使う",
+    "stale": "アルバムが確定された、新しい選択ラウンドが始まった、または写真の選択が解除されたため、このメモは保存されていません。",
+    "saveError": "メモを保存できませんでした。入力した内容は残っています。",
+    "copy": "コピー",
+    "discardDraft": "下書きを破棄",
+    "discardChanges": "変更を破棄",
+    "copied": "メモをコピーしました。",
+    "copyFailed": "コピーできませんでした。選択されている文字を長押ししてコピーしてください。",
+    "leave": "メモは保存されていません。下書きを破棄してページを離れますか？"
+  },
+  "preview": {
+    "title": "元の写真を保存",
+    "instruction": "写真を長押しして「“写真”に保存」を選んでください",
+    "close": "元の写真を閉じる",
+    "alt": "元の写真",
+    "help": "保存の項目が表示されない場合は、アルバムのリンクをSafariで開いてください（メニュー ⋯ → ブラウザで開く）。"
+  },
+  "status": {
+    "syncLost": "同期の接続が切れました。再試行しています…",
+    "syncPending": "選択内容をまだ同期できていません。再試行しています…",
+    "unselectBlocked": "メモが保存されていないため、選択を解除できません。",
+    "changedElsewhere": "別の端末で選択内容が変更されたため、同期しました。",
+    "openNotCounted": "今回の閲覧をスタジオの集計に記録できませんでした。"
+  },
+  "missingToken": "このリンクにはアクセスコードがありません。送り主かスタジオに完全なリンクを依頼してください。",
+  "island": {
+    "selected": "{count}枚選択中",
+    "finalized": "{count}枚確定",
+    "basket": "ダウンロード対象 {count}枚",
+    "viewAll": "すべて表示",
+    "viewSelected": "選んだ写真を表示",
+    "download": "ダウンロード"
+  },
+  "download": {
+    "title": "元の写真をダウンロード",
+    "basketNote": "ダウンロード用に選んだ写真はこのページにのみ保持され、再読み込みすると消えます。",
+    "close": "ダウンロードを閉じる",
+    "finalizedSet": "確定した写真をダウンロード・{count}枚",
+    "currentSet": "選択中の写真をダウンロード・{count}枚",
+    "chooseOther": "ダウンロードする写真を別に選ぶ・{count}枚",
+    "all": "アルバム全体をダウンロード",
+    "waiting": "今回の写真選択が確定すると、ダウンロードできるようになります。",
+    "clear": "ダウンロードの選択を解除",
+    "planning": "準備内容を確認しています…",
+    "prepare": "{count}枚のダウンロードを準備",
+    "prepareAll": "アルバム全体のダウンロードを準備",
+    "plan": "ダウンロードの内容",
+    "saveTitle": "元の写真{count}枚を「写真」に保存",
+    "saveHelp": "保存ボタンを押して「画像を保存」を選んでください。転送済み {saved}/{total}枚。",
+    "zipSummary": "ZIPファイルをダウンロード（「ファイル」アプリに保存）",
+    "partFile": "パート{part}：{filename}",
+    "partSize": "{count}枚・{size} MB",
+    "downloadPart": "パート{part}をダウンロード",
+    "retryPart": "パート{part}を再試行",
+    "overLimit": "「写真」への保存は一度に300枚までです。枚数を減らすか、ZIPを「ファイル」アプリにダウンロードしてください。",
+    "photoCount": "{count}枚",
+    "partCount": "{count}パート",
+    "partsHelp": "ZIPが大きくなりすぎないよう、パートごとにダウンロードします。",
+    "preparing": "準備しています…",
+    "prepareFiles": "元の写真を準備",
+    "openShare": "保存・共有メニューを開く",
+    "transferred": "転送済み",
+    "unavailable": "{count}枚の写真はDriveで利用できません。",
+    "progress": "パート{part}をダウンロード中・{size} MB",
+    "stop": "ダウンロードを中止",
+    "partFailed": "パート{part}のエラー：{reason}"
+  },
+  "batch": {
+    "readyAll": "{count}枚を「写真」に保存",
+    "readyRange": "{from}～{to}枚目を「写真」に保存",
+    "savedAll": "{count}枚の保存メニューを開きました",
+    "savedRange": "{from}～{to}枚目の保存メニューを開きました",
+    "errorAll": "{count}枚を再試行",
+    "errorRange": "{from}～{to}枚目を再試行",
+    "waitingAll": "{count}枚の準備を待っています",
+    "waitingRange": "{from}～{to}枚目の準備を待っています",
+    "loading": "準備中 {loaded}/{total}…"
+  },
+  "transfer": {
+    "shareUnsupported": "このブラウザはファイルの共有に対応していません。SafariかChromeで開くか、下のZIPをダウンロードしてください。",
+    "shareFailed": "共有メニューを開けませんでした。元のファイルかZIPをダウンロードしてください。",
+    "shared": "保存・共有メニューを開きました。端末の保存先を選んでください。",
+    "zipToFiles": "SafariがZIPを「ファイル」アプリ（ダウンロード）に保存しています。「写真」に入れるには、上の「写真に保存」ボタンを使ってください。",
+    "processing": "ブラウザが元の写真を処理しています。ファイルが見つからない場合は、このパートをもう一度お試しください。",
+    "batchShareFailed": "保存メニューを開けませんでした。もう一度「写真」に保存ボタンを押してください。",
+    "partsDone": "{done}/{total}パートを転送しました",
+    "stopped": "ダウンロードを中止しました。選んだ写真は保持されています。"
+  },
+  "downloadError": {
+    "rightsChanged": "ダウンロードの権限が変わりました。アルバムを開き直してご確認ください。",
+    "rightsChangedShort": "ダウンロードの権限が変わりました",
+    "shareTooLarge": "写真がこの端末の共有上限を超えています",
+    "noOriginal": "Driveから元の写真が返されませんでした",
+    "prepareStopped": "写真の準備を中止しました",
+    "noZip": "DriveからZIPのパートが返されませんでした",
+    "zipTooLarge": "ZIPのパートがメモリの上限を超えています",
+    "batchUnsupported": "このブラウザでは複数の写真を保存できません。リンクをSafariで開いてください。",
+    "tooLargeDirect": "写真が大きいため「写真」に直接保存できません。ブラウザで元のファイルをダウンロードします。"
+  },
+  "inApp": {
+    "title": "写真の選択とダウンロードを安定して行うため、ブラウザでアルバムを開いてください",
+    "body": "{app}内のブラウザでは、選択内容や元の写真を保存できないことがあります。",
+    "dots": "三点メニュー",
+    "tapMenu": "画面の隅の{menu}ボタンを押します。",
+    "iosStep": "{action}（または「ブラウザで開く」）を選びます。",
+    "iosAction": "Safariで開く",
+    "androidStep": "{action}（Chrome）を選びます。",
+    "androidAction": "ブラウザで開く",
+    "lineStep": "{action}を選びます。",
+    "lineAction": "デフォルトのブラウザで開く",
+    "retry": "ブラウザをもう一度開く",
+    "copyLink": "リンクをコピー",
+    "copied": "リンクをコピーしました",
+    "continue": "このまま続ける",
+    "copyFailed": "自動でコピーできませんでした。下のリンクを長押ししてコピーしてください。",
+    "copiedHelp": "リンクをコピーしました。SafariかChromeに貼り付けてアルバムを開いてください。"
+  }
 }
