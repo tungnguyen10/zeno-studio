@@ -32,7 +32,7 @@ export async function getStudiosForUser(pool: ConnectionPool, userId: string): P
 export async function ensureStudio(pool: ConnectionPool, userId: string, requestedName: string): Promise<StudioWorkspace> {
   if (!userId) throw new Error('User ID is required')
   const name = requestedName.trim()
-  if (!name || name.length > 120) throw new StudioOperationError('Studio name must be 1–120 characters', 400)
+  if (!name || name.length > 120) throw new StudioOperationError('Studio name must be 1–120 characters', 400, 'studio.nameInvalid')
   const existing = (await getStudiosForUser(pool, userId)).find(studio => studio.role === 'owner')
   if (existing) return existing
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { trackAnalyticsEvent } from '~/lib/analytics-events'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import type { Failure } from '~/lib/error-code'
 import { ALBUM_FILTERS, countByFilter, filterAlbums, sortAlbums, type AlbumFilter, type AlbumSort } from '~~/shared/domain/album-status'
 import type { AlbumManageAction, StudioAlbum } from '~/lib/studio-album'
 import { useStudioStore } from '~/stores/studio'
@@ -18,7 +19,8 @@ const albumsLoaded = ref(false)
 let homeViewed = false
 let active = true
 onBeforeUnmount(() => { active = false })
-const albumsError = ref('')
+const albumsError = shallowRef<Failure | null>(null)
+const { failureText } = useErrorText()
 const router = useRouter()
 // List state lives in the URL so reloads and the back button from an album keep the same view.
 const initialFilter = ALBUM_FILTERS.find(item => item.value === route.query.status)?.value ?? 'all'
@@ -33,7 +35,7 @@ const target = ref<StudioAlbum | null>(null)
 const editOpen = ref(false)
 const deleteOpen = ref(false)
 const actionBusy = ref<string | null>(null)
-const actionError = ref('')
+const actionError = shallowRef<Failure | null>(null)
 const actionSuccess = ref('')
 
 const next = computed(() => {
@@ -51,7 +53,7 @@ async function loadAlbums() {
   const id = store.studio?.id
   if (!id) return
   albumsLoading.value = true
-  albumsError.value = ''
+  albumsError.value = null
   try {
     const result = await $fetch<{ albums: StudioAlbum[] }>(`/api/studio/${id}/albums`)
     if (!active || store.studio?.id !== id) return
@@ -62,8 +64,8 @@ async function loadAlbums() {
       homeViewed = true
       trackAnalyticsEvent({ name: 'studio_home_viewed', screen_name: 'studio_home', actor_type: 'studio' })
     }
-  } catch (error) {
-    if (store.studio?.id === id) albumsError.value = error instanceof Error ? error.message : 'Không tải được album'
+  } catch (cause) {
+    if (store.studio?.id === id) albumsError.value = { cause, action: 'loadAlbums' }
   } finally { if (store.studio?.id === id) albumsLoading.value = false }
 }
 
@@ -82,7 +84,7 @@ watch(() => store.studio?.id, (_id, previous) => {
     query.value = ''
     group.value = 'active'
   }
-  actionError.value = ''
+  actionError.value = null
   actionSuccess.value = ''
   void loadAlbums()
 }, { immediate: true })
@@ -122,7 +124,7 @@ function setGroup(value: 'active' | 'archived') {
 async function manage(action: AlbumManageAction, album: StudioAlbum) {
   if (actionBusy.value) return
   target.value = album
-  actionError.value = ''
+  actionError.value = null
   actionSuccess.value = ''
   if (action === 'edit') { editOpen.value = true; return }
   if (action === 'delete') { deleteOpen.value = true; return }
@@ -131,10 +133,8 @@ async function manage(action: AlbumManageAction, album: StudioAlbum) {
     await $fetch(`/api/studio/${store.studio?.id}/albums/${album.id}/${action}`, { method: 'POST' })
     await loadAlbums()
     actionSuccess.value = action === 'archive' ? `Đã lưu trữ ${album.title}.` : `Đã khôi phục ${album.title}.`
-  } catch (cause) {
-    const status = cause && typeof cause === 'object' ? (cause as { data?: { statusMessage?: unknown } }).data?.statusMessage : null
-    actionError.value = typeof status === 'string' && status ? status : 'Không cập nhật được album. Vui lòng thử lại.'
-  } finally { actionBusy.value = null }
+  } catch (cause) { actionError.value = { cause, action: 'generic' } }
+  finally { actionBusy.value = null }
 }
 
 function afterCreate() {
@@ -183,7 +183,7 @@ function afterCreate() {
             </div>
           </div>
 
-          <UiNotice v-if="actionError" class="mt-4" tone="error">{{ actionError }}</UiNotice>
+          <UiNotice v-if="actionError" class="mt-4" tone="error">{{ failureText(actionError) }}</UiNotice>
           <UiNotice v-if="actionSuccess" class="mt-4" tone="success">{{ actionSuccess }}</UiNotice>
           <p v-if="actionBusy" role="status" class="mt-2 text-sm text-muted">Đang cập nhật album…</p>
 
@@ -196,7 +196,7 @@ function afterCreate() {
             <span class="sr-only">Đang tải album…</span>
           </div>
           <div v-else-if="albumsError" role="alert" class="mt-6 rounded-2xl border border-danger/20 bg-white p-5 sm:p-6">
-            <p class="font-semibold text-danger">{{ albumsError }}</p>
+            <p class="font-semibold text-danger">{{ failureText(albumsError) }}</p>
             <UiButton variant="secondary" class="mt-3" @click="loadAlbums">Thử lại</UiButton>
           </div>
           <div v-else-if="albumsLoaded && !albums.length" class="mt-6 rounded-3xl border border-dashed border-line-strong bg-white p-6 text-center sm:mt-8 sm:p-12">
@@ -223,7 +223,7 @@ function afterCreate() {
           <StudioAlbumDeleteDialog v-if="store.canManage" v-model:open="deleteOpen" :studio-id="store.studio.id" :album="target" @changed="loadAlbums" />
         </template>
         <div v-else-if="store.error" role="alert" class="mx-auto max-w-md rounded-2xl border border-danger/20 bg-white p-6 text-center">
-          <p class="font-semibold text-danger">{{ store.error }}</p>
+          <p class="font-semibold text-danger">{{ failureText(store.error) }}</p>
           <UiButton variant="secondary" class="mt-4" @click="store.loadStudios(preferredStudio)">Thử lại</UiButton>
         </div>
         <div v-else role="status" aria-busy="true" aria-label="Đang tải không gian studio">

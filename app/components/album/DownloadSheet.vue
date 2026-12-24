@@ -1,18 +1,25 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { DownloadCapabilities } from '~~/shared/domain/download-policy'
-import type { ClientDownloadPlan, DownloadMode, SaveBatch, SaveBatchState } from '~/composables/useAlbumDownload'
+import type { ClientDownloadPlan, DownloadMode, SaveBatch, SaveBatchState, TransferNotice } from '~/composables/useAlbumDownload'
+import type { Failure } from '~/lib/error-code'
 
 const props = defineProps<{
   mode: DownloadMode; basketCount: number; selectedCount: number; capabilities: DownloadCapabilities;
-  plan: ClientDownloadPlan | null; busy: boolean; error: string;
+  plan: ClientDownloadPlan | null; busy: boolean; error: Failure | null;
   shareEligible: boolean; shareReady: boolean; shareStatus: string;
   transferBusy: boolean; transferPart: number | null; transferBytes: number;
-  completedParts: ReadonlySet<number>; failedParts: Record<number, string>; transferMessage: string
+  completedParts: ReadonlySet<number>; failedParts: Record<number, Failure>; transferMessage: TransferNotice
   photosMode: boolean; batches: SaveBatch[]; batchState: Record<number, SaveBatchState>
 }>()
 const emit = defineEmits<{ close: []; mode: [mode: DownloadMode]; clear: []; prepare: [];
   prepareFiles: []; share: []; downloadPart: [index: number]; cancel: []; saveBatch: [index: number]; retryBatch: [index: number] }>()
+const { failureText } = useErrorText()
+const transferText = computed(() => {
+  const notice = props.transferMessage
+  if (typeof notice === 'string') return notice
+  return notice.part === undefined ? failureText(notice) : `Phần ${notice.part + 1} lỗi: ${failureText(notice)}`
+})
 const dialog = ref<HTMLElement | null>(null)
 const closeButton = ref<HTMLButtonElement | null>(null)
 let returnFocus: HTMLElement | null = null
@@ -72,7 +79,7 @@ function onBatch(batch: SaveBatch) {
         <p class="text-sm text-muted">{{ basketCount }} ảnh trong giỏ tải</p>
         <button type="button" class="focus-ring min-h-11 rounded-lg px-2 text-sm font-semibold text-brand disabled:opacity-50" :disabled="basketCount === 0" @click="emit('clear')">Hủy chọn ảnh tải</button>
       </div>
-      <p v-if="error" role="alert" class="mt-3 text-sm text-danger">{{ error }}</p>
+      <p v-if="error" role="alert" class="mt-3 text-sm text-danger">{{ failureText(error) }}</p>
       <button type="button" class="focus-ring mt-4 min-h-12 w-full rounded-full bg-brand px-5 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" :disabled="busy || (mode === 'basket' && (!capabilities.canSelected || basketCount === 0)) || (mode === 'selected' && (!capabilities.canSelected || selectedCount === 0)) || (mode === 'all' && !capabilities.canAll)" @click="emit('prepare')">{{ busy ? 'Đang lập kế hoạch…' : prepareLabel }}</button>
       <section v-if="plan" class="mt-5 border-t border-line pt-4" aria-label="Kế hoạch tải ảnh">
         <template v-if="photosMode && batches.length">
@@ -81,14 +88,14 @@ function onBatch(batch: SaveBatch) {
           <ol class="mt-3 space-y-2">
             <li v-for="batch in batches" :key="batch.index">
               <button type="button" class="focus-ring min-h-12 w-full rounded-full px-4 text-sm font-semibold disabled:cursor-wait" :class="batchState[batch.index]?.status === 'ready' ? 'bg-brand text-white' : batchState[batch.index]?.status === 'error' ? 'border border-danger text-danger' : 'border border-line text-muted'" :disabled="!['ready', 'error'].includes(batchState[batch.index]?.status ?? '')" :aria-busy="batchState[batch.index]?.status === 'loading'" @click="onBatch(batch)">{{ batchLabel(batch) }}</button>
-              <p v-if="batchState[batch.index]?.message" role="alert" class="mt-1 text-xs text-danger">{{ batchState[batch.index]?.message }}</p>
+              <p v-if="batchState[batch.index]?.failure" role="alert" class="mt-1 text-xs text-danger">{{ failureText(batchState[batch.index]?.failure) }}</p>
             </li>
           </ol>
           <details class="mt-4 text-sm">
             <summary class="focus-ring min-h-11 cursor-pointer py-2 font-semibold text-brand">Tải file ZIP (lưu vào app Tệp)</summary>
             <ol class="mt-2 space-y-2"><li v-for="part in plan.parts" :key="part.index" class="rounded-xl border border-line bg-canvas px-3 py-2"><span class="break-all font-medium">Phần {{ part.index + 1 }}: {{ part.filename }}</span><span class="block text-muted">{{ part.count }} ảnh · {{ (part.byteLength / 1048576).toFixed(1) }} MB</span><button type="button" class="focus-ring mt-2 min-h-11 rounded-full border border-brand px-4 text-sm font-semibold text-brand" @click="emit('downloadPart', part.index)">Tải phần {{ part.index + 1 }}</button></li></ol>
           </details>
-          <p v-if="transferMessage" role="status" class="mt-3 text-sm text-muted">{{ transferMessage }}</p>
+          <p v-if="transferMessage" role="status" class="mt-3 text-sm text-muted">{{ transferText }}</p>
         </template>
         <template v-else>
         <p v-if="photosMode" class="mb-3 text-sm text-muted">Lưu vào Ảnh hỗ trợ tối đa 300 ảnh mỗi lượt. Hãy chọn ít ảnh hơn, hoặc tải ZIP vào app Tệp.</p>
@@ -102,7 +109,7 @@ function onBatch(batch: SaveBatch) {
         <p v-if="plan.unavailable.length" class="mt-3 text-sm text-danger">{{ plan.unavailable.length }} ảnh không khả dụng trên Drive.</p>
         <p v-if="transferBusy && transferPart !== null" role="status" class="mt-3 text-sm text-muted">Đang tải phần {{ transferPart + 1 }} · {{ (transferBytes / 1048576).toFixed(1) }} MB</p>
         <button v-if="transferBusy" type="button" class="focus-ring mt-2 min-h-11 rounded-full border border-line-strong px-4 text-sm font-semibold text-ink" @click="emit('cancel')">Dừng tải</button>
-        <p v-if="transferMessage" role="status" class="mt-3 text-sm text-muted">{{ transferMessage }}</p>
+        <p v-if="transferMessage" role="status" class="mt-3 text-sm text-muted">{{ transferText }}</p>
         <p v-if="shareStatus" role="status" class="mt-2 text-sm text-muted">{{ shareStatus }}</p>
         </template>
       </section>

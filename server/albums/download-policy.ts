@@ -25,7 +25,7 @@ export async function readDownloadCapabilities(client: QueryClient, album: Downl
       download_allow_all, download_available_when
      FROM app_private.album_download_settings($1)`, [album.id])
   const row = result.rows[0]
-  if (!row) throw new StudioOperationError('Cài đặt tải ảnh không truy cập được', 403)
+  if (!row) throw new StudioOperationError('Cài đặt tải ảnh không truy cập được', 403, 'permission.denied')
 
   const counts = await client.query<{ has_snapshot: boolean; live_count: number; snapshot_count: number }>(
     `SELECT
@@ -55,7 +55,7 @@ export async function getCustomerDownloadCapabilities(pool: ConnectionPool, acce
     const album = await client.query<{ id: string; status: string; current_cycle: number; expires_at: Date }>(
       'SELECT id, status, current_cycle, expires_at FROM albums WHERE id = $1', [access.albumId])
     const row = album.rows[0]
-    if (!row) throw new StudioOperationError('Album không còn truy cập được', 410)
+    if (!row) throw new StudioOperationError('Album không còn truy cập được', 410, 'album.unavailable')
     return readDownloadCapabilities(client, {
       id: row.id, status: row.status, currentCycle: row.current_cycle, expiresAt: row.expires_at,
     })
@@ -63,13 +63,14 @@ export async function getCustomerDownloadCapabilities(pool: ConnectionPool, acce
 }
 
 export async function requireCustomerDownload(pool: ConnectionPool, access: AlbumAccess, action: DownloadAction): Promise<DownloadCapabilities> {
-  if (access.scope === 'guest_admin') throw new StudioOperationError('Link này không có quyền tải ảnh khách', 403)
+  if (access.scope === 'guest_admin') throw new StudioOperationError('Link này không có quyền tải ảnh khách', 403, 'download.notAllowed')
   const capabilities = await getCustomerDownloadCapabilities(pool, access)
   const permitted = action === 'single' ? capabilities.canSingle : action === 'selected' ? capabilities.canSelected : capabilities.canAll
   if (!permitted) {
     throw new StudioOperationError(capabilities.reason === 'waiting_for_finalize'
       ? 'Studio chỉ cho tải sau khi chốt vòng chọn hiện tại'
-      : 'Studio chưa cho phép tải ảnh này', 403)
+      : 'Studio chưa cho phép tải ảnh này', 403,
+      capabilities.reason === 'waiting_for_finalize' ? 'download.waitingForFinalize' : 'download.notAllowed')
   }
   return capabilities
 }

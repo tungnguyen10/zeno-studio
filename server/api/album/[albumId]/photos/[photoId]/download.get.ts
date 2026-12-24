@@ -6,12 +6,13 @@ import { enforceDownloadRate } from '../../../../../downloads/rate-limit'
 import { albumIdParam, requireAlbumAccess } from '../../../../../utils/album-api'
 import { requireVerifiedDriveSource } from '../../../../../utils/drive-gate'
 import { studioApi } from '../../../../../utils/studio-api'
+import { apiError } from '../../../../../utils/api-error'
 
 export default defineEventHandler(async event => {
   albumIdParam(event)
   const photoId = getRouterParam(event, 'photoId')
   if (!photoId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(photoId)) {
-    throw createError({ statusCode: 400, statusMessage: 'Photo ID không hợp lệ' })
+    throw apiError(400, 'request.invalid', 'Photo ID không hợp lệ')
   }
   const access = await requireAlbumAccess(event)
   return studioApi(async () => {

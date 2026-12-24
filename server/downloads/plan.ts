@@ -47,15 +47,15 @@ type CatalogRow = { id: string; source_file_id: string; resource_key: string | n
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export function parseDownloadPlanRequest(input: unknown): DownloadPlanRequest {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new StudioOperationError('Yêu cầu tải không hợp lệ', 400)
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new StudioOperationError('Yêu cầu tải không hợp lệ', 400, 'request.invalid')
   const body = input as Record<string, unknown>
   if (!['selected', 'basket', 'all'].includes(String(body.kind)) ||
     Object.keys(body).some(key => !['kind', 'photoIds'].includes(key)) ||
-    (body.kind !== 'basket' && body.photoIds !== undefined)) throw new StudioOperationError('Yêu cầu tải không hợp lệ', 400)
+    (body.kind !== 'basket' && body.photoIds !== undefined)) throw new StudioOperationError('Yêu cầu tải không hợp lệ', 400, 'request.invalid')
   if (body.kind === 'basket') {
     if (!Array.isArray(body.photoIds) || body.photoIds.length < 1 || body.photoIds.length > DOWNLOAD_LIMITS.maxPlanFiles ||
       body.photoIds.some(id => typeof id !== 'string' || !uuid.test(id)) ||
-      new Set(body.photoIds).size !== body.photoIds.length) throw new StudioOperationError('Danh sách ảnh tải không hợp lệ', 400)
+      new Set(body.photoIds).size !== body.photoIds.length) throw new StudioOperationError('Danh sách ảnh tải không hợp lệ', 400, 'request.invalid')
     return { kind: 'basket', photoIds: body.photoIds as string[] }
   }
   return { kind: body.kind as 'selected' | 'all' }
@@ -70,13 +70,13 @@ function knownSize(value: string | number | null): number | null {
 export async function createDownloadPlan(pool: ConnectionPool, access: AlbumAccess, source: GoogleDriveAdapter, request: DownloadPlanRequest): Promise<DownloadPlan> {
   const parsed = parseDownloadPlanRequest(request)
   const secret = process.env.NUXT_DOWNLOAD_TICKET_SECRET
-  if (!secret || secret.length < 32) throw new StudioOperationError('Máy chủ chưa cấu hình vé tải ảnh', 503)
+  if (!secret || secret.length < 32) throw new StudioOperationError('Máy chủ chưa cấu hình vé tải ảnh', 503, 'server.notConfigured')
   const capabilities = await requireCustomerDownload(pool, access, parsed.kind === 'all' ? 'all' : 'selected')
   const catalog = await withDatabaseContext(pool, {
     albumId: access.albumId, scope: access.scope, participantId: access.participantId ?? undefined,
   }, async client => {
     const album = await client.query<{ current_cycle: number }>('SELECT current_cycle FROM albums WHERE id = $1', [access.albumId])
-    if (!album.rows[0]) throw new StudioOperationError('Album không còn truy cập được', 410)
+    if (!album.rows[0]) throw new StudioOperationError('Album không còn truy cập được', 410, 'album.unavailable')
     const cycle = album.rows[0].current_cycle
     let rows: CatalogRow[]
     if (parsed.kind === 'all') {
@@ -86,7 +86,7 @@ export async function createDownloadPlan(pool: ConnectionPool, access: AlbumAcce
       const found = (await client.query<CatalogRow>(`SELECT id, source_file_id, resource_key, filename, mime_type, source_size_bytes, status
         FROM photos WHERE album_id = $1 AND id = ANY($2::uuid[])`, [access.albumId, parsed.photoIds])).rows
       const map = new Map(found.map(row => [row.id, row]))
-      if (found.length !== parsed.photoIds!.length) throw new StudioOperationError('Ảnh không thuộc album', 404)
+      if (found.length !== parsed.photoIds!.length) throw new StudioOperationError('Ảnh không thuộc album', 404, 'photo.notFound')
       rows = parsed.photoIds!.map(id => map.get(id)!)
     } else if (capabilities.selectedSource === 'live') {
       rows = (await client.query<CatalogRow>(`SELECT p.id, p.source_file_id, p.resource_key, p.filename, p.mime_type, p.source_size_bytes, p.status
@@ -101,7 +101,7 @@ export async function createDownloadPlan(pool: ConnectionPool, access: AlbumAcce
     }
     return { cycle, rows }
   })
-  if (catalog.rows.length > DOWNLOAD_LIMITS.maxPlanFiles) throw new StudioOperationError('Album có quá nhiều ảnh cho một lượt tải', 413)
+  if (catalog.rows.length > DOWNLOAD_LIMITS.maxPlanFiles) throw new StudioOperationError('Album có quá nhiều ảnh cho một lượt tải', 413, 'download.tooLarge')
   const files: PlannedFile[] = []
   const unavailable: DownloadPlan['unavailable'] = []
   for (const row of catalog.rows) {
@@ -120,7 +120,7 @@ export async function createDownloadPlan(pool: ConnectionPool, access: AlbumAcce
     if (sizeBytes === null) { unavailable.push({ photoId: row.id, reason: 'Drive không cung cấp kích thước ảnh' }); continue }
     files.push({ photoId: row.id, filename, mimeType, sizeBytes })
   }
-  if (!files.length) throw new StudioOperationError('Không có ảnh khả dụng để tải', 422)
+  if (!files.length) throw new StudioOperationError('Không có ảnh khả dụng để tải', 422, 'download.empty')
   const totalBytes = files.reduce((sum, file) => sum + file.sizeBytes, 0)
   // Per-file tickets let iOS save batches to Photos through the share sheet.
   const issueFileTickets = files.length <= DOWNLOAD_LIMITS.fileTicketMaxFiles

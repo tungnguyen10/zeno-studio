@@ -136,8 +136,8 @@ describe('guest album ownership', () => {
     await withDatabaseContext(pool, { albumId: created.id, scope: 'guest_admin' }, client =>
       client.query('UPDATE albums SET expires_at = now() - interval \'1 day\' WHERE id = $1', [created.id]))
     expect(await getManagedAlbumWorkspace(pool, manager, created.id)).toMatchObject({ id: created.id, canFinalize: false, hasResults: false })
-    await expect(createGuestShareLink(pool, created.id, created.adminToken)).rejects.toMatchObject({ statusCode: 409 })
-    await expect(finalizeManagedSelection(pool, manager, created.id)).rejects.toMatchObject({ statusCode: 410 })
+    await expect(createGuestShareLink(pool, created.id, created.adminToken)).rejects.toMatchObject({ statusCode: 409, code: 'album.notPublished' })
+    await expect(finalizeManagedSelection(pool, manager, created.id)).rejects.toMatchObject({ statusCode: 410, code: 'album.expired' })
     await claimGuestAlbum(pool, created.id, created.adminToken, studio.id, 'expiry-owner')
     expect(await resolveAlbumAccess(pool, created.adminToken)).toBeNull()
     const claimed = await withDatabaseContext(pool, { studioId: studio.id, userId: 'expiry-owner', scope: 'member' }, client =>

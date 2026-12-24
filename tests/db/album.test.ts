@@ -195,7 +195,7 @@ describe('studio album lifecycle', () => {
     await expect(createAlbum(pool, source, {
       studioId: studio.id, userId: 'bad-folder-owner', folderUrl: 'https://example.com/folders/abc',
       title: 'Invalid', expiresInDays: 15, limit: { kind: 'unlimited' },
-    })).rejects.toMatchObject({ statusCode: 400 })
+    })).rejects.toMatchObject({ statusCode: 400, code: 'drive.linkInvalid' })
   })
 
   it('maps an inaccessible Drive folder to an actionable client error', async () => {
@@ -207,7 +207,7 @@ describe('studio album lifecycle', () => {
     await expect(createAlbum(pool, deniedSource, {
       studioId: studio.id, userId: 'denied-folder-owner', folderUrl: 'https://drive.google.com/drive/folders/folder123',
       title: 'Denied', expiresInDays: 15, limit: { kind: 'unlimited' },
-    })).rejects.toMatchObject({ statusCode: 422, message: expect.stringContaining('quyền') })
+    })).rejects.toMatchObject({ statusCode: 422, code: 'drive.noAccess', message: expect.stringContaining('quyền') })
   })
 
   it('distinguishes Google quota errors from folder permissions', async () => {
@@ -219,7 +219,7 @@ describe('studio album lifecycle', () => {
     await expect(createAlbum(pool, quotaSource, {
       studioId: studio.id, userId: 'quota-folder-owner', folderUrl: 'https://drive.google.com/drive/folders/folder123',
       title: 'Quota', expiresInDays: 15, limit: { kind: 'unlimited' },
-    })).rejects.toMatchObject({ statusCode: 503, message: expect.stringContaining('giới hạn') })
+    })).rejects.toMatchObject({ statusCode: 503, code: 'drive.busy', message: expect.stringContaining('giới hạn') })
   })
 
   it('reports an API key restriction as server configuration rather than folder permissions', async () => {
@@ -231,7 +231,7 @@ describe('studio album lifecycle', () => {
     await expect(createAlbum(pool, restrictedSource, {
       studioId: studio.id, userId: 'restricted-key-owner', folderUrl: 'https://drive.google.com/drive/folders/folder123',
       title: 'Restricted', expiresInDays: 15, limit: { kind: 'unlimited' },
-    })).rejects.toMatchObject({ statusCode: 503, message: expect.stringContaining('API key') })
+    })).rejects.toMatchObject({ statusCode: 503, code: 'drive.unavailable', message: expect.stringContaining('API key') })
   })
 
   it('imports 1,001 photos with bounded database round trips', async () => {

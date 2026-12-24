@@ -1,0 +1,121 @@
+{
+  "code": {
+    "request": {
+      "invalid": "Thông tin gửi lên không hợp lệ. Hãy kiểm tra, tải lại trang rồi thử lại."
+    },
+    "auth": {
+      "required": "Vui lòng đăng nhập để tiếp tục.",
+      "emailUnverified": "Vui lòng xác minh email để tiếp tục. Hãy kiểm tra hộp thư đến và thư spam."
+    },
+    "permission": {
+      "denied": "Bạn không có quyền thực hiện thao tác này. Hãy tải lại trang để kiểm tra quyền hiện tại."
+    },
+    "studio": {
+      "nameInvalid": "Tên studio phải dài 1–120 ký tự. Vui lòng nhập lại."
+    },
+    "invite": {
+      "emailInvalid": "Email mời không hợp lệ. Vui lòng kiểm tra lại.",
+      "invalid": "Liên kết mời không hợp lệ, đã hết hạn, đã dùng hoặc được gửi cho email khác. Hãy kiểm tra tài khoản đang đăng nhập hoặc xin liên kết mới.",
+      "used": "Liên kết mời đã được dùng. Hãy đăng nhập hoặc xin liên kết mới.",
+      "wrongAccount": "Cần đăng nhập bằng đúng email được mời và đã xác minh để nhận lời mời.",
+      "notFound": "Không tìm thấy lời mời đang hiệu lực. Hãy tải lại trang để xem danh sách mới nhất."
+    },
+    "member": {
+      "notFound": "Không thể đổi vai trò hoặc xóa thành viên này. Hãy tải lại trang để xem danh sách mới nhất."
+    },
+    "album": {
+      "titleInvalid": "Tên album phải dài 1–150 ký tự.",
+      "limitInvalid": "Giới hạn chọn không hợp lệ. Hãy kiểm tra lại số lượng.",
+      "expiryInvalid": "Hạn album phải là 15 hoặc 30 ngày.",
+      "detailsInvalid": "Thông tin album còn thiếu hoặc không hợp lệ. Hãy kiểm tra rồi thử lại.",
+      "notFound": "Album không tồn tại. Hãy kiểm tra lại liên kết hoặc tải lại danh sách album.",
+      "expired": "Album không tồn tại hoặc đã hết hạn. Hãy kiểm tra liên kết hoặc tải lại trang để xem trạng thái hiện tại.",
+      "unavailable": "Album không còn truy cập được. Hãy tải lại trang để xem trạng thái hiện tại.",
+      "notPublished": "Album chưa xuất bản hoặc đã hết hạn. Hãy tải lại trang để xem trạng thái.",
+      "publishBlocked": "Album chưa có ảnh hoặc đã xuất bản. Hãy tải lại trang để kiểm tra.",
+      "editLocked": "Chỉ có thể sửa giới hạn chọn và hạn của album khi còn là bản nháp.",
+      "deleteLocked": "Chỉ có thể xóa album nháp chưa xuất bản hoặc album đã hết hạn.",
+      "createLimited": "Bạn đã đạt giới hạn tạo album. Vui lòng thử lại sau.",
+      "claimFailed": "Không thể nhận album bằng link hoặc studio này. Hãy kiểm tra link quản trị và studio đã chọn."
+    },
+    "link": {
+      "invalid": "Link album không hợp lệ, đã hết hạn hoặc không nhận thêm người. Hãy xin studio link mới.",
+      "adminRequired": "Cần mở link quản trị album để tiếp tục.",
+      "adminInvalid": "Link quản trị không hợp lệ hoặc đã hết hạn. Hãy kiểm tra lại link đã mở."
+    },
+    "selection": {
+      "closed": "Album không còn nhận lựa chọn ảnh. Hãy tải lại trang để xem trạng thái hiện tại.",
+      "notFinalized": "Album chưa được chốt. Kết quả sẽ hiển thị sau khi chốt.",
+      "finalizeBlocked": "Album không ở trạng thái có thể chốt. Hãy tải lại trang để kiểm tra.",
+      "limitNotMet": "Số ảnh đã chọn chưa đáp ứng giới hạn của album. Hãy điều chỉnh rồi thử lại.",
+      "reopenBlocked": "Chỉ mở lại được album đã chốt. Hãy tải lại trang để kiểm tra trạng thái.",
+      "joinRequired": "Cần tham gia album trước khi chọn ảnh. Hãy tải lại trang rồi thử lại."
+    },
+    "note": {
+      "closed": "Album không còn nhận ghi chú mới. Nếu cần thay đổi, hãy liên hệ studio.",
+      "photoNotSelected": "Hãy chọn ảnh trước khi ghi chú chỉnh sửa.",
+      "invalid": "Ghi chú không hợp lệ. Hãy giữ tối đa 5.000 ký tự, tải lại trang rồi thử lại."
+    },
+    "photo": {
+      "notFound": "Ảnh không thuộc album hoặc không còn khả dụng. Hãy tải lại trang rồi thử lại.",
+      "loadFailed": "Không tải được ảnh từ Google Drive. Vui lòng thử lại."
+    },
+    "drive": {
+      "linkInvalid": "Link thư mục Google Drive không hợp lệ. Hãy sao chép lại link thư mục.",
+      "noAccess": "Không đọc được thư mục Drive. Hãy kiểm tra quyền “Bất kỳ ai có đường liên kết” và thử lại.",
+      "empty": "Thư mục Drive không có ảnh có thể sử dụng. Hãy thêm ảnh hoặc chọn thư mục khác.",
+      "tooManyPhotos": "Album vượt giới hạn 10.000 ảnh. Hãy chọn thư mục ít ảnh hơn.",
+      "busy": "Google Drive đang bận. Vui lòng thử lại sau ít phút.",
+      "unavailable": "Nguồn Google Drive chưa sẵn sàng. Vui lòng thử lại sau hoặc liên hệ người quản trị."
+    },
+    "download": {
+      "notAllowed": "Bạn chưa được phép tải ảnh này. Nếu cần, hãy liên hệ studio.",
+      "waitingForFinalize": "Studio chỉ cho tải sau khi chốt vòng chọn hiện tại.",
+      "ticketInvalid": "Lượt tải không hợp lệ hoặc đã hết hạn. Hãy bắt đầu tải lại.",
+      "changed": "Lựa chọn hoặc ảnh đã thay đổi sau khi chuẩn bị lượt tải. Hãy bắt đầu tải lại.",
+      "empty": "Không có ảnh khả dụng để tải. Hãy tải lại trang để xem ảnh mới nhất.",
+      "tooLarge": "Quá nhiều ảnh cho một lượt tải. Hãy chia ra tải ít ảnh hơn.",
+      "originalUnavailable": "Không lấy được ảnh gốc từ Google Drive. Hãy thử lại sau hoặc liên hệ studio.",
+      "limited": "Đã đạt giới hạn tải ảnh. Vui lòng thử lại sau."
+    },
+    "analytics": {
+      "unavailable": "Chưa tải được báo cáo. Vui lòng thử lại sau.",
+      "busy": "Đang có quá nhiều yêu cầu. Vui lòng thử lại sau ít phút.",
+      "disabled": "Thống kê lượt mở chưa được bật. Bạn vẫn có thể dùng album như bình thường."
+    },
+    "server": {
+      "notConfigured": "Tính năng này chưa sẵn sàng. Vui lòng thử lại sau hoặc liên hệ người quản trị."
+    }
+  },
+  "auth": {
+    "invalidCredentials": "Email hoặc mật khẩu không đúng.",
+    "invalidEmail": "Email không hợp lệ. Vui lòng kiểm tra lại.",
+    "emailNotVerified": "Vui lòng xác minh email trước khi đăng nhập. Hãy kiểm tra hộp thư, thư spam hoặc gửi lại email.",
+    "passwordTooShort": "Mật khẩu cần tối thiểu 8 ký tự.",
+    "passwordTooLong": "Mật khẩu được tối đa 128 ký tự.",
+    "signUpFailed": "Không tạo được tài khoản. Hãy thử đăng nhập hoặc đặt lại mật khẩu.",
+    "invalidToken": "Liên kết không hợp lệ hoặc đã hết hạn. Hãy yêu cầu liên kết mới.",
+    "tooManyAttempts": "Bạn đã thử quá nhiều lần. Vui lòng đợi một lát rồi thử lại."
+  },
+  "action": {
+    "loadAlbum": "Không tải được album. Vui lòng thử lại.",
+    "loadAlbums": "Không tải được danh sách album. Vui lòng thử lại.",
+    "loadPhotos": "Không tải được ảnh. Vui lòng thử lại.",
+    "loadResults": "Không tải được kết quả. Vui lòng thử lại.",
+    "loadStudio": "Không tải được studio. Vui lòng thử lại.",
+    "loadMembers": "Không tải được thành viên. Vui lòng thử lại.",
+    "loadAnalytics": "Không tải được báo cáo. Vui lòng thử lại.",
+    "createAlbum": "Không tạo được album. Vui lòng thử lại.",
+    "publish": "Không xuất bản được album. Vui lòng thử lại.",
+    "finalize": "Không chốt được album. Vui lòng thử lại.",
+    "reopen": "Không mở lại được album. Vui lòng thử lại.",
+    "save": "Không lưu được. Vui lòng thử lại.",
+    "delete": "Không xóa được album. Vui lòng thử lại.",
+    "download": "Không tải xuống được ảnh. Vui lòng thử lại.",
+    "export": "Không xuất được file. Vui lòng thử lại.",
+    "invite": "Không cập nhật được lời mời. Vui lòng thử lại.",
+    "member": "Không cập nhật được thành viên. Vui lòng thử lại.",
+    "auth": "Không thể hoàn tất. Vui lòng thử lại.",
+    "generic": "Không thể hoàn tất. Vui lòng thử lại."
+  }
+}

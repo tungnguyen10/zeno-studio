@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref, shallowRef } from 'vue'
+import type { Failure } from '~/lib/error-code'
 
 useSeoMeta({ title: 'Tham gia studio — Zeno Studio' })
 const { localePath } = useAppLocale()
 const route = useRoute()
 const token = typeof route.query.token === 'string' ? route.query.token : ''
 const state = ref<'loading' | 'login' | 'accepted' | 'error'>('loading')
-const message = ref('')
+const message = shallowRef<string | Failure>('')
+const { failureText } = useErrorText()
+const messageText = computed(() => typeof message.value === 'string' ? message.value : failureText(message.value))
 const studioName = ref('')
 
 onMounted(async () => {
@@ -19,9 +22,9 @@ onMounted(async () => {
     })
     studioName.value = result.studio.name
     state.value = 'accepted'
-  } catch (error) {
+  } catch (cause) {
     state.value = 'error'
-    message.value = error instanceof Error ? error.message : 'Không thể nhận lời mời.'
+    message.value = { cause, action: 'invite' }
   }
 })
 </script>
@@ -45,7 +48,7 @@ onMounted(async () => {
         <p class="mt-4 text-muted">Bạn đã tham gia {{ studioName }}.</p>
         <UiButton to="/studio" class="mt-6 w-full sm:w-auto">Vào studio</UiButton>
       </template>
-      <p v-else class="mt-4 text-danger" role="alert">{{ message }}</p>
+      <p v-else class="mt-4 text-danger" role="alert">{{ messageText }}</p>
     </section>
   </main>
 </template>

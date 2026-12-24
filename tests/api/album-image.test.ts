@@ -32,7 +32,6 @@ beforeAll(async () => {
   vi.stubGlobal('defineEventHandler', (fn: typeof handler) => fn)
   vi.stubGlobal('getQuery', (event: { query?: Record<string, unknown> }) => event.query ?? {})
   vi.stubGlobal('getRouterParam', () => photoId)
-  vi.stubGlobal('createError', ({ statusCode, statusMessage }: { statusCode: number; statusMessage: string }) => Object.assign(new Error(statusMessage), { statusCode }))
   handler = (await import('../../server/api/album/[albumId]/photos/[photoId]/image.get')).default as typeof handler
 })
 
@@ -75,7 +74,7 @@ describe('album image route', () => {
   })
 
   it('rejects an unsupported variant', async () => {
-    await expect(handler({ query: { variant: 'full' } })).rejects.toMatchObject({ statusCode: 400 })
+    await expect(handler({ query: { variant: 'full' } })).rejects.toMatchObject({ statusCode: 400, data: { code: 'request.invalid' } })
     expect(mocks.queries).toHaveLength(0)
   })
 })

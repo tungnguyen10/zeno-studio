@@ -19,6 +19,7 @@ import InAppBrowserNotice from '~/components/album/InAppBrowserNotice.vue'
 import { buildAndroidIntentUrl, detectInAppBrowser, type InAppBrowser } from '~/lib/in-app-browser'
 import { useAlbumDownload } from '~/composables/useAlbumDownload'
 import { useOriginalCache } from '~/composables/useOriginalCache'
+import { LocalError, type Failure } from '~/lib/error-code'
 import { useNoteDraft, type NoteSaveInput, type NoteSaveResult } from '~/composables/useNoteDraft'
 
 type Photo = { id: string; sourceFileId: string; filename: string; width: number | null; height: number | null; status: 'READY' | 'MISSING' | 'BROKEN'; sortOrder: number; selected: boolean }
@@ -66,8 +67,11 @@ const paged = usePagedPhotos<Photo>(params => $fetch<PhotoPageResponse<Photo>>(`
 const filter = computed<PhotoFilter>({ get: () => paged.filter.value, set: value => { if (value !== paged.filter.value) void paged.reset(value) } })
 const busy = ref(false)
 const loading = ref(true)
-const error = ref('')
-const status = ref('')
+const error = shallowRef<Failure | null>(null)
+const status = shallowRef<string | Failure>('')
+const { failureText } = useErrorText()
+const statusText = computed(() => typeof status.value === 'string' ? status.value : failureText(status.value))
+const singleText = computed(() => typeof singleMessage.value === 'string' ? singleMessage.value : failureText(singleMessage.value))
 const thumbnailState = ref<Record<string, 'proxy' | 'original' | 'failed'>>({})
 const focusImageFailed = ref(false)
 const focusStage = ref<'drive' | 'original'>('drive')
@@ -181,10 +185,9 @@ async function loadOverview(token: string | null): Promise<Overview> {
   } catch (cause) {
     const code = (cause as { statusCode?: number } | null)?.statusCode
     if (code !== 403) throw cause
-    if (!token) throw new Error('Link thiếu mã truy cập, hãy xin lại link đầy đủ từ người gửi hoặc studio')
+    if (!token) throw new LocalError('Link thiếu mã truy cập, hãy xin lại link đầy đủ từ người gửi hoặc studio')
     // Redeem only when the cookie is missing/stale; redeeming on every load would mint a new participant token each time.
-    try { await $fetch(`${root}/access`, { method: 'POST', body: { token } }) }
-    catch { throw new Error('Link album không hợp lệ hoặc đã hết hạn') }
+    await $fetch(`${root}/access`, { method: 'POST', body: { token } })
     return (await $fetch<{ album: Overview }>(`${root}/access`)).album
   }
 }
@@ -193,7 +196,7 @@ async function enter() {
   const generation = ++entryGeneration
   const current = () => active && generation === entryGeneration
   loading.value = true
-  error.value = ''
+  error.value = null
   try {
     const token = typeof route.query.token === 'string' ? route.query.token : null
     const loaded = await loadOverview(token)
@@ -201,7 +204,7 @@ async function enter() {
     overview.value = loaded
     if (overview.value.canJoin) {
       try { await joinAlbum() }
-      catch (cause) { error.value = cause instanceof Error ? cause.message : 'Không thể vào album' }
+      catch (cause) { error.value = { cause, action: 'loadAlbum' } }
     }
     if (!current()) return
     const selectionPromise = loadSelection().catch(() => { status.value = 'Chưa đồng bộ được lựa chọn. Đang thử lại…' })
@@ -221,7 +224,7 @@ async function enter() {
         if (document.visibilityState === 'visible' && !busy.value && !pendingSelections.value && (!focusPhoto.value || !selectionLoaded.value)) void refreshAlbumState().catch(() => { status.value = 'Mất kết nối đồng bộ. Đang thử lại…' })
       }, 4000)
     }
-  } catch (cause) { if (current()) error.value = cause instanceof Error ? cause.message : 'Link album không hợp lệ hoặc đã hết hạn' }
+  } catch (cause) { if (current()) error.value = { cause, action: 'loadAlbum' } }
   finally { if (current()) loading.value = false }
 }
 
@@ -232,13 +235,13 @@ async function joinAlbum() {
 
 async function retryJoin() {
   busy.value = true
-  error.value = ''
+  error.value = null
   try {
     await joinAlbum()
     if (!paged.items.value.length) await loadPhotos()
     selectionLoaded.value = false
     await loadSelection()
-  } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Không thể vào album' }
+  } catch (cause) { error.value = { cause, action: 'loadAlbum' } }
   finally { busy.value = false }
 }
 
@@ -307,7 +310,7 @@ async function saveSelection(photoId: string, wanted: boolean, queuedCycle: numb
   } catch (cause) {
     trackAnalyticsEvent({ name: 'guest_selection_save_failed', ...context, attempt_id, ...normalizeAnalyticsError(cause) })
     if (overview.value?.currentCycle !== queuedCycle) return
-    status.value = cause instanceof Error ? cause.message : 'Lưu thất bại. Vui lòng thử lại.'
+    status.value = { cause, action: 'save' }
   }
   selectionLoaded.value = false
   try { await loadSelection() }
@@ -695,14 +698,14 @@ onBeforeUnmount(() => {
         </div>
         <span class="sr-only">Đang mở album…</span>
       </div>
-      <UiNotice v-else-if="error && !overview" tone="error" class="p-5 sm:p-6">{{ error }}</UiNotice>
+      <UiNotice v-else-if="error && !overview" tone="error" class="p-5 sm:p-6">{{ failureText(error) }}</UiNotice>
       <template v-else-if="overview">
         <div class="px-1 sm:px-0">
           <h1 class="text-2xl font-semibold tracking-tight text-balance break-words sm:text-5xl">{{ overview.title }}</h1>
           <p class="mt-1.5 text-sm text-muted tabular-nums sm:mt-2">{{ subtitle }}</p>
         </div>
         <div v-if="overview.canJoin && error" class="surface mt-6 max-w-md p-5 shadow-sm sm:mt-8 sm:p-6">
-          <p role="alert" class="text-sm text-danger">{{ error }}</p>
+          <p role="alert" class="text-sm text-danger">{{ failureText(error) }}</p>
           <UiButton class="mt-4" :loading="busy" @click="retryJoin">Thử lại</UiButton>
         </div>
         <div v-else-if="overview.canJoin" role="status" aria-busy="true" aria-label="Đang vào album" class="mt-8 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
@@ -718,7 +721,7 @@ onBeforeUnmount(() => {
           <div v-if="!paged.started.value" role="status" aria-label="Đang tải ảnh" class="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
             <UiPhotoSkeleton v-for="n in 10" :key="n" heart class="aspect-[.8]" />
           </div>
-          <div v-else-if="!visiblePhotos.length && !paged.loading.value" class="surface p-6 text-center text-muted sm:p-8">{{ paged.error.value || (filter === 'selected' ? 'Chưa có ảnh được chọn.' : 'Album chưa có ảnh có thể hiển thị.') }}</div>
+          <div v-else-if="!visiblePhotos.length && !paged.loading.value" class="surface p-6 text-center text-muted sm:p-8">{{ failureText(paged.error.value) || (filter === 'selected' ? 'Chưa có ảnh được chọn.' : 'Album chưa có ảnh có thể hiển thị.') }}</div>
           <ClientOnly v-else>
             <PhotoGallery
               :items="visiblePhotos"
@@ -756,14 +759,14 @@ onBeforeUnmount(() => {
             </PhotoGallery>
           </ClientOnly>
           <div v-if="paged.error.value && visiblePhotos.length" role="alert" class="mt-6 flex flex-wrap items-center justify-center gap-2 text-center text-sm text-danger">
-            {{ paged.error.value }}
+            {{ failureText(paged.error.value) }}
             <UiButton variant="secondary" size="sm" @click="paged.loadMore">Thử lại</UiButton>
           </div>
         </template>
       </template>
     </main>
     <div v-if="!focusPhoto && overview && !overview.canJoin" class="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-      <p role="status" aria-live="polite" class="max-w-sm rounded-full bg-ink/90 px-4 py-2 text-center text-sm text-white shadow-lg transition-opacity motion-reduce:transition-none" :class="status ? 'opacity-100' : 'opacity-0'">{{ status }}</p>
+      <p role="status" aria-live="polite" class="max-w-sm rounded-full bg-ink/90 px-4 py-2 text-center text-sm text-white shadow-lg transition-opacity motion-reduce:transition-none" :class="status ? 'opacity-100' : 'opacity-0'">{{ statusText }}</p>
       <SelectionIsland :can-select="canSelect" :selected-count="selectedIds.length" :status="overview.status" :limit-hint="limitHint" :filter-selected="filter === 'selected'" :download="overview.download" :basket-count="downloadBasket.size" @toggle-filter="filter = filter === 'selected' ? 'all' : 'selected'" @download="showDownloadSheet" />
     </div>
     <div v-if="focusPhoto" class="fixed inset-0 z-30 flex flex-col overscroll-contain bg-night text-white sm:flex-row" role="dialog" aria-modal="true" :aria-label="focusPhoto.filename">
@@ -798,7 +801,7 @@ onBeforeUnmount(() => {
             Ảnh gốc đã sẵn sàng — Lưu vào Ảnh
           </button>
         </div>
-        <p v-if="singleMessage" role="status" class="px-3 pb-3 text-center text-xs text-white/80">{{ singleMessage }}</p>
+        <p v-if="singleMessage" role="status" class="px-3 pb-3 text-center text-xs text-white/80">{{ singleText }}</p>
       </div>
       <aside v-if="overview?.status === 'PUBLISHED' || noteUnsettled" class="shrink-0 rounded-t-2xl bg-white px-3 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] text-ink sm:max-h-none sm:w-80 sm:overflow-y-auto sm:rounded-none sm:p-5 lg:w-96" :class="noteOpen ? 'max-h-[45dvh] overflow-y-auto overscroll-contain' : ''">
         <div class="flex items-center gap-2 sm:block">
@@ -814,7 +817,7 @@ onBeforeUnmount(() => {
           <PhotoNotePanel v-if="showNote" :key="focusPhoto.id" v-model:text="noteText" :state="noteState" :conflict="noteConflict" :dirty="noteDirty" @retry="noteDraft.flush()" @reload="openNote(focusPhoto.id)" @discard="discardNote" @keep-mine="noteDraft.keepMine()" @use-theirs="noteDraft.useTheirs()" />
           <p v-else-if="overview?.joined" class="mt-3 text-sm text-muted">Chọn ảnh này để ghi chú cần chỉnh sửa.</p>
         </div>
-        <p role="status" aria-live="polite" :class="status ? 'mt-1 text-xs text-muted' : 'sr-only'">{{ status }}</p>
+        <p role="status" aria-live="polite" :class="status ? 'mt-1 text-xs text-muted' : 'sr-only'">{{ statusText }}</p>
       </aside>
     </div>
     <div v-if="previewUrl" class="fixed inset-0 z-40 flex flex-col bg-black text-white" role="dialog" aria-modal="true" aria-label="Lưu ảnh gốc">

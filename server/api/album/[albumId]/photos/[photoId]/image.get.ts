@@ -2,21 +2,22 @@ import { getAppPool } from '../../../../../db/pool'
 import { withDatabaseContext } from '../../../../../db/context'
 import { albumIdParam, requireAlbumAccess } from '../../../../../utils/album-api'
 import { requireVerifiedDriveSource } from '../../../../../utils/drive-gate'
+import { apiError } from '../../../../../utils/api-error'
 
 export default defineEventHandler(async event => {
   const albumId = albumIdParam(event)
   const access = await requireAlbumAccess(event)
   const photoId = getRouterParam(event, 'photoId')
-  if (!photoId || !/^[0-9a-f-]{36}$/i.test(photoId)) throw createError({ statusCode: 400, statusMessage: 'Photo ID không hợp lệ' })
+  if (!photoId || !/^[0-9a-f-]{36}$/i.test(photoId)) throw apiError(400, 'request.invalid', 'Photo ID không hợp lệ')
   const variant = getQuery(event).variant
-  if (variant !== undefined && variant !== 'thumbnail') throw createError({ statusCode: 400, statusMessage: 'Biến thể ảnh không hợp lệ' })
+  if (variant !== undefined && variant !== 'thumbnail') throw apiError(400, 'request.invalid', 'Biến thể ảnh không hợp lệ')
   const source = requireVerifiedDriveSource()
   const photo = await withDatabaseContext(getAppPool(), { albumId, scope: access.scope }, async client => {
     const result = await client.query<{ source_file_id: string; resource_key: string | null; status: string; thumbnail_url: string | null; thumbnail_checked_at: Date | null }>(
       'SELECT source_file_id, resource_key, status, thumbnail_url, thumbnail_checked_at FROM photos WHERE id = $1 AND album_id = $2', [photoId, albumId])
     return result.rows[0]
   })
-  if (!photo || photo.status === 'MISSING') throw createError({ statusCode: 404, statusMessage: 'Ảnh không còn khả dụng' })
+  if (!photo || photo.status === 'MISSING') throw apiError(404, 'photo.notFound', 'Ảnh không còn khả dụng')
   let response: Response
   let refreshedLink: string | undefined
   try {
@@ -30,7 +31,7 @@ export default defineEventHandler(async event => {
       response = await source.readPhoto(photo.source_file_id, photo.resource_key ?? undefined)
     }
   } catch {
-    throw createError({ statusCode: 502, statusMessage: 'Không tải được ảnh từ Google Drive' })
+    throw apiError(502, 'photo.loadFailed', 'Không tải được ảnh từ Google Drive')
   }
   if (refreshedLink) {
     await withDatabaseContext(getAppPool(), { albumId, scope: access.scope }, async client => {

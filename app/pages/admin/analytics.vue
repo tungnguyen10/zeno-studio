@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, shallowRef, watch } from 'vue'
 import type { SiteReport } from '~~/server/analytics/ga4-report'
+import type { Failure } from '~/lib/error-code'
 import { useStudioStore } from '~/stores/studio'
 
 useSeoMeta({ title: 'Thống kê nền tảng — Zeno Studio', robots: 'noindex, nofollow' })
@@ -8,7 +9,8 @@ const store = useStudioStore()
 const days = shallowRef<7 | 30 | 90>(30)
 const report = shallowRef<SiteReport | null>(null)
 const loading = shallowRef(true)
-const error = shallowRef('')
+const error = shallowRef<Failure | null>(null)
+const { failureText } = useErrorText()
 let requestNumber = 0
 
 const metrics = computed(() => report.value ? [
@@ -36,15 +38,14 @@ const asOfLabel = computed(() => report.value
 async function load() {
   const current = ++requestNumber
   loading.value = true
-  error.value = ''
+  error.value = null
   try {
     const result = await $fetch<{ report: SiteReport }>('/api/admin/analytics', { query: { days: days.value } })
     if (current === requestNumber) report.value = result.report
   } catch (cause) {
     if (current === requestNumber) {
       report.value = null
-      const status = (cause as { data?: { statusMessage?: unknown } } | null)?.data?.statusMessage
-      error.value = typeof status === 'string' && status ? status : 'Không tải được báo cáo GA4'
+      error.value = { cause, action: 'loadAnalytics' }
     }
   } finally {
     if (current === requestNumber) loading.value = false
@@ -67,7 +68,7 @@ watch(days, () => { if (import.meta.client) void load() })
 
       <p v-if="loading" role="status" class="rounded-2xl border border-line bg-white p-5 text-sm text-muted">Đang tải báo cáo GA4…</p>
       <div v-else-if="error" role="alert" class="rounded-2xl border border-danger bg-danger-soft p-5">
-        <p class="text-sm font-medium text-danger">{{ error }}</p>
+        <p class="text-sm font-medium text-danger">{{ failureText(error) }}</p>
         <button type="button" class="focus-ring mt-3 min-h-10 rounded-full bg-brand px-4 text-sm font-semibold text-white" @click="load">Thử lại</button>
       </div>
       <template v-else-if="report">

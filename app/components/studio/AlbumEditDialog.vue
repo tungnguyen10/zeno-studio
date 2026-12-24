@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
+import type { Failure } from '~/lib/error-code'
 import type { SelectionLimit } from '~~/shared/domain/selection'
 import type { StudioAlbum } from '~/lib/studio-album'
 
@@ -18,21 +19,17 @@ const maximum = ref(0)
 const loading = ref(false)
 const settingsReady = ref(false)
 const busy = ref(false)
-const error = ref('')
+const error = shallowRef<Failure | null>(null)
+const { failureText } = useErrorText()
 const draft = computed(() => props.album?.status === 'DRAFT')
 let loadSequence = 0
-
-function message(cause: unknown): string {
-  const value = cause && typeof cause === 'object' ? (cause as { data?: { statusMessage?: unknown } }).data?.statusMessage : null
-  return typeof value === 'string' && value ? value : 'Không lưu được thay đổi. Vui lòng thử lại.'
-}
 
 async function loadSettings() {
   if (!props.album || !draft.value) return
   const albumId = props.album.id
   const sequence = ++loadSequence
   loading.value = true
-  error.value = ''
+  error.value = null
   try {
     const workspace = await $fetch<{ settings: { limitKind: SelectionLimit['kind']; limitMin: number | null; limitMax: number | null; durationDays: 15 | 30 } }>(`/api/studio/${props.studioId}/albums/${albumId}`)
     if (!open.value || props.album?.id !== albumId || sequence !== loadSequence) return
@@ -42,14 +39,14 @@ async function loadSettings() {
     maximum.value = workspace.settings.limitMax ?? 0
     count.value = workspace.settings.limitKind === 'minimum' ? minimum.value : maximum.value
     settingsReady.value = true
-  } catch (cause) { if (open.value && props.album?.id === albumId && sequence === loadSequence) error.value = message(cause) }
+  } catch (cause) { if (open.value && props.album?.id === albumId && sequence === loadSequence) error.value = { cause, action: 'loadAlbum' } }
   finally { if (sequence === loadSequence) loading.value = false }
 }
 
 watch(open, value => {
   if (!value || !props.album) { loadSequence++; return }
   title.value = props.album.title
-  error.value = ''
+  error.value = null
   settingsReady.value = !draft.value
   if (draft.value) void loadSettings()
 })
@@ -63,7 +60,7 @@ function selectionLimit(): SelectionLimit {
 async function submit() {
   if (!props.album) return
   busy.value = true
-  error.value = ''
+  error.value = null
   try {
     await $fetch(`/api/studio/${props.studioId}/albums/${props.album.id}`, {
       method: 'PATCH',
@@ -71,7 +68,7 @@ async function submit() {
     })
     open.value = false
     emit('changed')
-  } catch (cause) { error.value = message(cause) }
+  } catch (cause) { error.value = { cause, action: 'save' } }
   finally { busy.value = false }
 }
 </script>
@@ -90,7 +87,7 @@ async function submit() {
         </div>
       </template>
       <p v-if="loading" role="status" class="text-sm text-muted">Đang tải cài đặt…</p>
-      <UiNotice v-if="error" tone="error">{{ error }}</UiNotice>
+      <UiNotice v-if="error" tone="error">{{ failureText(error) }}</UiNotice>
       <UiButton v-if="draft && !settingsReady && !loading" variant="secondary" size="sm" @click="loadSettings">Tải lại cài đặt</UiButton>
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <UiButton variant="ghost" @click="open = false">Hủy</UiButton>

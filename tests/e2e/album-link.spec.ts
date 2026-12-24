@@ -15,7 +15,7 @@ async function mockAlbum(page: Page, hasCookie: () => boolean, onRedeem: () => v
     const json = (status: number, body: unknown) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
     if (path.endsWith('/access') && request.method() === 'POST') {
       onRedeem()
-      return redeemOk ? json(200, { scope: 'customer', participantId: null }) : json(403, { statusMessage: 'denied' })
+      return redeemOk ? json(200, { scope: 'customer', participantId: null }) : json(403, { statusMessage: 'denied', data: { code: 'link.invalid' } })
     }
     if (path.endsWith('/access')) return hasCookie() ? json(200, { album }) : json(403, { statusMessage: 'denied' })
     if (path.endsWith('/photos')) return json(200, { items: [], nextCursor: null, total: 0, selectedCount: 0 })
@@ -47,5 +47,5 @@ test('explains a link that has lost its token', async ({ page }) => {
 test('rejects a token that cannot be redeemed', async ({ page }) => {
   await mockAlbum(page, () => false, () => {}, false)
   await page.goto(`/album/${albumId}?token=${token}`)
-  await expect(page.getByText('Link album không hợp lệ hoặc đã hết hạn')).toBeVisible()
+  await expect(page.getByText('Link album không hợp lệ, đã hết hạn hoặc không nhận thêm người. Hãy xin studio link mới.', { exact: true })).toBeVisible()
 })

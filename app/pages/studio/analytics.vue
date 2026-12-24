@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, shallowRef, watch } from 'vue'
 import type { StudioAnalyticsReport } from '~~/server/analytics/studio-report'
+import type { Failure } from '~/lib/error-code'
 import { useStudioStore } from '~/stores/studio'
 
 useSeoMeta({ title: 'Thống kê studio — Zeno Studio', robots: 'noindex, nofollow' })
@@ -10,7 +11,8 @@ const route = useRoute()
 const days = shallowRef<7 | 30 | 90>(30)
 const report = shallowRef<StudioAnalyticsReport | null>(null)
 const loading = shallowRef(false)
-const error = shallowRef('')
+const error = shallowRef<Failure | null>(null)
+const { failureText } = useErrorText()
 let requestNumber = 0
 const preferredStudio = computed(() => typeof route.query.studio === 'string' ? route.query.studio : null)
 const requestedStudioAvailable = computed(() => !preferredStudio.value || store.studio?.id === preferredStudio.value)
@@ -35,16 +37,13 @@ async function load() {
   if (!studioId) return
   const current = ++requestNumber
   loading.value = true
-  error.value = ''
+  error.value = null
   report.value = null
   try {
     const result = await $fetch<{ report: StudioAnalyticsReport }>(`/api/studio/${studioId}/analytics`, { query: { days: days.value } })
     if (current === requestNumber) report.value = result.report
   } catch (cause) {
-    if (current === requestNumber) {
-      const message = (cause as { data?: { statusMessage?: unknown } } | null)?.data?.statusMessage
-      error.value = typeof message === 'string' && message ? message : 'Không tải được thống kê studio'
-    }
+    if (current === requestNumber) error.value = { cause, action: 'loadAnalytics' }
   } finally { if (current === requestNumber) loading.value = false }
 }
 
@@ -68,7 +67,7 @@ watch([days, () => store.studio?.id, preferredStudio], () => {
         <p>Đăng nhập để xem thống kê studio.</p>
         <NuxtLink to="/studio" class="focus-ring mt-3 inline-flex min-h-10 items-center rounded-full bg-brand px-4 font-semibold text-white">Đăng nhập</NuxtLink>
       </div>
-      <p v-else-if="store.error" role="alert" class="rounded-2xl border border-danger bg-danger-soft p-5 text-sm text-danger">{{ store.error }}</p>
+      <p v-else-if="store.error" role="alert" class="rounded-2xl border border-danger bg-danger-soft p-5 text-sm text-danger">{{ failureText(store.error) }}</p>
       <p v-else-if="!requestedStudioAvailable" role="alert" class="rounded-2xl border border-line bg-white p-5 text-sm">Studio này không có trong tài khoản của bạn.</p>
       <p v-else-if="store.studio?.role !== 'owner'" role="alert" class="rounded-2xl border border-line bg-white p-5 text-sm">Chỉ chủ studio được xem trang này.</p>
       <template v-else>
@@ -76,7 +75,7 @@ watch([days, () => store.studio?.id, preferredStudio], () => {
         <AnalyticsRangePicker v-model="days" />
         <p v-if="loading" role="status" class="rounded-2xl border border-line bg-white p-5 text-sm text-muted">Đang tải thống kê…</p>
         <div v-else-if="error" role="alert" class="rounded-2xl border border-danger bg-danger-soft p-5">
-          <p class="text-sm font-medium text-danger">{{ error }}</p>
+          <p class="text-sm font-medium text-danger">{{ failureText(error) }}</p>
           <button type="button" class="focus-ring mt-3 min-h-10 rounded-full bg-brand px-4 text-sm font-semibold text-white" @click="load">Thử lại</button>
         </div>
         <template v-else-if="report">

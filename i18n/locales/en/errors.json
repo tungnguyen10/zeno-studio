@@ -1,0 +1,121 @@
+{
+  "code": {
+    "request": {
+      "invalid": "Some of the information sent isn't valid. Check it, reload the page and try again."
+    },
+    "auth": {
+      "required": "Sign in to continue.",
+      "emailUnverified": "Verify your email to continue. Check your inbox and spam folder."
+    },
+    "permission": {
+      "denied": "You don't have access to do this. Reload the page to check your current access."
+    },
+    "studio": {
+      "nameInvalid": "Enter a studio name of 1 to 120 characters."
+    },
+    "invite": {
+      "emailInvalid": "Enter a valid email address to invite.",
+      "invalid": "This invitation link is invalid, expired, already used or was sent to a different email. Check which account you're signed in with, or ask for a new link.",
+      "used": "This invitation link has already been used. Sign in, or ask for a new one.",
+      "wrongAccount": "To accept, sign in with the invited email address and make sure it's verified.",
+      "notFound": "This invitation is no longer active. Reload the page to see the current list."
+    },
+    "member": {
+      "notFound": "This member can't be changed or removed. Reload the page to see the current list."
+    },
+    "album": {
+      "titleInvalid": "Enter an album name of 1 to 150 characters.",
+      "limitInvalid": "The selection limit isn't valid. Check the numbers and try again.",
+      "expiryInvalid": "Choose an album duration of 15 or 30 days.",
+      "detailsInvalid": "Some album details are missing or invalid. Check them and try again.",
+      "notFound": "We couldn't find this album. Check the link or reload your album list.",
+      "expired": "This album has expired or doesn't exist. Check the link, or reload the page to see its current status.",
+      "unavailable": "This album is no longer available. Reload the page to see its current status.",
+      "notPublished": "This album isn't published or has expired. Reload the page to check its status.",
+      "publishBlocked": "This album has no photos or is already published. Reload the page to check.",
+      "editLocked": "You can only change the selection limit and expiry while the album is a draft.",
+      "deleteLocked": "You can only delete an unpublished draft or an expired album.",
+      "createLimited": "You've reached the album creation limit. Try again later.",
+      "claimFailed": "Couldn't add this album to the studio. Check the admin link and the chosen studio."
+    },
+    "link": {
+      "invalid": "This album link is invalid, expired or closed to new people. Ask the studio for a new one.",
+      "adminRequired": "Open the album's admin link to continue.",
+      "adminInvalid": "This admin link is invalid or has expired. Check that you opened the right one."
+    },
+    "selection": {
+      "closed": "Photo selection is closed for this album. Reload the page to see its current status.",
+      "notFinalized": "This album hasn't been finalized yet. Results appear once it is.",
+      "finalizeBlocked": "This album can't be finalized right now. Reload the page to check its status.",
+      "limitNotMet": "The number of selected photos doesn't meet the album's limit. Adjust your selection and try again.",
+      "reopenBlocked": "Only a finalized album can be reopened. Reload the page to check its status.",
+      "joinRequired": "Join the album before choosing photos. Reload the page and try again."
+    },
+    "note": {
+      "closed": "This album isn't accepting new notes. Contact the studio if you need changes.",
+      "photoNotSelected": "Select this photo before adding a retouching note.",
+      "invalid": "Couldn't use this note. Keep it within 5,000 characters, reload the page and try again."
+    },
+    "photo": {
+      "notFound": "This photo isn't available in the album. Reload the page and try again.",
+      "loadFailed": "Couldn't load the photo from Google Drive. Try again."
+    },
+    "drive": {
+      "linkInvalid": "That isn't a valid Google Drive folder link. Copy the folder's link and try again.",
+      "noAccess": "Couldn't read the Drive folder. Set sharing to “Anyone with the link” and try again.",
+      "empty": "The Drive folder has no usable photos. Add photos or choose another folder.",
+      "tooManyPhotos": "An album can hold up to 10,000 photos. Choose a folder with fewer photos.",
+      "busy": "Google Drive is busy. Try again in a few minutes.",
+      "unavailable": "Google Drive isn't available right now. Try again later or contact the administrator."
+    },
+    "download": {
+      "notAllowed": "Downloading these photos isn't allowed. Contact the studio if you need them.",
+      "waitingForFinalize": "The studio allows downloads only after the current selection is finalized.",
+      "ticketInvalid": "This download is invalid or has expired. Start the download again.",
+      "changed": "The selection or photos changed after this download was prepared. Start the download again.",
+      "empty": "There are no photos available to download. Reload the page to see the current photos.",
+      "tooLarge": "There are too many photos for one download. Download fewer at a time.",
+      "originalUnavailable": "Couldn't get the original photo from Google Drive. Try again later or contact the studio.",
+      "limited": "You've reached the download limit. Try again later."
+    },
+    "analytics": {
+      "unavailable": "The report isn't available right now. Try again later.",
+      "busy": "Too many requests right now. Try again in a few minutes.",
+      "disabled": "View counting isn't turned on. You can keep using the album as usual."
+    },
+    "server": {
+      "notConfigured": "This feature isn't ready yet. Try again later or contact the administrator."
+    }
+  },
+  "auth": {
+    "invalidCredentials": "Incorrect email or password.",
+    "invalidEmail": "Enter a valid email address.",
+    "emailNotVerified": "Verify your email before signing in. Check your inbox and spam folder, or resend the email.",
+    "passwordTooShort": "Use a password of at least 8 characters.",
+    "passwordTooLong": "Use a password of 128 characters or fewer.",
+    "signUpFailed": "Couldn't create the account. Try signing in or resetting your password.",
+    "invalidToken": "This link is invalid or has expired. Request a new one.",
+    "tooManyAttempts": "Too many attempts. Wait a moment and try again."
+  },
+  "action": {
+    "loadAlbum": "Couldn't load the album. Try again.",
+    "loadAlbums": "Couldn't load your albums. Try again.",
+    "loadPhotos": "Couldn't load the photos. Try again.",
+    "loadResults": "Couldn't load the results. Try again.",
+    "loadStudio": "Couldn't load your studio. Try again.",
+    "loadMembers": "Couldn't load the members. Try again.",
+    "loadAnalytics": "Couldn't load the report. Try again.",
+    "createAlbum": "Couldn't create the album. Try again.",
+    "publish": "Couldn't publish the album. Try again.",
+    "finalize": "Couldn't finalize the album. Try again.",
+    "reopen": "Couldn't reopen the album. Try again.",
+    "save": "Couldn't save. Try again.",
+    "delete": "Couldn't delete the album. Try again.",
+    "download": "Couldn't download the photos. Try again.",
+    "export": "Couldn't export the file. Try again.",
+    "invite": "Couldn't update the invitation. Try again.",
+    "member": "Couldn't update the member. Try again.",
+    "auth": "Couldn't complete that. Try again.",
+    "generic": "Couldn't complete that. Try again."
+  }
+}

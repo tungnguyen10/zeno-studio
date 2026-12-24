@@ -18,7 +18,7 @@ export async function createGuestAlbum(_pool: ConnectionPool, _source: PhotoSour
   let folder: ReturnType<typeof parseGoogleDriveFolderLink>
   try { folder = parseGoogleDriveFolderLink(_input.folderUrl) }
   catch (error) {
-    if (error instanceof InvalidDriveFolderLinkError) throw new StudioOperationError(error.message, 400)
+    if (error instanceof InvalidDriveFolderLinkError) throw new StudioOperationError(error.message, 400, 'drive.linkInvalid')
     throw error
   }
   const photos = await collectPhotos(_source, folder)
@@ -41,7 +41,7 @@ export async function createGuestShareLink(_pool: ConnectionPool, _albumId: stri
     const album = await client.query<{ status: string; active: boolean }>(
       'SELECT status, expires_at > now() AS active FROM albums WHERE id = $1 FOR UPDATE', [_albumId])
     if (!album.rows[0]?.active || !['PUBLISHED', 'FINALIZED', 'DELIVERED'].includes(album.rows[0].status)) {
-      throw new StudioOperationError('Album chưa xuất bản hoặc đã hết hạn', 409)
+      throw new StudioOperationError('Album chưa xuất bản hoặc đã hết hạn', 409, 'album.notPublished')
     }
     const token = issueAccessToken()
     await client.query('INSERT INTO album_tokens (id, album_id, scope, token_hash) VALUES ($1, $2, $3, $4)',
@@ -51,9 +51,9 @@ export async function createGuestShareLink(_pool: ConnectionPool, _albumId: stri
 }
 
 export async function claimGuestAlbum(_pool: ConnectionPool, _albumId: string, _adminToken: string, _studioId: string, _userId: string): Promise<void> {
-  if (!/^[A-Za-z0-9_-]{43}$/.test(_adminToken)) throw new StudioOperationError('Link quản trị không hợp lệ', 403)
+  if (!/^[A-Za-z0-9_-]{43}$/.test(_adminToken)) throw new StudioOperationError('Link quản trị không hợp lệ', 403, 'link.adminInvalid')
   const result = await withDatabaseContext(_pool, { studioId: _studioId, userId: _userId, scope: 'member' },
     client => client.query<{ claimed: boolean }>('SELECT app_private.claim_guest_album($1, $2, $3) AS claimed',
       [_albumId, hashAccessToken(_adminToken), _studioId]))
-  if (!result.rows[0]?.claimed) throw new StudioOperationError('Không thể nhận album bằng link hoặc studio này', 403)
+  if (!result.rows[0]?.claimed) throw new StudioOperationError('Không thể nhận album bằng link hoặc studio này', 403, 'album.claimFailed')
 }

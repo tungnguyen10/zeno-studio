@@ -36,7 +36,7 @@ export async function getStudioAnalytics(
 ): Promise<StudioAnalyticsReport> {
   return withDatabaseContext(pool, { studioId, userId, scope: 'member' }, async client => {
     const member = await client.query<{ role: string }>('SELECT role FROM studio_members WHERE studio_id=$1 AND user_id=$2', [studioId, userId])
-    if (member.rows[0]?.role !== 'owner') throw new StudioOperationError('Chỉ chủ studio được xem thống kê', 403)
+    if (member.rows[0]?.role !== 'owner') throw new StudioOperationError('Chỉ chủ studio được xem thống kê', 403, 'permission.denied')
     const today = localDay(now)
     const start = new Date(`${today}T00:00:00.000Z`)
     start.setUTCDate(start.getUTCDate() - days + 1)

@@ -34,7 +34,7 @@ export async function getManagedAlbumWorkspace(pool: ConnectionPool, manager: Al
          EXISTS (SELECT 1 FROM selection_versions v WHERE v.album_id = a.id) AS has_results
        FROM albums a JOIN album_settings s ON s.album_id = a.id WHERE a.id = $1`, [albumId])
     const album = result.rows[0]
-    if (!album) throw new StudioOperationError('Album không tồn tại', 404)
+    if (!album) throw new StudioOperationError('Album không tồn tại', 404, 'album.notFound')
     const counts = await queryPhotoPage(client, albumId, { limit: 1, filter: 'all' })
     const previous = await client.query<{ count: number }>(
       `SELECT (SELECT count(*)::integer FROM selection_version_items i WHERE i.selection_version_id = v.id) AS count

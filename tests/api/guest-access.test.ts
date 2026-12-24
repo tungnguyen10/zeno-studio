@@ -14,7 +14,6 @@ let handler: (event: Event) => Promise<unknown>
 beforeAll(async () => {
   vi.stubGlobal('defineEventHandler', (fn: typeof handler) => fn)
   vi.stubGlobal('readBody', (event: Event) => Promise.resolve(event.body))
-  vi.stubGlobal('createError', ({ statusCode, statusMessage }: { statusCode: number; statusMessage: string }) => Object.assign(new Error(statusMessage), { statusCode }))
   vi.stubGlobal('setCookie', (...args: unknown[]) => { mocks.cookies.push(args) })
   vi.stubGlobal('getRequestURL', () => new URL('https://zeno.example'))
   handler = (await import('../../server/api/guest/albums/[albumId]/access.post')).default as typeof handler
@@ -25,13 +24,13 @@ beforeEach(() => { mocks.resolve.mockReset(); mocks.cookies.length = 0 })
 describe('guest management token exchange', () => {
   it('rejects a revoked or expired token without setting a cookie', async () => {
     mocks.resolve.mockResolvedValue(null)
-    await expect(handler({ body: { token } })).rejects.toMatchObject({ statusCode: 403 })
+    await expect(handler({ body: { token } })).rejects.toMatchObject({ statusCode: 403, data: { code: 'link.adminInvalid' } })
     expect(mocks.cookies).toHaveLength(0)
   })
 
   it('does not exchange a customer link for guest management', async () => {
     mocks.resolve.mockResolvedValue({ albumId, scope: 'customer' })
-    await expect(handler({ body: { token } })).rejects.toMatchObject({ statusCode: 403 })
+    await expect(handler({ body: { token } })).rejects.toMatchObject({ statusCode: 403, data: { code: 'link.adminInvalid' } })
     expect(mocks.cookies).toHaveLength(0)
   })
 

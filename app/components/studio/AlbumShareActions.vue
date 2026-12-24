@@ -2,10 +2,10 @@
 import { trackAnalyticsEvent } from '~/lib/analytics-events'
 import type { AnalyticsIdentity } from '~~/shared/domain/analytics'
 import { photoCountBucket } from '~/lib/analytics-model'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import QRCode from 'qrcode'
 import type { AlbumStatus } from '~~/shared/domain/album-status'
-import { studioAlbumErrorMessage } from '~/lib/studio-album-error'
+import type { Failure } from '~/lib/error-code'
 import { buildShareMessage } from '~~/shared/domain/share-message'
 
 const props = defineProps<{
@@ -58,7 +58,13 @@ const panelOpen = ref(false)
 watch([panelOpen, link], ([open]) => { if (open) void generateQr() })
 const busy = ref<'publish' | 'share' | null>(null)
 // `quiet` messages are announced to screen readers only; the button label already shows them.
-const message = ref<{ text: string; tone: 'info' | 'quiet' | 'error' } | null>(null)
+const message = shallowRef<{ text: string; tone: 'info' | 'quiet' | 'error' } | { failure: Failure; tone: 'error' } | null>(null)
+const { failureText } = useErrorText()
+// A failure is put into words here, so it follows the language.
+const shown = computed(() => {
+  const value = message.value
+  return value && 'failure' in value ? { text: failureText(value.failure), tone: value.tone } : value
+})
 const publishedNow = ref(false)
 
 const status = computed(() => publishedNow.value ? 'PUBLISHED' : props.status)
@@ -99,8 +105,9 @@ async function request(action: 'publish' | 'share') {
       if (ok) message.value = { text: 'Đã xuất bản và sao chép link khách hàng. Dán để gửi cho khách.', tone: 'info' }
       emit('published')
     }
-  } catch (error) {
-    message.value = { text: studioAlbumErrorMessage(error), tone: 'error' }
+  } catch (cause) {
+    // Getting a link has no sentence of its own; `generic` is the neutral one.
+    message.value = { failure: { cause, action: action === 'publish' ? 'publish' : 'generic' }, tone: 'error' }
   } finally { busy.value = null }
 }
 
@@ -117,8 +124,8 @@ async function openPanel() {
       const result = await $fetch<{ customerToken: string }>(`/api/studio/${props.studioId}/albums/${props.albumId}/share`, { method: 'POST' })
       link.value = `${location.origin}/album/${props.albumId}?token=${result.customerToken}`
       persistLink(link.value)
-    } catch (error) {
-      message.value = { text: studioAlbumErrorMessage(error), tone: 'error' }
+    } catch (cause) {
+      message.value = { failure: { cause, action: 'generic' }, tone: 'error' }
       return
     } finally { busy.value = null }
   }
@@ -197,7 +204,7 @@ async function copy(source: string | Promise<string>, success = 'Đã sao chép 
         </div>
       </details>
     </div>
-    <p v-if="message?.tone === 'error'" role="alert" class="w-full text-sm text-danger">{{ message.text }}</p>
-    <p v-else role="status" :class="message?.tone === 'info' ? 'w-full text-sm text-brand' : 'sr-only'">{{ message?.text }}</p>
+    <p v-if="shown?.tone === 'error'" role="alert" class="w-full text-sm text-danger">{{ shown.text }}</p>
+    <p v-else role="status" :class="shown?.tone === 'info' ? 'w-full text-sm text-brand' : 'sr-only'">{{ shown?.text }}</p>
   </div>
 </template>

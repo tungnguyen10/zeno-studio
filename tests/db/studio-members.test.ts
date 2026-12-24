@@ -30,7 +30,7 @@ describe('studio membership invitations', () => {
       client => client.query<{ token_hash: string }>('SELECT token_hash FROM studio_invitations WHERE id = $1', [issued.id]))
     expect(stored.rows[0]?.token_hash).not.toBe(issued.token)
     expect((await getStudioInvitations(pool, studio.id, 'owner-user')).map(item => item.email)).toEqual(['artist@example.com'])
-    await expect(acceptStudioInvitation(pool, issued.token, 'member-user', 'wrong@example.com')).rejects.toThrow()
+    await expect(acceptStudioInvitation(pool, issued.token, 'member-user', 'wrong@example.com')).rejects.toMatchObject({ statusCode: 403, code: 'invite.wrongAccount' })
     const accepted = await acceptStudioInvitation(pool, issued.token, 'member-user', 'artist@example.com')
       .catch(error => { throw new Error(`Invitation acceptance: ${String(error)}`) })
     expect(accepted).toEqual({ ...studio, role: 'member' })
@@ -52,6 +52,21 @@ describe('studio membership invitations', () => {
     const ownerStudio = (await getStudiosForUser(pool, 'owner-user'))[0]!
     await expect(createStudioInvitation(pool, ownerStudio.id, 'other-owner', 'x@example.com', 'member')).rejects.toThrow()
     expect(other.id).not.toBe(ownerStudio.id)
+  })
+
+  it('answers a malformed and an unknown invitation token alike', async () => {
+    for (const token of ['bad', 'a'.repeat(43)]) {
+      await expect(acceptStudioInvitation(pool, token, 'revoked-user', 'revoked@example.com'))
+        .rejects.toMatchObject({ statusCode: 410, code: 'invite.invalid' })
+    }
+  })
+
+  it('calls the link invalid for a verified account that was not invited, because RLS hides the invitation', async () => {
+    await db.query('INSERT INTO "user" (id, name, email, "emailVerified") VALUES ($1, $2, $3, true)', ['outsider-user', 'Outsider', 'outsider@example.com'])
+    const studio = (await getStudiosForUser(pool, 'owner-user'))[0]!
+    const issued = await createStudioInvitation(pool, studio.id, 'owner-user', 'invited@example.com', 'member')
+    await expect(acceptStudioInvitation(pool, issued.token, 'outsider-user', 'outsider@example.com'))
+      .rejects.toMatchObject({ statusCode: 410, code: 'invite.invalid' })
   })
 
   it('revokes an invitation before it can be used', async () => {
