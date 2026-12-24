@@ -52,6 +52,8 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   vite: {
     plugins: [tailwindcss()],
+    // Only the Composition API is used. `<i18n-t>` needs the full install and messages compile at runtime.
+    define: { __VUE_I18N_LEGACY_API__: false, __INTLIFY_PROD_DEVTOOLS__: false },
     // vue-i18n nests devtools-api 6, which Nuxt leaves unbundled: dev then serves modules from an `api/`
     // folder, indistinguishable from API calls in request logs and mocks. Use the root copy instead.
     resolve: { dedupe: ['@vue/devtools-api'] },

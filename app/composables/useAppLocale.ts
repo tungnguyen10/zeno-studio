@@ -11,7 +11,13 @@ export function useAppLocale() {
 
   async function setLocale(next: Locale): Promise<void> {
     const isLatest = claimChange()
-    await load(next)
+    try {
+      await load(next)
+    } catch (error) {
+      // A choice that has since been replaced has nothing left to report.
+      if (!isLatest()) return
+      throw error
+    }
     if (!isLatest()) return
 
     const current = router.currentRoute.value

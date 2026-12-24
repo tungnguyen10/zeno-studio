@@ -4,6 +4,13 @@ import type { RouteLocationNormalized } from 'vue-router'
 import { readLocaleCookie } from '~/lib/locale-cookie'
 import { enabledLocales, isLocalizedPath, parseAcceptLanguage, resolveLocale, type Locale } from '~~/shared/i18n/locale'
 
+declare module '#app' {
+  interface NuxtPayload {
+    /** The dictionary of the server-rendered language. */
+    messages?: Awaited<ReturnType<typeof loadMessages>>
+  }
+}
+
 /** Each claim returns a check that turns false once a newer claim is made. */
 function latestOnly() {
   let latest = 0
@@ -48,7 +55,9 @@ export default defineNuxtPlugin({
       i18n.global.locale.value = next
       locale.value = next
     }
-    await load(locale.value)
+    // The first dictionary travels with the page, so hydration neither waits for nor depends on its chunk.
+    if (import.meta.server) nuxtApp.payload.messages = await loadMessages(locale.value)
+    i18n.global.setLocaleMessage(locale.value, nuxtApp.payload.messages ?? await loadMessages(locale.value))
     nuxtApp.vueApp.use(i18n)
 
     function resolve(path: string): Locale {

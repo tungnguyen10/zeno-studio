@@ -179,6 +179,19 @@ test('a failed download is harmless', async ({ page }) => {
   expect(await languageCookies(page)).toEqual([])
 })
 
+test('a superseded failed download is not reported', async ({ page }) => {
+  await page.route(JA_DICTIONARY, async (route) => {
+    await new Promise(resolve => setTimeout(resolve, 1000))
+    await route.abort()
+  })
+  await open(page, '/studio')
+  await choose(page, '日本語')
+  await choose(page, 'Tiếng Việt')
+  await expect(html(page)).toHaveAttribute('lang', 'vi')
+  await page.waitForTimeout(1500)
+  await expect(page.getByRole('contentinfo').getByRole('alert')).toHaveCount(0)
+})
+
 test('a failed download in the header leaves the switch on screen', async ({ page }) => {
   await page.route(JA_DICTIONARY, route => route.abort())
   for (const width of [640, 1280]) {

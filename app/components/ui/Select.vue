@@ -60,6 +60,12 @@ function setOpen(value: boolean) {
 
 function close() { open.value = false; typed = '' }
 
+// WebKit does not focus a clicked button, and Escape is read from the trigger's keydown.
+function toggle() {
+  trigger.value?.focus()
+  setOpen(!open.value)
+}
+
 function choose(index: number) {
   const option = props.options[index]
   if (!option || option.disabled) return
@@ -148,7 +154,7 @@ onBeforeUnmount(() => {
       :aria-invalid="invalid || undefined"
       :disabled="disabled || !enabled.length"
       class="control focus-ring flex items-center justify-between gap-2 text-left"
-      @click="setOpen(!open)"
+      @click="toggle"
       @keydown="onKeydown"
     >
       <span class="min-w-0 truncate">{{ selected?.label ?? 'Chọn…' }}</span>
