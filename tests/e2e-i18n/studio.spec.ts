@@ -66,9 +66,6 @@ const albumPages = [
 // Vietnamese that files owned by other PRs still hard-code. Take an entry out when its file is translated:
 // anything not listed here fails the test.
 const UNTRANSLATED: Record<string, string[]> = {
-  'app/lib/gallery-layout.ts': ['Hàng đều', 'Lưới', 'So le', 'Danh sách'],
-  'app/components/album/GalleryLayoutSwitch.vue': ['Kiểu hiển thị'],
-  'app/components/album/PhotoTile.vue': ['Không tải được ảnh 1.jpg', 'Không tải được ảnh'],
   // A language names itself.
   'shared/i18n/locale.ts': ['Tiếng Việt'],
 }
@@ -87,7 +84,8 @@ async function vietnameseLeft(page: Page) {
     return found.map(text => text.replace(/\s+/g, ' ').trim()).filter(Boolean)
   })
   const known = new Set(Object.values(UNTRANSLATED).flat())
-  return strings.filter(text => !known.has(text) && /[àáâãèéêìíòóôõùúýăđĩũơư\u1EA0-\u1EF9]/iu.test(text))
+  // The footer names the company as registered, in every language.
+  return strings.filter(text => !known.has(text) && /[àáâãèéêìíòóôõùúýăđĩũơư\u1EA0-\u1EF9]/iu.test(text.replace('Công ty TNHH Zeno Corporation', '')))
 }
 
 for (const language of albumPages) {
@@ -174,6 +172,193 @@ for (const [browser, names, greeting] of [
       const link = `${new URL(page.url()).origin}/album/a4?token=${'a'.repeat(43)}`
       await expect.poll(() => page.evaluate(() => (window as unknown as { copied?: string }).copied))
         .toBe(template.replace('{title}', 'Vy').replace('{link}', link))
+    })
+  })
+}
+
+const inviteToken = 'a'.repeat(43)
+const signedIn = { user: { id: 'u', name: 'Owner', email: 'owner@example.com', emailVerified: true }, session: { id: 's', userId: 'u' } }
+
+const fits = async (page: Page) => {
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), { message: `${width}px` }).toBeLessThanOrEqual(0)
+  }
+}
+const speaksOnly = async (page: Page, browser: string) => {
+  if (browser !== 'vi-VN') await expect.poll(() => vietnameseLeft(page)).toEqual([])
+}
+
+const accounts = [
+  {
+    browser: 'en-US', heading: 'Welcome back', register: 'Create account', name: 'Studio name or your name', forgot: 'Forgot your password?', recover: 'Recover your password', send: 'Send link',
+    resetSent: 'If this email exists, you will receive a password reset link.', wrong: 'Incorrect email or password.',
+    reset: 'Reset your password', newPassword: 'New password', confirm: 'Confirm password', save: 'Save new password', mismatch: "The two passwords don't match.", done: 'Password updated', invalid: 'Invalid link',
+    invite: 'Studio invitation', signIn: 'Sign in / create account', joined: 'You have joined Zed.', malformed: 'This invitation link is not valid.', resetTitle: 'Reset password — Zeno Studio', inviteTitle: 'Join a studio — Zeno Studio',
+  },
+  {
+    browser: 'vi-VN', heading: 'Chào mừng trở lại', register: 'Tạo tài khoản', name: 'Tên studio hoặc tên của bạn', forgot: 'Quên mật khẩu?', recover: 'Lấy lại mật khẩu', send: 'Gửi liên kết',
+    resetSent: 'Nếu email tồn tại, bạn sẽ nhận được liên kết đặt lại mật khẩu.', wrong: 'Email hoặc mật khẩu không đúng.',
+    reset: 'Đặt lại mật khẩu', newPassword: 'Mật khẩu mới', confirm: 'Xác nhận mật khẩu', save: 'Lưu mật khẩu mới', mismatch: 'Hai mật khẩu chưa trùng nhau.', done: 'Mật khẩu đã được cập nhật', invalid: 'Liên kết không hợp lệ',
+    invite: 'Lời mời vào studio', signIn: 'Đăng nhập / tạo tài khoản', joined: 'Bạn đã tham gia Zed.', malformed: 'Liên kết mời không hợp lệ.', resetTitle: 'Đặt lại mật khẩu — Zeno Studio', inviteTitle: 'Tham gia studio — Zeno Studio',
+  },
+  {
+    browser: 'ja-JP', heading: 'おかえりなさい', register: 'アカウント作成', name: 'スタジオ名またはお名前', forgot: 'パスワードをお忘れですか？', recover: 'パスワードをお忘れの方', send: 'リンクを送信',
+    resetSent: 'このメールアドレスが登録されている場合は、パスワード再設定用のリンクが届きます。', wrong: 'メールアドレスまたはパスワードが正しくありません。',
+    reset: 'パスワードの再設定', newPassword: '新しいパスワード', confirm: 'パスワードの確認', save: '新しいパスワードを保存', mismatch: '2つのパスワードが一致しません。', done: 'パスワードを更新しました', invalid: '無効なリンクです',
+    invite: 'スタジオへの招待', signIn: 'ログイン / アカウント作成', joined: 'Zedに参加しました。', malformed: '招待リンクが正しくありません。', resetTitle: 'パスワードの再設定 — Zeno Studio', inviteTitle: 'スタジオに参加 — Zeno Studio',
+  },
+]
+
+for (const language of accounts) {
+  test.describe(`accounts in ${language.browser}`, () => {
+    test.use({ locale: language.browser })
+
+    test('signs in, resets a password and accepts an invitation', async ({ page }) => {
+      let session: unknown = null
+      await page.route(url => url.pathname.startsWith('/api/'), route => {
+        const path = new URL(route.request().url()).pathname
+        if (path === '/api/auth/get-session') return json(route, session)
+        // The server's own sentence must never reach the screen.
+        if (path === '/api/auth/sign-in/email') return route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ code: 'INVALID_EMAIL_OR_PASSWORD', message: 'RAW SERVER TEXT' }) })
+        if (path === '/api/studio/invitations/accept') return json(route, { studio: { name: 'Zed' } })
+        return json(route, { status: true })
+      })
+
+      await page.goto('/studio')
+      await hydrated(page)
+      await expect(page.getByRole('heading', { name: language.heading })).toBeVisible()
+      await page.locator('input[name="email"]').fill('owner@example.com')
+      await page.locator('input[name="password"]').fill('wrong-password')
+      await page.locator('form button[type="submit"]').click()
+      await expect(page.getByRole('status').filter({ hasText: language.wrong })).toBeVisible()
+      await expect(page.getByText('RAW SERVER TEXT')).toHaveCount(0)
+      await speaksOnly(page, language.browser)
+      await page.getByRole('button', { name: language.register, exact: true }).click()
+      await expect(page.getByLabel(language.name)).toBeVisible()
+      await speaksOnly(page, language.browser)
+      await fits(page)
+      await page.getByRole('button', { name: language.forgot }).click()
+      await expect(page.getByRole('heading', { name: language.recover })).toBeVisible()
+      await page.getByRole('button', { name: language.send }).click()
+      await expect(page.getByRole('status').filter({ hasText: language.resetSent })).toBeVisible()
+      await speaksOnly(page, language.browser)
+
+      await page.goto('/studio/reset-password')
+      await expect(page.getByRole('heading', { name: language.invalid })).toBeVisible()
+      await speaksOnly(page, language.browser)
+      await page.goto('/studio/reset-password?token=sample-token')
+      await hydrated(page)
+      await expect(page).toHaveTitle(language.resetTitle)
+      await expect(page.getByRole('heading', { name: language.reset })).toBeVisible()
+      await page.getByLabel(language.newPassword).fill('long-password-1')
+      await page.getByLabel(language.confirm).fill('long-password-2')
+      await page.getByRole('button', { name: language.save }).click()
+      await expect(page.getByText(language.mismatch)).toBeVisible()
+      await speaksOnly(page, language.browser)
+      await fits(page)
+      await page.getByLabel(language.confirm).fill('long-password-1')
+      await page.getByRole('button', { name: language.save }).click()
+      await expect(page.getByRole('heading', { name: language.done })).toBeVisible()
+      await speaksOnly(page, language.browser)
+
+      await page.goto('/studio/invite?token=invalid')
+      await expect(page.getByRole('alert')).toHaveText(language.malformed)
+      await speaksOnly(page, language.browser)
+      await page.goto(`/studio/invite?token=${inviteToken}`)
+      await expect(page).toHaveTitle(language.inviteTitle)
+      await expect(page.getByRole('heading', { name: language.invite })).toBeVisible()
+      await expect(page.getByRole('link', { name: language.signIn })).toBeVisible()
+      await speaksOnly(page, language.browser)
+      await fits(page)
+      session = signedIn
+      await page.reload()
+      await expect(page.getByText(language.joined)).toBeVisible()
+      await speaksOnly(page, language.browser)
+    })
+  })
+}
+
+const reports = [
+  {
+    browser: 'en-US', members: 'Studio members', invite: 'Invite someone', roles: 'Member · Expires 12/30/2026', remove: 'Remove', removeTitle: 'Remove this member?',
+    analytics: 'Studio analytics', columns: ['Album', 'Status', 'Photos', 'Finalized', 'All notes', 'Opens'], status: 'Finalized', range: '7 days', bar: '10/27/2026: 1 action', updated: /Updated 10\/27\/26/,
+    admin: 'All of Zeno Studio', shared: 'Client link copied or shared', users: '10/27/2026: 4 users',
+  },
+  {
+    browser: 'vi-VN', members: 'Thành viên studio', invite: 'Mời người mới', roles: 'Thành viên · Hết hạn 30/12/2026', remove: 'Thu hồi', removeTitle: 'Thu hồi quyền thành viên?',
+    analytics: 'Thống kê studio', columns: ['Album', 'Trạng thái', 'Ảnh', 'Ảnh chốt', 'Tổng ghi chú', 'Lượt mở'], status: 'Đã chốt', range: '7 ngày', bar: '27/10/2026: 1 thao tác', updated: /Cập nhật .*27\/10\/26/,
+    admin: 'Thống kê toàn Zeno Studio', shared: 'Sao chép hoặc chia sẻ link khách', users: '27/10/2026: 4 người dùng',
+  },
+  {
+    browser: 'ja-JP', members: 'スタジオのメンバー', invite: 'メンバーを招待', roles: 'メンバー · 有効期限 2026/12/30', remove: '削除', removeTitle: 'このメンバーを削除しますか？',
+    analytics: 'スタジオの統計', columns: ['アルバム', '状態', '写真', '確定枚数', 'メモ総数', '閲覧'], status: '確定済み', range: '7日間', bar: '2026/10/27：操作1件', updated: /更新：2026\/10\/27/,
+    admin: 'Zeno Studio全体の統計', shared: 'お客様用リンクのコピー・共有', users: '2026/10/27：ユーザー4人',
+  },
+]
+
+// A full month, so the daily charts are wider than a phone.
+const month = <T extends object>(last: T, empty: T) => Array.from({ length: 30 }, (_, index) => ({
+  date: new Date(Date.UTC(2026, 8, 28 + index)).toISOString().slice(0, 10), ...(index === 29 ? last : empty),
+}))
+
+for (const language of reports) {
+  test.describe(`members and analytics in ${language.browser}`, () => {
+    test.use({ locale: language.browser, timezoneId: 'Asia/Ho_Chi_Minh' })
+
+    test('speak one language', async ({ page }) => {
+      await page.route(url => url.pathname.startsWith('/api/'), route => {
+        const path = new URL(route.request().url()).pathname
+        if (path === '/api/auth/get-session') return json(route, signedIn)
+        if (path === '/api/studio') return json(route, { studios: [{ id: studioId, name: 'Zed', role: 'owner' }] })
+        if (path.endsWith('/members')) return json(route, { members: [{ userId: 'u', email: 'owner@example.com', role: 'owner' }, { userId: 'u2', email: 'a-very-long-member-address-without-any-break@example.com', role: 'retoucher' }] })
+        if (path.endsWith('/invitations')) return json(route, { invitations: [{ id: 'i1', email: 'new@example.com', role: 'member', expiresAt: '2026-12-30T03:00:00Z', acceptedAt: null, revokedAt: null }] })
+        if (path === '/api/admin/analytics') return json(route, { report: {
+          days: 30, asOf: '2026-10-27T03:00:00Z', timezone: 'Asia/Ho_Chi_Minh', activeUsers: 1200, pageViews: 34,
+          trend: month({ activeUsers: 4, pageViews: 11 }, { activeUsers: 0, pageViews: 0 }), pages: [{ path: '/studio', views: 18 }], events: [{ name: 'album_shared', count: 3 }],
+        } })
+        if (path.endsWith('/analytics')) return json(route, { report: {
+          days: 30, asOf: '2026-10-27T03:00:00Z', timezone: 'Asia/Ho_Chi_Minh',
+          albumsCreated: 1, albumsPublished: 0, selectionFinalized: 0, albumsFinalized: 1, galleryOpens: 8, fileMatchRuns: 2, matchedCount: 30, missingCount: 1, ambiguousCount: 1,
+          trend: month(
+            { albumsCreated: 1, albumsPublished: 0, selectionFinalized: 0, galleryOpens: 8, fileMatchRuns: 2 },
+            { albumsCreated: 0, albumsPublished: 0, selectionFinalized: 0, galleryOpens: 0, fileMatchRuns: 0 },
+          ),
+          albums: [{ id: 'a', title: 'Mai', status: 'FINALIZED', photoCount: 40, selectedCount: 30, noteCount: 4, galleryOpens: 8, latestVersion: 1 }],
+        } })
+        return json(route, { isAdmin: true })
+      })
+
+      await page.goto(`/studio/members?studio=${studioId}`)
+      await hydrated(page)
+      await expect(page).toHaveTitle(`${language.members} — Zeno Studio`)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(language.members)
+      await expect(page.getByRole('heading', { name: language.invite })).toBeVisible()
+      await expect(page.getByText(language.roles)).toBeVisible()
+      await speaksOnly(page, language.browser)
+      await fits(page)
+      await page.getByRole('button', { name: language.remove, exact: true }).click()
+      await expect(page.getByRole('dialog', { name: language.removeTitle })).toBeVisible()
+      await speaksOnly(page, language.browser)
+
+      await page.goto(`/studio/analytics?studio=${studioId}`)
+      await hydrated(page)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(language.analytics)
+      await expect(page.getByRole('columnheader')).toHaveText(language.columns)
+      await expect(page.getByRole('row').filter({ hasText: 'Mai' })).toContainText(language.status)
+      await expect(page.getByRole('button', { name: language.range })).toBeVisible()
+      await expect(page.getByText(language.bar)).toBeAttached()
+      await expect(page.getByText(language.updated)).toBeVisible()
+      await speaksOnly(page, language.browser)
+      await fits(page)
+
+      await page.goto('/admin/analytics')
+      await hydrated(page)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(language.admin)
+      await expect(page.getByRole('row').filter({ hasText: language.shared })).toContainText('3')
+      await expect(page.getByText(language.users)).toBeAttached()
+      await speaksOnly(page, language.browser)
+      await fits(page)
     })
   })
 }

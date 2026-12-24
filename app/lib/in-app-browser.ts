@@ -5,7 +5,7 @@ const apps: Array<[string, RegExp]> = [
   ['Facebook', /FBAN|FBAV|FB_IAB|FBIOS|Messenger/],
   ['Instagram', /\bInstagram\b/],
   ['TikTok', /BytedanceWebview|musical_ly|TikTok/i],
-  ['Line', /\bLine\//],
+  ['LINE', /\bLine\//],
 ]
 
 export function detectInAppBrowser(userAgent: string): InAppBrowser | null {

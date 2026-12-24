@@ -8,6 +8,19 @@ const photoId = '33333333-3333-4333-8333-333333333333'
 type Language = 'en' | 'vi' | 'ja'
 type Errors = { code: Record<string, Record<string, string>>; action: Record<string, string>; auth: Record<string, string> }
 const dictionary = (language: Language) => JSON.parse(readFileSync(`i18n/locales/${language}/errors.json`, 'utf8')) as Errors
+type Gallery = { photo: { open: string }; viewer: { downloadNamed: string }; island: { download: string }; download: { prepare: string; downloadPart: string } }
+/** The customer album's buttons, named as the reader of that language sees them. */
+function albumLabels(language: Language) {
+  const gallery = JSON.parse(readFileSync(`i18n/locales/${language}/gallery.json`, 'utf8')) as Gallery
+  return {
+    open: gallery.photo.open.replace('{name}', 'A.jpg'),
+    original: gallery.viewer.downloadNamed.replace('{name}', 'A.jpg'),
+    download: gallery.island.download,
+    // One photo: the singular form, where the language has one.
+    prepare: gallery.download.prepare.split(' | ')[0]!.replace('{count}', '1'),
+    part: gallery.download.downloadPart.replace('{part}', '1'),
+  }
+}
 const languages: Array<{ language: Language; browser: string; create: string }> = [
   { language: 'en', browser: 'en-US', create: '/create' },
   { language: 'vi', browser: 'vi-VN', create: '/vi/create' },
@@ -34,7 +47,7 @@ const customerAlbum = (download: object, status: string) => ({
 })
 const photoPage = (selected: boolean) => ({ items: [{ id: photoId, sourceFileId: 'drive', filename: 'A.jpg', width: 800, height: 1000, status: 'READY', sortOrder: 0, selected }], nextCursor: null, total: 1, selectedCount: selected ? 1 : 0 })
 
-async function openFinalizedAlbum(page: Page, original: (route: Route) => unknown) {
+async function openFinalizedAlbum(page: Page, language: Language, original: (route: Route) => unknown) {
   await page.route('https://drive.google.com/thumbnail**', route => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg }))
   await api(page, (path, route) => {
     if (path.endsWith('/access')) return json(route, { album: customerAlbum({}, 'FINALIZED') })
@@ -43,13 +56,15 @@ async function openFinalizedAlbum(page: Page, original: (route: Route) => unknow
     return json(route, null)
   })
   await page.goto(`/album/${albumId}`)
-  await page.getByRole('button', { name: 'Mở ảnh A.jpg' }).click()
+  await page.getByRole('button', { name: albumLabels(language).open }).click()
 }
 
 for (const { language, browser, create } of languages) {
   test.describe(`errors in ${language}`, () => {
     test.use({ locale: browser })
     const errors = dictionary(language)
+    const account = (JSON.parse(readFileSync(`i18n/locales/${language}/auth.json`, 'utf8')) as { account: Record<string, string> }).account
+    const labels = albumLabels(language)
 
     test('quick create names what is wrong with the folder', async ({ page }) => {
       await api(page, (path, route) => path === '/api/guest/albums' ? failure(route, 422, 'drive.noAccess') : json(route, null))
@@ -85,8 +100,8 @@ for (const { language, browser, create } of languages) {
     }
 
     test('a refused original says why', async ({ page }) => {
-      await openFinalizedAlbum(page, route => failure(route, 403, 'download.changed'))
-      await page.getByRole('button', { name: 'Tải ảnh gốc A.jpg' }).click()
+      await openFinalizedAlbum(page, language, route => failure(route, 403, 'download.changed'))
+      await page.getByRole('button', { name: labels.original }).click()
       await expect(page.getByRole('status').filter({ hasText: errors.code.download!.changed! })).toBeVisible()
     })
 
@@ -102,9 +117,9 @@ for (const { language, browser, create } of languages) {
         return json(route, null)
       })
       await page.goto(`/album/${albumId}`)
-      await page.getByRole('button', { name: 'Tải xuống' }).click()
-      await page.getByRole('button', { name: 'Chuẩn bị tải 1 ảnh' }).click()
-      await page.getByRole('button', { name: 'Tải phần 1' }).click()
+      await page.getByRole('button', { name: labels.download, exact: true }).click()
+      await page.getByRole('button', { name: labels.prepare, exact: true }).click()
+      await page.getByRole('button', { name: labels.part, exact: true }).click()
       await expect(page.getByRole('alert').filter({ hasText: errors.code.download!.changed! })).toBeVisible()
     })
 
@@ -128,7 +143,7 @@ for (const { language, browser, create } of languages) {
       await page.goto('/studio')
       await hydrated(page)
       await page.locator('input[name="email"]').fill('owner@example.com')
-      await page.getByRole('button', { name: 'Gửi lại email xác minh' }).click()
+      await page.getByRole('button', { name: account.resend! }).click()
       await expect(page.getByRole('status').filter({ hasText: errors.auth.tooManyAttempts! })).toBeVisible()
     })
 
@@ -152,8 +167,8 @@ for (const { language, browser, create } of languages) {
     })
 
     test('an original read with fetch gets the same sentence', async ({ page }) => {
-      await openFinalizedAlbum(page, route => failure(route, 503, 'drive.busy'))
-      await page.getByRole('button', { name: 'Tải ảnh gốc A.jpg' }).click()
+      await openFinalizedAlbum(page, language, route => failure(route, 503, 'drive.busy'))
+      await page.getByRole('button', { name: labels.original }).click()
       await expect(page.getByRole('status').filter({ hasText: errors.code.drive!.busy! })).toBeVisible()
     })
   })

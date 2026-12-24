@@ -61,15 +61,15 @@ test('customer opens album, saves a selection and an independent note', async ({
   await expect(page).toHaveURL(`/album/${albumId}?token=${'a'.repeat(43)}`)
   await expect.poll(() => driveSizes).toContain('w320')
   await page.getByRole('button', { name: 'Chọn Ảnh A.JPG' }).click()
-  await expect(page.getByText('1 ảnh đã chọn')).toBeVisible()
+  await expect(page.getByText('1/5 ảnh đã chọn')).toBeVisible()
   await page.getByRole('button', { name: 'Mở ảnh Ảnh A.JPG' }).click()
   await expect.poll(() => driveSizes).toContain('w640')
   expect(driveSizes).not.toContain('w1280')
   await expect(page.getByRole('status', { name: 'Đang tải ghi chú' })).toBeVisible()
-  await expect(page.getByLabel('Ghi chú chỉnh sửa')).toHaveCount(0)
+  await expect(page.getByLabel('Bạn muốn chỉnh gì?')).toHaveCount(0)
   releaseNoteRead()
-  await expect(page.getByLabel('Ghi chú chỉnh sửa')).toBeEnabled()
-  await page.getByLabel('Ghi chú chỉnh sửa').fill('Chỉnh sáng')
+  await expect(page.getByLabel('Bạn muốn chỉnh gì?')).toBeEnabled()
+  await page.getByLabel('Bạn muốn chỉnh gì?').fill('Chỉnh sáng')
   await expect(page.getByRole('button', { name: 'Lưu ghi chú' })).toHaveCount(0)
   await expect(page.getByRole('status').filter({ hasText: 'Đã lưu ghi chú' })).toBeVisible()
   expect(note).toBe('Chỉnh sáng')
@@ -100,7 +100,8 @@ test('shows an explicit failure in the gallery and Focus when Drive images fail'
 
 const responsiveCases = [
   { name: 'mobile', viewport: { width: 390, height: 800 }, deviceScaleFactor: 3, expected: 'w640' },
-  { name: 'tablet', viewport: { width: 820, height: 1100 }, deviceScaleFactor: 2, expected: 'w640' },
+  // The wall runs to the screen edge, so a tablet now fits four narrower columns.
+  { name: 'tablet', viewport: { width: 820, height: 1100 }, deviceScaleFactor: 2, expected: 'w480' },
   { name: 'desktop', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, expected: 'w320' },
 ]
 
@@ -228,13 +229,13 @@ test('shows the note field only while the photo is selected', async ({ page }) =
   await page.goto(`/album/${albumId}`)
   await page.getByRole('button', { name: 'Mở ảnh Ảnh F.JPG' }).click()
   await expect(page.getByText('Chọn ảnh này để ghi chú cần chỉnh sửa.')).toBeVisible()
-  await expect(page.getByLabel('Ghi chú chỉnh sửa')).toHaveCount(0)
-  await page.getByRole('button', { name: '♡ Chọn ảnh' }).click()
-  await expect(page.getByLabel('Ghi chú chỉnh sửa')).toHaveValue('Chỉnh sáng')
-  await page.getByRole('button', { name: '♥ Đã chọn' }).click()
-  await expect(page.getByLabel('Ghi chú chỉnh sửa')).toHaveCount(0)
-  await page.getByRole('button', { name: '♡ Chọn ảnh' }).click()
-  await expect(page.getByLabel('Ghi chú chỉnh sửa')).toHaveValue('Chỉnh sáng')
+  await expect(page.getByLabel('Bạn muốn chỉnh gì?')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Chọn ảnh', exact: true }).click()
+  await expect(page.getByLabel('Bạn muốn chỉnh gì?')).toHaveValue('Chỉnh sáng')
+  await page.getByRole('button', { name: 'Đã chọn', exact: true }).click()
+  await expect(page.getByLabel('Bạn muốn chỉnh gì?')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Chọn ảnh', exact: true }).click()
+  await expect(page.getByLabel('Bạn muốn chỉnh gì?')).toHaveValue('Chỉnh sáng')
 })
 
 function navAlbumPhoto(index: number) {
@@ -282,7 +283,7 @@ test('steps through photos with buttons and keys, loading the next page and keep
   const dialog = page.getByRole('dialog', { name: 'Nav 0.JPG' })
   await expect(dialog.getByText('1 / 3')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Ảnh trước' })).toHaveCount(0)
-  await page.getByLabel('Ghi chú chỉnh sửa').fill('Làm mịn da')
+  await page.getByLabel('Bạn muốn chỉnh gì?').fill('Làm mịn da')
   await page.getByRole('button', { name: 'Ảnh tiếp theo' }).click()
   await expect(page.getByRole('dialog', { name: 'Nav 1.JPG' })).toBeVisible()
   expect(savedNotes).toEqual(['Làm mịn da'])
@@ -307,7 +308,7 @@ test('hearts respond instantly and saves are sent in order; double-click selects
   await expect.poll(() => selectionPuts).toEqual([1, 2])
   await page.getByRole('button', { name: 'Mở ảnh Nav 0.JPG' }).click()
   await page.getByRole('dialog').getByRole('img', { name: 'Nav 0.JPG' }).dblclick()
-  await expect(page.getByRole('button', { name: '♥ Đã chọn' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Đã chọn', exact: true })).toBeVisible()
   await expect.poll(() => selectionPuts).toEqual([1, 2, 3])
 })
 
@@ -339,27 +340,28 @@ test.describe('focus view on mobile', () => {
     await page.goto(`/album/${albumId}`)
     await page.getByRole('button', { name: 'Mở ảnh Nav 0.JPG' }).click()
     const aside = page.getByRole('dialog').locator('aside')
-    await expect(page.getByRole('button', { name: '♥ Đã chọn' })).toBeVisible()
-    await expect(page.getByLabel('Ghi chú chỉnh sửa')).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Đã chọn', exact: true })).toBeVisible()
+    await expect(page.getByLabel('Bạn muốn chỉnh gì?')).toBeHidden()
     expect((await aside.boundingBox())!.height).toBeLessThan(90)
 
-    const noteToggle = page.getByRole('button', { name: /Ghi chú/ })
+    const noteToggle = page.getByRole('button', { name: /^(Thêm|Sửa) ghi chú/ })
     await expect(noteToggle).toHaveAttribute('aria-expanded', 'false')
     await noteToggle.click()
     await expect(noteToggle).toHaveAttribute('aria-expanded', 'true')
-    await expect(page.getByLabel('Ghi chú chỉnh sửa')).toBeFocused()
-    await page.getByLabel('Ghi chú chỉnh sửa').fill('Làm sáng da')
+    await expect(page.getByRole('heading', { name: 'Bạn muốn chỉnh gì?' })).toBeFocused()
+    await page.getByLabel('Bạn muốn chỉnh gì?').fill('Làm sáng da')
     await expect.poll(() => savedNotes).toEqual(['Làm sáng da'])
-    await noteToggle.click()
-    await expect(page.getByLabel('Ghi chú chỉnh sửa')).toBeHidden()
-    await expect(noteToggle).toContainText('Làm sáng da')
+    await page.getByRole('button', { name: 'Đóng ghi chú' }).click()
+    await expect(page.getByLabel('Bạn muốn chỉnh gì?')).toBeHidden()
+    await expect(noteToggle).toHaveText('Sửa ghi chú')
 
     await noteToggle.click()
+    await page.getByRole('button', { name: 'Đóng ghi chú' }).click()
     await page.getByRole('button', { name: 'Ảnh tiếp theo' }).click()
     await expect(page.getByRole('dialog', { name: 'Nav 1.JPG' })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Ghi chú/ })).toHaveCount(0)
+    await expect(noteToggle).toHaveCount(0)
     // Off centre: the dev server's Nuxt DevTools button floats over the middle of the collapsed panel.
-    await page.getByRole('button', { name: '♡ Chọn ảnh' }).click({ position: { x: 24, y: 22 } })
-    await expect(page.getByRole('button', { name: /Ghi chú/ })).toHaveAttribute('aria-expanded', 'false')
+    await page.getByRole('button', { name: 'Chọn ảnh', exact: true }).click({ position: { x: 24, y: 22 } })
+    await expect(noteToggle).toHaveAttribute('aria-expanded', 'false')
   })
 })

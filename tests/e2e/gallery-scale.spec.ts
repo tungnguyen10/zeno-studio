@@ -39,24 +39,29 @@ async function mockLargeAlbum(page: Page, requestedPages: string[]) {
 
 test('keeps a 10,000-photo album responsive: few DOM tiles, paged loading, layouts and server filter', async ({ page }) => {
   const requested: string[] = []
+  await page.addInitScript(() => localStorage.setItem('zeno-gallery-layout', 'masonry'))
   await mockLargeAlbum(page, requested)
   await page.goto(`/album/${albumId}`)
   const gallery = page.getByRole('list', { name: 'Ảnh trong album' })
   await expect(gallery.getByRole('listitem').first()).toBeVisible()
+  const layoutMenu = page.getByRole('button', { name: 'Đổi cách xem' })
+  await layoutMenu.click()
   await expect(page.getByRole('button', { name: 'So le' })).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
 
   for (let step = 0; step < 15; step++) await page.mouse.wheel(0, 4000)
   await expect.poll(() => requested.filter(entry => entry.startsWith('all:')).length).toBeGreaterThan(2)
   expect(await gallery.getByRole('listitem').count()).toBeLessThan(250)
 
   for (const layout of ['Lưới', 'Hàng đều', 'Danh sách', 'So le']) {
+    await layoutMenu.click()
     await page.getByRole('button', { name: layout, exact: true }).click()
     await expect(gallery.getByRole('listitem').first()).toBeVisible()
     expect(await gallery.getByRole('listitem').count()).toBeLessThan(250)
   }
 
   await page.evaluate(() => window.scrollTo(0, 0))
-  await page.getByRole('button', { name: 'Xem ảnh đã chọn' }).click()
+  await page.getByRole('button', { name: 'Xem lại' }).click()
   await expect(page.getByRole('button', { name: 'Mở ảnh IMG_00050.jpg' })).toBeVisible()
   expect(requested).toContain('selected:0')
 })

@@ -78,6 +78,10 @@ Kiểm chứng tại máy ngày 24/12: `npm ci`, `npm run typecheck`, `npm run b
 - **Hiệu năng:** benchmark gallery (dev server, mạng giả lập, median 3 lượt) ảnh đầu mobile 867 → 872 ms, desktop 841 → 843 ms; số request và byte ảnh không đổi. JavaScript tải ban đầu (entry và import tĩnh, gzip) tăng từ 89.920 lên 113.861 byte (+23,9 kB), kể cả khi chỉ bật `vi`; riêng file entry 34.023 → 57.154 byte. Số JS đo lại sau các sửa trên; benchmark gallery chưa đo lại.
 - Chưa chạy: `mobile-chrome`, kiểm trên thiết bị thật và các bài live Neon/Drive.
 
+## Màn studio đa ngôn ngữ (V2, PR 5) — 24/12/2026
+
+Trên branch `feat/v2-studio-screens`, chưa deploy. Danh sách album theo việc cần làm, trang album mới, đăng nhập, đặt lại mật khẩu, lời mời, thành viên, thống kê studio và toàn nền tảng, email xác minh và đặt lại mật khẩu (tiêu đề, HTML và bản chữ) đã có en/vi/ja. Cột ghi chú trong thống kê studio đếm mọi ghi chú của album. `page_title` gửi GA4 giữ nguyên tiếng Việt. Test không gửi email thật; chưa kiểm tra email trên SMTP và hộp thư thật.
+
 ## Tạo và chia sẻ (V2, PR 3) — 24/12/2026
 
 Theo [plan](./superpowers/plans/2026-12-24-create-and-share.md), Task 2–3, trên branch `feat/v2-create-share`, chưa deploy.

@@ -7,13 +7,6 @@ export type StudioRole = 'owner' | 'manager' | 'member' | 'retoucher'
 export interface StudioInfo { id: string; name: string; role: StudioRole }
 export interface StudioUser { name: string; email: string }
 
-export const STUDIO_ROLE_LABELS: Record<StudioRole, string> = {
-  owner: 'Chủ studio',
-  manager: 'Quản lý',
-  member: 'Thành viên',
-  retoucher: 'Retoucher',
-}
-
 export const useStudioStore = defineStore('studio', () => {
   const user = ref<StudioUser | null>(null)
   const sessionChecked = ref(false)

@@ -1,5 +1,10 @@
 {
   "resetPassword": {
-    "subject": "パスワードの再設定"
+    "subject": "パスワードの再設定",
+    "body": "次のリンクを開いてパスワードを再設定してください：{link}"
+  },
+  "verification": {
+    "subject": "メールアドレスの確認",
+    "body": "次のリンクを開いてメールアドレスを確認してください：{link}"
   }
 }

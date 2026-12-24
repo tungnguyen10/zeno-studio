@@ -25,6 +25,14 @@ export class LocalError extends Error {
   }
 }
 
+/** A client failure with its own sentence, kept as a dictionary key. */
+export class KeyedError extends Error {
+  constructor(readonly key: string) {
+    super(key)
+    this.name = 'KeyedError'
+  }
+}
+
 /** A `result.error` returned by Better Auth, kept so its sentence can be chosen on screen. */
 export class AuthError extends Error {
   constructor(readonly error: { code?: string; status?: number }) {

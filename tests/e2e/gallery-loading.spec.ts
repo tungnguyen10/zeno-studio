@@ -99,7 +99,7 @@ test('keeps the Focus skeleton until the sharp image is ready', async ({ page })
     await page.getByRole('button', { name: 'Mở ảnh IMG_0.jpg' }).click()
     const dialog = page.getByRole('dialog', { name: 'IMG_0.jpg' })
     await expect(dialog.locator('.photo-placeholder[data-loading]')).toBeVisible()
-    await expect(dialog.locator('img[alt=""]')).toHaveCount(0)
+    await expect(dialog.locator('.photo-placeholder img[alt=""]')).toHaveCount(0)
     releaseFocus()
     await expect(dialog.locator('img[alt="IMG_0.jpg"]')).toHaveClass(/opacity-100/)
   } finally { releaseFocus() }

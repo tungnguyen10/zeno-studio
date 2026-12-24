@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { compareText, formatDate, formatNumber } from '../../shared/i18n/format'
 
 const at = '2026-12-23T18:30:00Z'
@@ -26,5 +26,23 @@ describe('locale formatting', () => {
     // Vietnamese treats Đ as a letter after D; English treats it as a D with a mark.
     expect(['Dz', 'Đa'].sort((a, b) => compareText('vi', a, b))).toEqual(['Dz', 'Đa'])
     expect(['Dz', 'Đa'].sort((a, b) => compareText('en', a, b))).toEqual(['Đa', 'Dz'])
+  })
+
+  it('builds a formatter once per language and set of options', () => {
+    const dates = vi.spyOn(Intl, 'DateTimeFormat')
+    const numbers = vi.spyOn(Intl, 'NumberFormat')
+    // Options no other test uses, so nothing is built already.
+    const options = () => ({ weekday: 'narrow', era: 'narrow' }) as const
+    const first = formatDate('en', at, options())
+    expect(formatDate('en', at, options())).toBe(first)
+    expect(dates).toHaveBeenCalledTimes(1)
+    formatDate('ja', at, options())
+    formatDate('en', at, { ...options(), timeZone: 'UTC' })
+    expect(dates).toHaveBeenCalledTimes(3)
+    formatNumber('ja', 1)
+    numbers.mockClear()
+    formatNumber('ja', 2)
+    expect(numbers).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
   })
 })
