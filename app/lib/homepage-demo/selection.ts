@@ -1,5 +1,10 @@
 import type { GalleryLayout } from '../gallery-layout'
 
+/** A heart tap in the hero: the chosen ids stay in the order they were picked. */
+export function toggleDemoPhoto(selected: readonly string[], id: string): string[] {
+  return selected.includes(id) ? selected.filter(other => other !== id) : [...selected, id]
+}
+
 // One state model shared by the autoplay storyboard and the hands-on mode, so the heart,
 // the counter and the "selected" filter can never disagree.
 export interface DemoSelectionState {

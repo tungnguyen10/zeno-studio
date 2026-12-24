@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import DemoPhoneScreen from '~/components/home/DemoPhoneScreen.vue'
 import { GALLERY_LAYOUTS } from '~/lib/gallery-layout'
-import { DEMO_PHOTOS, demoZipEntryName } from '~/lib/homepage-demo/photos'
+import { OLD_DEMO_PHOTOS, demoZipEntryName } from '~/lib/homepage-demo/photos'
 import { applyDemoAction, initialDemoState, type DemoAction, type DemoSelectionState } from '~/lib/homepage-demo/selection'
 import { createStoredZipBytes } from '~/lib/homepage-demo/stored-zip'
 import {
@@ -98,11 +98,11 @@ function onAction(action: DemoAction) {
   const next = applyDemoAction(manual.value, action)
   manual.value = next
   if (action.type === 'toggle') {
-    const name = DEMO_PHOTOS.find(photo => photo.id === action.id)?.filename ?? ''
+    const name = OLD_DEMO_PHOTOS.find(photo => photo.id === action.id)?.filename ?? ''
     status.value = `${next.selected.includes(action.id) ? 'Đã chọn' : 'Đã bỏ chọn'} ${name} · ${next.selected.length} ảnh đã chọn.`
   }
   else if (action.type === 'toggleFilter' || action.type === 'setFilter') {
-    status.value = next.filter ? `Đang xem ${next.selected.length} ảnh đã chọn.` : `Đang xem tất cả ${DEMO_PHOTOS.length} ảnh mẫu.`
+    status.value = next.filter ? `Đang xem ${next.selected.length} ảnh đã chọn.` : `Đang xem tất cả ${OLD_DEMO_PHOTOS.length} ảnh mẫu.`
   }
   else if (action.type === 'setLayout') {
     status.value = `Bố cục ${layoutLabel(next.layout)}.`
@@ -111,7 +111,7 @@ function onAction(action: DemoAction) {
 function resetManual() {
   manual.value = applyDemoAction(manual.value, { type: 'reset' })
   screen.value?.resetScroll()
-  status.value = `Đã làm lại. Album có ${DEMO_PHOTOS.length} ảnh mẫu, chưa chọn ảnh nào.`
+  status.value = `Đã làm lại. Album có ${OLD_DEMO_PHOTOS.length} ảnh mẫu, chưa chọn ảnh nào.`
 }
 
 async function setMode(next: Mode) {
@@ -131,7 +131,7 @@ async function setMode(next: Mode) {
 }
 
 async function downloadZip() {
-  const chosen = DEMO_PHOTOS.filter(photo => manual.value.selected.includes(photo.id))
+  const chosen = OLD_DEMO_PHOTOS.filter(photo => manual.value.selected.includes(photo.id))
   if (!chosen.length) {
     status.value = 'Chọn ít nhất một ảnh để tải ZIP mẫu.'
     return
@@ -172,7 +172,7 @@ const measureScale = () => { if (viewport.value?.clientWidth) scale.value = view
 const onVisibility = () => { pageHidden.value = document.hidden }
 
 function preloadImages(): Promise<void> {
-  const loads = DEMO_PHOTOS.map(photo => new Promise<void>(resolve => {
+  const loads = OLD_DEMO_PHOTOS.map(photo => new Promise<void>(resolve => {
     const image = new Image()
     image.onload = () => resolve()
     image.onerror = () => { onImageError(photo.id); resolve() }
@@ -240,7 +240,7 @@ onBeforeUnmount(() => {
         <div class="absolute left-0 top-0 origin-top-left" :style="{ width: `${SCREEN_WIDTH}px`, height: `${SCREEN_HEIGHT}px`, transform: `scale(${scale})` }">
           <DemoPhoneScreen
             ref="screen"
-            :photos="DEMO_PHOTOS"
+            :photos="OLD_DEMO_PHOTOS"
             :state="screenState"
             :interactive="mode === 'manual'"
             :failed="failed"

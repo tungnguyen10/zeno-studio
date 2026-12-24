@@ -5,7 +5,7 @@ import PhotoTile from '~/components/album/PhotoTile.vue'
 import SelectionIsland from '~/components/album/SelectionIsland.vue'
 import type { GalleryLayout } from '~/lib/gallery-layout'
 import { DEMO_GRID_CAPTION_HEIGHT, demoLayout } from '~/lib/homepage-demo/layout'
-import { DEMO_ALBUM, demoSubtitle, type DemoPhoto } from '~/lib/homepage-demo/photos'
+import { DEMO_ALBUM, demoSubtitle, type OldDemoPhoto } from '~/lib/homepage-demo/photos'
 import { visibleDemoPhotos, type DemoAction, type DemoSelectionState } from '~/lib/homepage-demo/selection'
 import { STORYBOARD_SELECTION, heartScrollTarget, type StoryboardGeometry, type TapTarget } from '~/lib/homepage-demo/storyboard'
 import type { DownloadCapabilities } from '~~/shared/domain/download-policy'
@@ -13,7 +13,7 @@ import type { DownloadCapabilities } from '~~/shared/domain/download-policy'
 // Phone-sized copy of the customer album page (app/pages/album/[albumId].vue) driven by
 // local demo state only: no auth, polling, network writes or stored layout preference.
 const props = defineProps<{
-  photos: readonly DemoPhoto[]
+  photos: readonly OldDemoPhoto[]
   state: DemoSelectionState
   interactive: boolean
   failed: Readonly<Record<string, boolean>>

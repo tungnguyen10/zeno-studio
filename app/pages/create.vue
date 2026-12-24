@@ -7,12 +7,16 @@ import { photoCountBucket, normalizeAnalyticsError } from '~/lib/analytics-model
 import { errorCodeOf, type Failure } from '~/lib/error-code'
 import type { ErrorCode } from '~~/shared/domain/error-codes'
 import { publicPage } from '~~/shared/site'
+import { withDriveScheme } from '~~/shared/domain/drive-link'
 import { formatDate, formatNumber } from '~~/shared/i18n/format'
 
 const title = ref('')
-const folderUrl = ref('')
+// A link pasted on the homepage arrives in memory, once: it must never be part of an address.
+const draft = useDriveLinkDraft()
+const folderUrl = ref(withDriveScheme(draft.value))
+draft.value = ''
 // Added as the text arrives, so the browser's URL check passes however the form is submitted.
-watch(folderUrl, value => { if (/^drive\.google\.com\//i.test(value)) folderUrl.value = `https://${value}` })
+watch(folderUrl, value => { folderUrl.value = withDriveScheme(value) })
 const expiresInDays = ref<15 | 30>(15)
 const { t } = useI18n()
 const { key: pageKey } = publicPage('/create')
