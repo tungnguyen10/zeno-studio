@@ -1,3 +1,46 @@
 {
-  "title": "Quick album"
+  "title": "Create an album",
+  "description": "No account needed. Paste a Google Drive folder shared with “Anyone with the link” — your originals stay in your Drive.",
+  "studioLink": "Go to studio",
+  "form": {
+    "name": "Album name",
+    "folderUrl": "Google Drive folder link",
+    "maxCount": "Most photos to pick",
+    "unlimited": "No limit",
+    "duration": "Album duration",
+    "days": "{count} days",
+    "submit": "Create and publish album",
+    "busy": "Checking Drive and creating the album…",
+    "retry": "Try again"
+  },
+  "driveError": {
+    "ifNotEmpty": "Photos must be directly in the folder, not in subfolders. If they are, check how it’s shared:",
+    "open": "Open the folder in Google Drive and choose Share.",
+    "access": "Under General access, choose “Anyone with the link”.",
+    "retry": "Come back and try again."
+  },
+  "guide": {
+    "title": "How to share a Drive folder",
+    "open": "In Google Drive, right-click the photo folder → Share → Share.",
+    "access": "Under “General access”, change “Restricted” to “Anyone with the link”, with the “Viewer” role.",
+    "copy": "Click “Copy link”, then paste it into the Google Drive folder link field below.",
+    "linkShape": "A correct link looks like {example}",
+    "directPhotos": "Put photos directly in the folder — photos in subfolders are not included.",
+    "originals": "Originals stay in your Drive; clients can view them but not edit or delete them.",
+    "expiry": "When the album expires, the client link is locked."
+  },
+  "afterCreate": "After creating, you get 2 links: a private admin link and a link for your client. Save the admin link first — if it’s lost, it can’t be recovered.",
+  "result": {
+    "label": "New album links",
+    "published": "Your album is published. Save the admin link before you leave this page.",
+    "adminHeading": "1. Save your private admin link",
+    "adminHint": "Only someone with this link can manage the album. Save it — if it’s lost, it can’t be recovered yet.",
+    "adminLabel": "Admin link",
+    "adminCopy": "Copy admin link",
+    "customerHeading": "2. Send the link to your client",
+    "customerHint": "Send this link so your client can view and pick photos and add notes.",
+    "customerLabel": "Client link",
+    "customerCopy": "Copy client link",
+    "manage": "Open album admin page"
+  }
 }

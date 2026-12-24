@@ -298,3 +298,90 @@ test('the guest admin page shows the management link first', async ({ page }) =>
   await page.setViewportSize({ width: 320, height: 640 })
   await expect.poll(() => pageWidth(page)).toBeLessThanOrEqual(320)
 })
+
+const linkField = (page: Page) => page.getByRole('textbox', { name: 'Link folder Drive', exact: true })
+const folderLink = 'https://drive.google.com/drive/folders/folder123'
+const sharingSteps = [
+  'Mở folder trong Google Drive rồi chọn Chia sẻ.',
+  'Ở mục “Quyền truy cập chung”, chọn “Bất kỳ ai có đường liên kết”.',
+  'Quay lại đây và thử lại.',
+]
+
+async function failCreation(page: Page, code?: string) {
+  await page.route('**/api/guest/albums', route => route.fulfill({ status: 422, json: { statusCode: 422, ...(code ? { data: { code } } : {}) } }))
+  await page.goto('/create')
+  const submit = page.getByRole('button', { name: 'Tạo và xuất bản album' })
+  await expect(submit).toBeEnabled()
+  await page.getByLabel('Tên album').fill('Album khách')
+  await linkField(page).fill(folderLink)
+  await page.getByRole('checkbox', { name: 'Không giới hạn' }).uncheck()
+  await page.getByLabel('Tối đa ảnh chọn').fill('12')
+  await submit.click()
+}
+
+for (const [code, reason, withSteps] of [
+  ['drive.noAccess', 'Không đọc được thư mục Drive.', true],
+  ['drive.empty', 'Thư mục Drive không có ảnh có thể sử dụng.', true],
+  ['drive.linkInvalid', 'Link thư mục Google Drive không hợp lệ.', false],
+  ['drive.tooManyPhotos', 'Album vượt giới hạn 10.000 ảnh.', false],
+] as const) {
+  test(`${code} is explained under the link field and keeps the form`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await failCreation(page, code)
+    const alert = page.getByRole('alert')
+    await expect(alert).toHaveCount(1)
+    await expect(alert).toContainText(reason)
+    await expect(alert.getByRole('listitem')).toHaveText(withSteps ? sharingSteps : [])
+    const field = linkField(page)
+    await expect(field).toBeFocused()
+    await expect(field).toHaveAttribute('aria-invalid', 'true')
+    await expect(field).toHaveAttribute('aria-describedby', (await alert.getAttribute('id'))!)
+    await expect(field).toBeInViewport({ ratio: 1 })
+    const fieldBox = (await field.boundingBox())!
+    const alertBox = (await alert.boundingBox())!
+    const nextBox = (await page.getByLabel('Tối đa ảnh chọn').boundingBox())!
+    expect(alertBox.y).toBeGreaterThan(fieldBox.y + fieldBox.height - 1)
+    expect(alertBox.y + alertBox.height).toBeLessThan(nextBox.y)
+    await expect(page.getByLabel('Tên album')).toHaveValue('Album khách')
+    await expect(field).toHaveValue(folderLink)
+    await expect(page.getByLabel('Tối đa ảnh chọn')).toHaveValue('12')
+    await expect(page.getByRole('checkbox', { name: 'Không giới hạn' })).not.toBeChecked()
+    await expect(page.getByRole('button', { name: 'Thử lại' })).toBeEnabled()
+  })
+}
+
+for (const code of ['drive.busy', 'album.createLimited', undefined]) {
+  test(`${code ?? 'an unknown failure'} stays above the submit button`, async ({ page }) => {
+    await failCreation(page, code)
+    const alert = page.getByRole('alert')
+    await expect(alert).toHaveCount(1)
+    const field = linkField(page)
+    await expect(field).not.toHaveAttribute('aria-invalid')
+    await expect(field).not.toHaveAttribute('aria-describedby')
+    const submit = page.getByRole('button', { name: 'Tạo và xuất bản album' })
+    const alertBox = (await alert.boundingBox())!
+    expect(alertBox.y).toBeGreaterThan((await page.getByLabel('Tối đa ảnh chọn').boundingBox())!.y)
+    expect(alertBox.y).toBeLessThan((await submit.boundingBox())!.y)
+  })
+}
+
+test('Enter that confirms composed text does not submit the form', async ({ page }) => {
+  let requests = 0
+  await page.route('**/api/guest/albums', route => {
+    requests++
+    return route.fulfill({ json: { id: albumId, status: 'PUBLISHED', photoCount: 1, adminToken, customerToken } })
+  })
+  await page.goto('/create')
+  await expect(page.getByRole('button', { name: 'Tạo và xuất bản album' })).toBeEnabled()
+  const title = page.getByLabel('Tên album')
+  await title.fill('結婚式')
+  await linkField(page).fill(folderLink)
+  // A synthetic event never submits by itself, so what matters is whether the default was cancelled.
+  const allowed = await title.evaluate(input => [{ isComposing: true }, { keyCode: 229 }, {}].map(init =>
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init }))))
+  expect(allowed).toEqual([false, false, true])
+  expect(requests).toBe(0)
+  await title.press('Enter')
+  await expect(page.getByRole('region', { name: 'Link album vừa tạo' })).toBeVisible()
+  expect(requests).toBe(1)
+})

@@ -1,3 +1,46 @@
 {
-  "title": "Tạo album nhanh"
+  "title": "Tạo album nhanh",
+  "description": "Không cần đăng nhập. Dán folder Google Drive đã bật “Bất kỳ ai có đường liên kết” — ảnh gốc vẫn nằm trong Drive của bạn.",
+  "studioLink": "Vào studio",
+  "form": {
+    "name": "Tên album",
+    "folderUrl": "Link folder Drive",
+    "maxCount": "Tối đa ảnh chọn",
+    "unlimited": "Không giới hạn",
+    "duration": "Hạn album",
+    "days": "{count} ngày",
+    "submit": "Tạo và xuất bản album",
+    "busy": "Đang kiểm tra Drive và tạo album…",
+    "retry": "Thử lại"
+  },
+  "driveError": {
+    "ifNotEmpty": "Ảnh phải nằm trực tiếp trong folder, không ở folder con. Nếu đã đúng, hãy kiểm tra quyền chia sẻ:",
+    "open": "Mở folder trong Google Drive rồi chọn Chia sẻ.",
+    "access": "Ở mục “Quyền truy cập chung”, chọn “Bất kỳ ai có đường liên kết”.",
+    "retry": "Quay lại đây và thử lại."
+  },
+  "guide": {
+    "title": "Hướng dẫn chia sẻ folder Drive",
+    "open": "Mở Google Drive, chuột phải vào folder ảnh → Chia sẻ → Chia sẻ.",
+    "access": "Ở mục “Quyền truy cập chung”, đổi “Bị hạn chế” thành “Bất kỳ ai có đường liên kết”, vai trò “Người xem”.",
+    "copy": "Bấm “Sao chép đường liên kết” rồi dán vào ô Link folder Drive bên dưới.",
+    "linkShape": "Link đúng có dạng {example}",
+    "directPhotos": "Đặt ảnh trực tiếp trong folder — ảnh trong folder con sẽ không được lấy.",
+    "originals": "Ảnh gốc vẫn nằm trong Drive của bạn; khách chỉ xem, không sửa hay xóa được.",
+    "expiry": "Hết hạn album, link khách sẽ bị khóa."
+  },
+  "afterCreate": "Tạo xong bạn nhận 2 link: link quản trị bí mật và link gửi khách. Hãy lưu link quản trị trước, vì mất là không lấy lại được.",
+  "result": {
+    "label": "Link album vừa tạo",
+    "published": "Album đã xuất bản. Hãy lưu link quản trị trước khi rời trang.",
+    "adminHeading": "1. Lưu link quản trị bí mật",
+    "adminHint": "Chỉ người có link này mới quản lý album. Hãy lưu lại; hiện chưa thể lấy lại nếu mất.",
+    "adminLabel": "Link quản trị",
+    "adminCopy": "Sao chép link quản trị",
+    "customerHeading": "2. Gửi link cho khách",
+    "customerHint": "Gửi link này để khách xem, chọn và ghi chú ảnh.",
+    "customerLabel": "Link khách hàng",
+    "customerCopy": "Sao chép link khách",
+    "manage": "Mở trang quản trị album"
+  }
 }
