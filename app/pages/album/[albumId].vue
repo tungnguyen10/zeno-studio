@@ -124,7 +124,12 @@ const focusSelected = computed(() => !!focusPhoto.value && selectedSet.value.has
 const canSelect = computed(() => !!overview.value?.joined && overview.value.status === 'PUBLISHED' && selectionLoaded.value)
 const canBasket = computed(() => !!overview.value?.download?.canSelected)
 // While the customer is still choosing, the hearts on screen are ahead of the polled download rights.
-const downloadSelectedCount = computed(() => overview.value?.status === 'PUBLISHED' && selectionLoaded.value ? selectedIds.value.length : overview.value?.download?.selectedCount ?? 0)
+const downloadSelectedCount = computed(() => {
+  const download = overview.value?.download
+  // The server counts nothing when downloading the picks is not allowed; the hearts must not override that.
+  if (!download?.canSelected) return 0
+  return overview.value?.status === 'PUBLISHED' && selectionLoaded.value ? selectedIds.value.length : download.selectedCount
+})
 const focusIndex = computed(() => focusPhoto.value ? visiblePhotos.value.findIndex(photo => photo.id === focusPhoto.value!.id) : -1)
 const focusTotal = computed(() => Math.max(paged.total.value, visiblePhotos.value.length))
 const hasPrev = computed(() => focusIndex.value > 0)
