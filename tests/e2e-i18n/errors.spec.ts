@@ -115,8 +115,7 @@ for (const { language, browser, create } of languages) {
       })
       await page.goto(`/studio/albums/${albumId}/results?studio=${studioId}`)
       await page.getByRole('button', { name: 'Xuất danh sách / ghi chú' }).click()
-      // By keyboard: in WebKit a mouse click on a UiMenu item closes the menu without choosing it.
-      await page.getByRole('button', { name: 'Selection CSV' }).press('Enter')
+      await page.getByRole('button', { name: 'Selection CSV' }).click()
       await expect(page.getByText(errors.code.selection!.notFinalized!, { exact: true })).toBeVisible()
       await expectNoRawText(page)
     })

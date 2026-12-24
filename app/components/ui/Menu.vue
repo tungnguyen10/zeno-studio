@@ -35,6 +35,12 @@ function close(returnFocus = true) {
   if (returnFocus) trigger.value?.focus()
 }
 
+// Trigger presses do not move focus, so closing this way has to put it back on the trigger.
+function toggle() {
+  if (open.value) close()
+  else open.value = true
+}
+
 function choose(key: K) {
   close()
   emit('select', key)
@@ -80,7 +86,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="relative" @keydown="onKeydown" @focusout="onFocusOut">
+  <!-- WebKit does not focus a pressed button: the focused item would lose focus to nothing and close the panel before the click. -->
+  <div ref="root" class="relative" @keydown="onKeydown" @focusout="onFocusOut" @mousedown.prevent>
     <button
       v-if="iconOnly"
       ref="trigger"
@@ -90,7 +97,7 @@ onBeforeUnmount(() => {
       :title="label"
       :aria-expanded="open"
       :aria-controls="panelId"
-      @click="open = !open"
+      @click="toggle"
     >
       <svg viewBox="0 0 20 20" class="size-5" fill="currentColor" aria-hidden="true"><circle cx="4.5" cy="10" r="1.5" /><circle cx="10" cy="10" r="1.5" /><circle cx="15.5" cy="10" r="1.5" /></svg>
     </button>
@@ -101,7 +108,7 @@ onBeforeUnmount(() => {
       class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-white px-5 text-sm font-semibold text-brand transition-colors hover:bg-tint"
       :aria-expanded="open"
       :aria-controls="panelId"
-      @click="open = !open"
+      @click="toggle"
     >
       {{ label }}
       <svg viewBox="0 0 20 20" class="size-4 transition-transform motion-reduce:transition-none" :class="open ? 'rotate-180' : ''" fill="currentColor" aria-hidden="true"><path d="M5.2 7.2a.75.75 0 0 1 1.06 0L10 10.94l3.74-3.74a.75.75 0 1 1 1.06 1.06l-4.27 4.27a.75.75 0 0 1-1.06 0L5.2 8.26a.75.75 0 0 1 0-1.06Z" /></svg>

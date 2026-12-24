@@ -1,0 +1,89 @@
+import { expect, test, type Page, type Route } from '@playwright/test'
+
+const albumId = '11111111-1111-4111-8111-111111111111'
+const studioId = '22222222-2222-4222-8222-222222222222'
+const versionId = '33333333-3333-4333-8333-333333333333'
+const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+
+async function openExportMenu(page: Page) {
+  const exported: string[] = []
+  await page.route(url => url.pathname.startsWith('/api/'), route => {
+    const { pathname } = new URL(route.request().url())
+    if (pathname.endsWith('/results/export')) {
+      exported.push(pathname)
+      return route.fulfill({ status: 200, contentType: 'text/csv', body: 'filename\n' })
+    }
+    if (pathname.endsWith('/results')) return json(route, { selectionVersionId: versionId, versionNumber: 1, finalizedAt: '2026-10-17T00:00:00Z', total: 0, notesCount: 0, items: [], nextCursor: null })
+    return json(route, null)
+  })
+  await page.goto(`/studio/albums/${albumId}/results?studio=${studioId}`)
+  await page.waitForFunction(() =>
+    (document.querySelector('#__nuxt') as (Element & { __vue_app__?: { $nuxt: { isHydrating: boolean } } }) | null)?.__vue_app__?.$nuxt.isHydrating === false)
+  const trigger = page.getByRole('button', { name: 'Xuất danh sách / ghi chú' })
+  await trigger.click()
+  const first = page.getByRole('button', { name: 'TXT', exact: true })
+  await expect(first).toBeFocused()
+  return { exported, trigger, first, second: page.getByRole('button', { name: 'Selection CSV' }) }
+}
+
+test.use({ locale: 'en-US' })
+
+// WebKit does not focus a button on mouse press.
+test('a mouse click chooses a menu item', async ({ page }) => {
+  const { exported, first } = await openExportMenu(page)
+  await first.click()
+  await expect.poll(() => exported.length).toBe(1)
+  await expect(first).toBeHidden()
+})
+
+test('an item without focus can be clicked', async ({ page }) => {
+  const { exported, second } = await openExportMenu(page)
+  await second.click()
+  await expect.poll(() => exported.length).toBe(1)
+})
+
+test('arrows move between items and Escape returns to the trigger', async ({ page }) => {
+  const { trigger, first, second } = await openExportMenu(page)
+  await page.keyboard.press('ArrowDown')
+  await expect(second).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(first).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(first).toBeHidden()
+  await expect(trigger).toBeFocused()
+})
+
+test('tabbing out closes the menu', async ({ page }) => {
+  const { first } = await openExportMenu(page)
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Shift+Tab')
+  await expect(first).toBeHidden()
+})
+
+test('an outside press closes the menu', async ({ page }) => {
+  const { first } = await openExportMenu(page)
+  await page.getByRole('heading').first().click()
+  await expect(first).toBeHidden()
+})
+
+test('a press on the trigger closes the open menu', async ({ page }) => {
+  const { trigger, first } = await openExportMenu(page)
+  await trigger.click()
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  await expect(first).toBeHidden()
+  await expect(trigger).toBeFocused()
+})
+
+// UiSelect keeps no focusout handler, so the same press does not close its list early.
+test('a mouse click chooses a select option and the trigger closes the list', async ({ page }) => {
+  const { first } = await openExportMenu(page)
+  await page.keyboard.press('Escape')
+  await expect(first).toBeHidden()
+  const select = page.getByRole('combobox', { name: 'Ghi chú' })
+  await select.click()
+  await page.getByRole('option', { name: 'Có ghi chú', exact: true }).click()
+  await expect(select).toHaveText('Có ghi chú')
+  await select.click()
+  await select.click()
+  await expect(page.getByRole('listbox')).toBeHidden()
+})
