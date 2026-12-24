@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
-import { LocalError, type ActionKey, type Failure } from '~/lib/error-code'
-import { STUDIO_ROLE_LABELS, useStudioStore, type StudioRole } from '~/stores/studio'
+import { useI18n } from 'vue-i18n'
+import type { ActionKey, Failure } from '~/lib/error-code'
+import { useStudioStore, type StudioRole } from '~/stores/studio'
 
-useSeoMeta({ title: 'Thành viên studio — Zeno Studio' })
+const { t } = useI18n()
+useSeoMeta({ title: () => t('studio.members.seoTitle') })
 const route = useRoute()
 const store = useStudioStore()
 const format = useLocaleFormat()
@@ -15,30 +17,31 @@ const members = ref<Member[]>([])
 const invitations = ref<Invitation[]>([])
 const inviteEmail = ref('')
 const inviteRole = ref<InviteRole>('member')
-const memberRoleOptions = [{ value: 'manager', label: 'Quản lý' }, { value: 'member', label: 'Thành viên' }] as const
-const inviteRoleOptions = computed(() => store.studio?.role === 'owner' ? memberRoleOptions : memberRoleOptions.slice(1))
+const memberRoleOptions = computed(() => (['manager', 'member'] as const).map(value => ({ value, label: t(`studio.role.${value}`) })))
+const inviteRoleOptions = computed(() => store.studio?.role === 'owner' ? memberRoleOptions.value : memberRoleOptions.value.slice(1))
 const inviteLink = ref('')
 const busy = ref(false)
 const loaded = ref(false)
-const feedback = shallowRef<string | Failure>('')
+// A notice is kept as a key and a failure as it came, so what is on screen follows a language change.
+const feedback = shallowRef<{ key: string } | Failure | null>(null)
 const { failureText } = useErrorText()
-const feedbackText = computed(() => typeof feedback.value === 'string' ? feedback.value : failureText(feedback.value))
+const feedbackText = computed(() => !feedback.value ? '' : 'key' in feedback.value ? t(feedback.value.key) : failureText(feedback.value))
 const fail = (cause: unknown, action: ActionKey) => { feedback.value = { cause, action } }
 const pending = ref<Pending | null>(null)
 const confirmOpen = ref(false)
 const confirmCopy = computed(() => pending.value?.kind === 'invitation'
-  ? { title: 'Thu hồi lời mời?', text: `Liên kết mời gửi tới ${pending.value.invitation.email} sẽ không còn dùng được.`, action: 'Thu hồi lời mời' }
-  : { title: 'Thu hồi quyền thành viên?', text: `${pending.value?.kind === 'member' ? pending.value.member.email || pending.value.member.userId : ''} sẽ không còn truy cập studio này.`, action: 'Thu hồi' })
+  ? { title: t('studio.members.revokeTitle'), text: t('studio.members.revokeText', { email: pending.value.invitation.email }), action: t('studio.members.revoke') }
+  : { title: t('studio.members.removeTitle'), text: t('studio.members.removeText', { name: pending.value?.kind === 'member' ? pending.value.member.email || pending.value.member.userId : '' }), action: t('studio.members.remove') })
 
 async function load() {
   busy.value = true
-  feedback.value = ''
+  feedback.value = null
   try {
     await store.ensureStudios(typeof route.query.studio === 'string' ? route.query.studio : null)
     if (store.error) { feedback.value = store.error; return }
     const selected = store.studio
-    if (!selected) throw new LocalError('Bạn chưa có studio.')
-    if (!store.canManage) throw new LocalError('Bạn không có quyền quản lý thành viên của studio này.')
+    if (!selected) { feedback.value = { key: 'studio.members.noStudio' }; return }
+    if (!store.canManage) { feedback.value = { key: 'studio.members.noAccess' }; return }
     const [memberResult, invitationResult] = await Promise.all([
       $fetch<{ members: Member[] }>(`/api/studio/${selected.id}/members`),
       $fetch<{ invitations: Invitation[] }>(`/api/studio/${selected.id}/invitations`),
@@ -53,7 +56,7 @@ async function createInvitation() {
   const studio = store.studio
   if (!studio) return
   busy.value = true
-  feedback.value = ''
+  feedback.value = null
   inviteLink.value = ''
   try {
     const result = await $fetch<{ invitation: { token: string } }>(`/api/studio/${studio.id}/invitations`, {
@@ -67,8 +70,8 @@ async function createInvitation() {
 }
 
 async function copyInvitation() {
-  try { await navigator.clipboard.writeText(inviteLink.value); feedback.value = 'Đã sao chép liên kết mời.' }
-  catch { feedback.value = 'Không thể sao chép tự động. Hãy chọn và sao chép liên kết.' }
+  try { await navigator.clipboard.writeText(inviteLink.value); feedback.value = { key: 'studio.members.copied' } }
+  catch { feedback.value = { key: 'studio.members.copyFailed' } }
 }
 
 async function changeRole(member: Member, role: InviteRole) {
@@ -111,10 +114,10 @@ async function confirmPending() {
 }
 
 function invitationState(invitation: Invitation): string {
-  if (invitation.acceptedAt) return 'Đã tham gia'
-  if (invitation.revokedAt) return 'Đã thu hồi'
-  if (new Date(invitation.expiresAt).getTime() <= Date.now()) return 'Đã hết hạn'
-  return `Hết hạn ${format.date(invitation.expiresAt)}`
+  if (invitation.acceptedAt) return t('studio.members.accepted')
+  if (invitation.revokedAt) return t('studio.members.revoked')
+  if (new Date(invitation.expiresAt).getTime() <= Date.now()) return t('studio.members.expired')
+  return t('studio.members.expiresOn', { date: format.date(invitation.expiresAt) })
 }
 
 const isPending = (invitation: Invitation) => !invitation.acceptedAt && !invitation.revokedAt
@@ -133,9 +136,9 @@ const dangerButton = 'focus-ring min-h-11 shrink-0 rounded-full px-4 text-sm fon
   <div class="min-h-dvh bg-canvas text-ink">
     <StudioHeader v-if="store.studiosLoaded" />
     <main class="mx-auto max-w-6xl px-4 pb-[max(5rem,env(safe-area-inset-bottom))] pt-5 sm:px-6 sm:pt-8 lg:px-8">
-      <UiPageHeader title="Thành viên studio" :description="store.studio && store.canManage ? 'Mời người mới và quản lý vai trò truy cập studio.' : undefined" />
+      <UiPageHeader :title="t('studio.members.title')" :description="store.studio && store.canManage ? t('studio.members.description') : undefined" />
 
-      <div v-if="!loaded" role="status" aria-busy="true" aria-label="Đang tải thành viên" class="mt-6 grid gap-4 sm:mt-8 sm:gap-6 lg:grid-cols-[22rem_1fr]">
+      <div v-if="!loaded" role="status" aria-busy="true" :aria-label="t('studio.members.loading')" class="mt-6 grid gap-4 sm:mt-8 sm:gap-6 lg:grid-cols-[22rem_1fr]">
         <section class="rounded-2xl border border-line bg-white p-4 sm:p-6">
           <UiSkeleton class="h-6 w-40" />
           <UiSkeleton class="mt-3 h-4 w-full" />
@@ -154,58 +157,58 @@ const dangerButton = 'focus-ring min-h-11 shrink-0 rounded-full px-4 text-sm fon
             </div>
           </section>
         </div>
-        <span class="sr-only">Đang tải thành viên…</span>
+        <span class="sr-only">{{ t('studio.members.loadingEllipsis') }}</span>
       </div>
 
       <div v-if="feedback" role="status" class="mt-5 rounded-xl bg-tint p-4 text-sm sm:mt-6">
         <p>{{ feedbackText }}</p>
-        <NuxtLink v-if="loaded && !store.canManage" to="/studio" class="focus-ring mt-2 inline-flex min-h-11 items-center rounded font-semibold text-brand underline underline-offset-4">Về trang studio</NuxtLink>
+        <NuxtLink v-if="loaded && !store.canManage" to="/studio" class="focus-ring mt-2 inline-flex min-h-11 items-center rounded font-semibold text-brand underline underline-offset-4">{{ t('studio.members.toStudio') }}</NuxtLink>
       </div>
 
       <div v-if="store.canManage && loaded" class="mt-6 grid items-start gap-4 sm:mt-8 sm:gap-6 lg:grid-cols-[22rem_1fr]">
         <section class="rounded-2xl border border-line bg-white p-4 sm:p-6 lg:sticky lg:top-28">
-          <h2 class="text-lg font-semibold sm:text-xl">Mời người mới</h2>
-          <p class="mt-2 text-sm text-pretty text-muted">Liên kết chỉ dùng cho email được mời và hết hạn sau 7 ngày.</p>
+          <h2 class="text-lg font-semibold sm:text-xl">{{ t('studio.members.inviteTitle') }}</h2>
+          <p class="mt-2 text-sm text-pretty text-muted">{{ t('studio.members.inviteHint') }}</p>
           <form class="mt-5 space-y-4" @submit.prevent="createInvitation">
-            <label class="block text-sm font-semibold">Email người nhận
+            <label class="block text-sm font-semibold">{{ t('studio.members.email') }}
               <UiInput v-model="inviteEmail" type="email" required name="invite-email" autocomplete="off" spellcheck="false" autocapitalize="off" :class="field" placeholder="artist@studio.vn" />
             </label>
-            <label class="block text-sm font-semibold">Vai trò
-              <UiSelect v-model="inviteRole" label="Vai trò" name="invite-role" :options="inviteRoleOptions" :class="field" />
+            <label class="block text-sm font-semibold">{{ t('studio.members.role') }}
+              <UiSelect v-model="inviteRole" :label="t('studio.members.role')" name="invite-role" :options="inviteRoleOptions" :class="field" />
             </label>
-            <UiButton type="submit" class="w-full sm:w-auto" :loading="busy">Tạo lời mời</UiButton>
+            <UiButton type="submit" class="w-full sm:w-auto" :loading="busy">{{ t('studio.members.create') }}</UiButton>
           </form>
           <div v-if="inviteLink" class="mt-5 rounded-xl bg-tint p-4">
-            <label class="block text-sm font-semibold">Liên kết mời — chỉ hiện lần này
+            <label class="block text-sm font-semibold">{{ t('studio.members.link') }}
               <UiInput :model-value="inviteLink" readonly translate="no" class="mt-2 text-xs" @focus="($event.target as HTMLInputElement).select()" />
             </label>
-            <UiButton variant="secondary" size="sm" class="mt-3" @click="copyInvitation">Sao chép liên kết</UiButton>
+            <UiButton variant="secondary" size="sm" class="mt-3" @click="copyInvitation">{{ t('studio.members.copy') }}</UiButton>
           </div>
         </section>
 
         <div class="space-y-4 sm:space-y-6">
           <section class="rounded-2xl border border-line bg-white p-4 sm:p-6">
-            <h2 class="text-lg font-semibold sm:text-xl">Thành viên <span class="text-base font-normal text-muted tabular-nums">({{ members.length }})</span></h2>
-            <p v-if="!members.length" class="mt-5 text-sm text-muted">Chưa có thành viên.</p>
+            <h2 class="text-lg font-semibold sm:text-xl">{{ t('studio.members.members') }} <span class="text-base font-normal text-muted tabular-nums">({{ members.length }})</span></h2>
+            <p v-if="!members.length" class="mt-5 text-sm text-muted">{{ t('studio.members.noMembers') }}</p>
             <ul v-else class="mt-3 divide-y divide-line">
               <li v-for="member in members" :key="member.userId" class="flex flex-col gap-2 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <span class="min-w-0 break-all font-medium">{{ member.email || member.userId }}</span>
-                <span v-if="member.role === 'owner' || store.studio?.role !== 'owner'" class="self-start rounded-full bg-tint px-3 py-1 text-xs font-semibold text-muted sm:self-auto">{{ STUDIO_ROLE_LABELS[member.role] }}</span>
+                <span v-if="member.role === 'owner' || store.studio?.role !== 'owner'" class="self-start rounded-full bg-tint px-3 py-1 text-xs font-semibold text-muted sm:self-auto">{{ t(`studio.role.${member.role}`) }}</span>
                 <span v-else class="flex items-center gap-2">
-                  <UiSelect :model-value="member.role" :disabled="busy" :label="`Vai trò của ${member.email || member.userId}`" :options="memberRoleOptions" class="flex-1 sm:w-40 sm:flex-none" @update:model-value="changeMemberRole(member, $event)" />
-                  <button type="button" :disabled="busy" :class="dangerButton" @click="askRemoveMember(member)">Thu hồi</button>
+                  <UiSelect :model-value="member.role" :disabled="busy" :label="t('studio.members.roleOf', { name: member.email || member.userId })" :options="memberRoleOptions" class="flex-1 sm:w-40 sm:flex-none" @update:model-value="changeMemberRole(member, $event)" />
+                  <button type="button" :disabled="busy" :class="dangerButton" @click="askRemoveMember(member)">{{ t('studio.members.remove') }}</button>
                 </span>
               </li>
             </ul>
           </section>
 
           <section class="rounded-2xl border border-line bg-white p-4 sm:p-6">
-            <h2 class="text-lg font-semibold sm:text-xl">Lời mời</h2>
-            <p v-if="!invitations.length" class="mt-5 text-sm text-muted">Chưa có lời mời.</p>
+            <h2 class="text-lg font-semibold sm:text-xl">{{ t('studio.members.invitations') }}</h2>
+            <p v-if="!invitations.length" class="mt-5 text-sm text-muted">{{ t('studio.members.noInvitations') }}</p>
             <ul v-else class="mt-3 divide-y divide-line">
               <li v-for="invitation in invitations" :key="invitation.id" class="flex flex-col gap-2 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                <span class="min-w-0"><span class="break-all font-medium">{{ invitation.email }}</span><span class="block text-xs text-muted">{{ STUDIO_ROLE_LABELS[invitation.role] }} · {{ invitationState(invitation) }}</span></span>
-                <button v-if="isPending(invitation)" type="button" :disabled="busy" :class="[dangerButton, 'self-start sm:self-auto']" @click="askRevokeInvitation(invitation)">Thu hồi lời mời</button>
+                <span class="min-w-0"><span class="break-all font-medium">{{ invitation.email }}</span><span class="block text-xs text-muted">{{ t(`studio.role.${invitation.role}`) }} · {{ invitationState(invitation) }}</span></span>
+                <button v-if="isPending(invitation)" type="button" :disabled="busy" :class="[dangerButton, 'self-start sm:self-auto']" @click="askRevokeInvitation(invitation)">{{ t('studio.members.revoke') }}</button>
               </li>
             </ul>
           </section>
@@ -215,7 +218,7 @@ const dangerButton = 'focus-ring min-h-11 shrink-0 rounded-full px-4 text-sm fon
 
     <UiModal v-model:open="confirmOpen" :title="confirmCopy.title" :description="confirmCopy.text">
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <UiButton variant="ghost" @click="confirmOpen = false">Hủy</UiButton>
+        <UiButton variant="ghost" @click="confirmOpen = false">{{ t('studio.members.cancel') }}</UiButton>
         <button type="button" class="focus-ring min-h-11 rounded-full bg-danger px-6 text-sm font-semibold text-white hover:bg-danger/90" @click="confirmPending">{{ confirmCopy.action }}</button>
       </div>
     </UiModal>

@@ -20,6 +20,13 @@ export async function loadMessages(locale: Locale): Promise<Record<string, unkno
 }
 
 // Only the server writes emails, so this group stays out of the dictionary that pages download.
-export async function loadEmailMessages(locale: Locale): Promise<Record<string, unknown>> {
-  return (await import(`./locales/${locale}/email.json`)).default
+// Each file is named: the server bundle does not resolve an import path that holds a variable.
+const emails = {
+  en: () => import('./locales/en/email.json'),
+  vi: () => import('./locales/vi/email.json'),
+  ja: () => import('./locales/ja/email.json'),
+}
+
+export async function loadEmailMessages(locale: Locale) {
+  return (await emails[locale]()).default
 }
