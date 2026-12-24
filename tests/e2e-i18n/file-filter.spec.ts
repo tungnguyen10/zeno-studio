@@ -12,7 +12,7 @@ const fill = (text: string, params: Record<string, string | number>) => Object.e
 
 type NuxtRoot = Element & { __vue_app__?: { $nuxt: { isHydrating: boolean } } }
 
-// B.CR3 is already at the destination; B is in two folders so one row needs a choice.
+// D.CR3 is already at the destination; B is in two folders so one row needs a choice.
 async function mockFolders(page: Page) {
   await page.addInitScript(() => {
     const file = (name: string) => ({ kind: 'file', name, getFile: async () => new File(['raw'], name) })
@@ -138,7 +138,7 @@ test('changing the language in the preview keeps the names, scan and choices', a
 })
 
 test.describe('on a phone', () => {
-  // A Vietnamese browser on the English page is offered Vietnamese at the bottom of the screen.
+  // A Vietnamese browser on the English page is offered Vietnamese, under the header on this page.
   test.use({ viewport: { width: 390, height: 740 }, locale: 'vi-VN' })
 
   test('the language suggestion leaves the action bar usable', async ({ page, browserName }) => {
@@ -156,5 +156,18 @@ test.describe('on a phone', () => {
       return !element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
     })
     expect(covered).toBe(false)
+  })
+
+  test('the language menu opens above the suggestion', async ({ page }) => {
+    await open(page, 'en')
+    await expect(page.getByRole('complementary', { name: /tiếng Việt/i })).toBeVisible()
+    await page.getByRole('banner').getByRole('button', { name: /^(Language|Ngôn ngữ|言語): / }).click()
+    const items = page.getByRole('menuitemradio')
+    await expect(items).toHaveCount(3)
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().map(animation => animation.finished)))
+    expect(await items.evaluateAll(elements => elements.filter(element => {
+      const box = element.getBoundingClientRect()
+      return !element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+    }).map(element => element.textContent!.trim()))).toEqual([])
   })
 })

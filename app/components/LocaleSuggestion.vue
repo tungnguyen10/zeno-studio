@@ -30,7 +30,8 @@ const suggested = computed(() => {
   return preferred === current ? null : preferred
 })
 
-// The file filter keeps its copy button in a bar at the bottom, so the offer sits under the header there.
+// The file filter keeps its copy button in a bar at the bottom, so the offer sits under the header there,
+// in a layer between that bar (10) and the header (20), whose language menu must open over it.
 const belowHeader = computed(() => splitLocalePath(route.path).path === '/tools/file-filter')
 
 async function accept() {
@@ -55,8 +56,8 @@ function dismiss() {
     v-if="suggested"
     :lang="suggested"
     :aria-label="LOCALE_SUGGESTIONS[suggested].text"
-    class="fixed inset-x-0 z-40 px-3"
-    :class="belowHeader ? 'top-18' : 'bottom-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]'"
+    class="fixed inset-x-0 px-3"
+    :class="belowHeader ? 'top-18 z-15' : 'bottom-0 z-40 pb-[max(0.75rem,env(safe-area-inset-bottom))]'"
   >
     <div class="mx-auto max-w-md rounded-2xl border border-line-strong bg-white p-3 shadow-xl">
       <div class="flex items-start gap-2">
