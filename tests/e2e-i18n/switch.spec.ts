@@ -21,12 +21,12 @@ async function open(page: Page, path: string) {
 }
 
 function languageSwitch(page: Page, landmark: 'banner' | 'contentinfo' = 'contentinfo') {
-  return page.getByRole(landmark).getByRole('combobox', { name: /^(Language|Ngôn ngữ|言語)$/ })
+  return page.getByRole(landmark).getByRole('button', { name: /^(Language|Ngôn ngữ|言語): / })
 }
 
 async function choose(page: Page, label: string, landmark?: 'banner' | 'contentinfo') {
   await languageSwitch(page, landmark).click()
-  await page.getByRole('option', { name: label }).click()
+  await page.getByRole('menuitemradio', { name: label }).click()
 }
 
 const html = (page: Page) => page.locator('html')
@@ -129,14 +129,15 @@ test('signed-in studios switch from the account menu', async ({ page }) => {
   }
   await page.route(url => url.pathname.startsWith('/api/'), route => route.fulfill({ json: replies[new URL(route.request().url()).pathname] ?? { albums: [] } }))
   await page.goto('/studio')
-  const account = page.getByRole('banner').getByRole('button', { name: 'Tài khoản' })
+  const account = page.getByRole('banner').getByRole('button', { name: 'Account' })
   await account.click()
 
-  // Escape closes the open list first, then the menu.
+  // Escape closes the open language menu first, then the account menu.
   const language = languageSwitch(page, 'banner')
   await language.click()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('listbox')).toBeHidden()
+  await expect(page.getByRole('menu')).toBeHidden()
+  await expect(language).toBeFocused()
   await expect(language).toBeVisible()
 
   await choose(page, '日本語', 'banner')
@@ -168,6 +169,15 @@ test.describe('last choice wins', () => {
   }
 })
 
+test('choosing the current language again drops the one still loading', async ({ page }) => {
+  await delayJapanese(page, 1000)
+  await open(page, '/studio')
+  await choose(page, '日本語')
+  await choose(page, 'English')
+  await page.waitForTimeout(1500)
+  await expect(html(page)).toHaveAttribute('lang', 'en')
+})
+
 test('a failed download is harmless', async ({ page }) => {
   await page.route(JA_DICTIONARY, route => route.abort())
   await open(page, '/')
@@ -193,10 +203,40 @@ test('a superseded failed download is not reported', async ({ page }) => {
 })
 
 test('a failed download in the header leaves the switch on screen', async ({ page }) => {
+  // With the menu still growing, WebKit's automated click scrolls the page first, and scrolled WebKit reports
+  // the header's fixed notice as off screen. This test is about where the notice sits, so nothing moves.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.route(JA_DICTIONARY, route => route.abort())
-  for (const width of [640, 1280]) {
+  for (const width of [320, 390, 640, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     await open(page, '/')
+    await choose(page, '日本語', 'banner')
+    const alert = page.getByRole('banner').getByRole('alert')
+    await expect(alert).toBeVisible()
+    await expect(languageSwitch(page, 'banner')).toBeInViewport({ ratio: 1 })
+    await expect(alert).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}px`).toBeLessThanOrEqual(width)
+  }
+})
+
+test('a failed download in the album header leaves the switch on screen', async ({ page }) => {
+  const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+  await page.route(url => url.pathname.startsWith('/api/'), route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/studio') return route.fulfill(json({ studios: [{ id: 's1', name: 'Zed', role: 'owner' }] }))
+    if (path.endsWith('/photos')) return route.fulfill(json({ items: [], nextCursor: null, total: 0, selectedCount: 0 }))
+    if (path.endsWith('/albums/a1')) return route.fulfill(json({
+      id: 'a1', title: 'Mai', status: 'PUBLISHED', currentCycle: 1, expiresAt: '2030-01-01T00:00:00Z', canFinalize: true, hasResults: false, previousCount: 0,
+      settings: { limitKind: 'unlimited', limitMin: null, limitMax: null }, photoCount: 0, selectedCount: 0, noteCount: 0,
+      canEditDownloadSettings: true, downloadSettings: { enabled: false, allowSingle: true, allowSelected: true, allowAll: false, availableWhen: 'anytime' },
+    }))
+    return route.fulfill(json(null))
+  })
+  await page.route(JA_DICTIONARY, route => route.abort())
+  for (const width of [320, 640, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/studio/albums/a1?studio=s1')
+    await expect(page.getByRole('heading', { level: 1, name: 'Mai' })).toBeVisible()
     await choose(page, '日本語', 'banner')
     const alert = page.getByRole('banner').getByRole('alert')
     await expect(alert).toBeVisible()
@@ -321,10 +361,109 @@ test('links keep the language', async ({ page }) => {
 
 test('narrow screens', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
-  for (const path of ['/', '/vi', '/ja', '/ja/create']) {
+  for (const path of ['/', '/vi', '/ja', '/create', '/vi/create', '/ja/create', '/studio', '/vi/tools/file-filter', `${albumPath}?token=x`]) {
     await open(page, path)
-    await expect(languageSwitch(page)).toBeVisible()
-    await expect(languageSwitch(page, 'banner')).toBeHidden()
+    await expect(languageSwitch(page, 'banner')).toBeInViewport({ ratio: 1 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320)
   }
+})
+
+test.describe('language menu', () => {
+  const items = (page: Page) => page.getByRole('menu').getByRole('menuitemradio')
+
+  test('lists the languages with flags and marks the current one', async ({ page }) => {
+    await open(page, '/ja')
+    const button = languageSwitch(page, 'banner')
+    await expect(button).toHaveAccessibleName('言語: 日本語')
+    await expect(button).toHaveAttribute('aria-haspopup', 'menu')
+    await expect(button.locator('svg[aria-hidden="true"]').first()).toBeVisible()
+    await button.click()
+    await expect(page.getByRole('menu', { name: '言語' })).toBeVisible()
+    await expect(items(page)).toHaveText(['Tiếng Việt', 'English', '日本語'])
+    for (const [index, lang, checked] of [[0, 'vi', 'false'], [1, 'en', 'false'], [2, 'ja', 'true']] as const) {
+      const item = items(page).nth(index)
+      await expect(item).toHaveAttribute('aria-checked', checked)
+      await expect(item).toHaveAttribute('lang', lang)
+      await expect(item.locator('svg[aria-hidden="true"]').first()).toBeVisible()
+    }
+    // Each language has its own flag.
+    expect(new Set(await items(page).evaluateAll(list => list.map(item => item.querySelector('svg')!.innerHTML))).size).toBe(3)
+  })
+
+  test('works from the keyboard', async ({ page }) => {
+    await open(page, '/create')
+    const button = languageSwitch(page, 'banner')
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await expect(items(page).filter({ hasText: 'English' })).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(items(page).filter({ hasText: '日本語' })).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(items(page).filter({ hasText: 'Tiếng Việt' })).toBeFocused()
+    await page.keyboard.press('ArrowUp')
+    await expect(items(page).filter({ hasText: '日本語' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toBeHidden()
+    await expect(button).toBeFocused()
+
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/ja\/create$/)
+    await expect(html(page)).toHaveAttribute('lang', 'ja')
+    await expect(languageSwitch(page, 'banner')).toBeFocused()
+  })
+
+  test('still closes with Escape after a press beside its items', async ({ page }) => {
+    await open(page, '/')
+    const button = languageSwitch(page, 'banner')
+    await button.click()
+    // The padding above the first item, clear of the rounded corners.
+    await page.getByRole('menu').click({ position: { x: 100, y: 3 } })
+    await page.keyboard.press('ArrowUp')
+    await expect(items(page).filter({ hasText: '日本語' })).toBeFocused()
+    await page.getByRole('menu').click({ position: { x: 100, y: 3 } })
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toBeHidden()
+    await expect(button).toBeFocused()
+  })
+
+  test('is a flag button on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await open(page, '/vi')
+    const button = languageSwitch(page, 'banner')
+    await expect(button).toHaveAccessibleName('Ngôn ngữ: Tiếng Việt')
+    await expect(button.getByText('Tiếng Việt')).toBeHidden()
+    const box = (await button.boundingBox())!
+    expect(box.width).toBeGreaterThanOrEqual(44)
+    expect(box.height).toBeGreaterThanOrEqual(44)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(button.getByText('Tiếng Việt')).toBeVisible()
+  })
+
+  test('opens inside the screen from the header and the footer', async ({ page }) => {
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 700 })
+      await open(page, '/')
+      for (const landmark of ['banner', 'contentinfo'] as const) {
+        const button = languageSwitch(page, landmark)
+        await button.click()
+        await expect(page.getByRole('menu'), `${landmark} ${width}px`).toBeInViewport({ ratio: 1 })
+        await button.click()
+        await expect(page.getByRole('menu')).toBeHidden()
+      }
+    }
+  })
+})
+
+test('the language menu opens with a short animation, unless motion is reduced', async ({ page }) => {
+  const animation = () => page.getByRole('menu').evaluate(menu => [getComputedStyle(menu).animationName, getComputedStyle(menu).animationDuration])
+  await open(page, '/')
+  await languageSwitch(page, 'banner').click()
+  expect(await animation()).toEqual(['menu-pop', '0.18s'])
+  await page.keyboard.press('Escape')
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await languageSwitch(page, 'banner').click()
+  expect((await animation())[0]).toBe('none')
 })

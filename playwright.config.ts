@@ -10,6 +10,7 @@ export default defineConfig({
   ],
   webServer: {
     command: 'npm run dev -- --host 127.0.0.1 --port 43627',
+    env: { ZENO_DEVTOOLS: 'off' },
     url: 'http://127.0.0.1:43627',
     reuseExistingServer: false,
     timeout: 120_000,

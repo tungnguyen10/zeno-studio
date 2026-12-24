@@ -69,8 +69,8 @@ const enums: Record<string, readonly string[]> = {
   actor_type: ['studio', 'guest_admin', 'customer'],
   screen_name: ['studio_home', 'album_create', 'album_manage', 'guest_album', 'album_results', 'file_filter'],
   creation_flow: ['studio', 'guest'], entry_point: ['quick_create_page', 'studio_create_dialog'],
-  source_method: ['google_drive'], photo_count_bucket: buckets, share_method: ['clipboard'],
-  share_content: ['link', 'message'], share_channel: ['copy_link'], guest_auth_type: ['token'],
+  source_method: ['google_drive'], photo_count_bucket: buckets, share_method: ['clipboard', 'native'],
+  share_content: ['link', 'message'], share_channel: ['copy_link', 'system_sheet'], guest_auth_type: ['token'],
   outcome: ['conflict', 'limit_reached'], error_code: errors, error_category: categories,
   layout: ['justified', 'grid', 'masonry', 'list'], context: ['album', 'standalone'],
 }
@@ -149,6 +149,8 @@ export function buildAnalyticsEvent(input: AnalyticsEvent): BuiltAnalyticsEvent 
     if (required[name]?.some(key => event[key] === undefined)) return null
     if (name === 'file_match_completed' && !standalone && (event.version_number === undefined || event.cycle === undefined)) return null
     if (!preAlbum.has(name) && !standalone && !validIdentity) return null
+    // Each way of sharing has one channel.
+    if (name === 'album_shared' && event.share_channel !== (event.share_method === 'native' ? 'system_sheet' : 'copy_link')) return null
     const params: Record<string, string | number> = {}
     if (validIdentity && !standalone) params.album_id = identity
     const allowed = [...(fields[name] ?? []), 'screen_name', ...(standalone ? [] : ['actor_type', 'cycle'])]

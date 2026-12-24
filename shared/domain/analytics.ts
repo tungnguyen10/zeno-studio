@@ -32,7 +32,8 @@ export type AnalyticsEvent = Common & (
   | ({ name: 'album_created'; duration_ms?: number } & Creation & Attempt & Result & Source & Bucket)
   | ({ name: 'album_creation_failed' } & Creation & Failure)
   | ({ name: 'album_published' } & Creation & Result & Bucket)
-  | { name: 'album_shared'; share_method: 'clipboard'; share_content: 'link' | 'message'; share_channel: 'copy_link' }
+  // `native` is the system share sheet: handed over, to an app it does not name.
+  | ({ name: 'album_shared'; share_content: 'link' | 'message' } & ({ share_method: 'clipboard'; share_channel: 'copy_link' } | { share_method: 'native'; share_channel: 'system_sheet' }))
   | ({ name: 'album_opened'; guest_auth_type?: 'token' } & Bucket)
   | { name: 'guest_selection_started'; selection_count?: number }
   | { name: 'photo_selected' | 'photo_unselected'; selected_count?: number }

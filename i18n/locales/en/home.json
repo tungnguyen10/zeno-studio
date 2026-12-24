@@ -1,3 +1,208 @@
 {
-  "createFree": "Create an album for free"
+  "ogImageAlt": "Zeno Studio by Zeno Corp: albums, photo selection and file filtering for photo studios",
+  "pages": {
+    "home": {
+      "title": "Zeno Studio — Client photo selection and file filtering",
+      "description": "Create an album from Google Drive, let clients pick photos and add notes on their phone, then filter the matching RAW/JPEG files on your computer."
+    },
+    "create": {
+      "title": "Create an album — Zeno Studio",
+      "description": "Turn a Google Drive folder into a photo selection album in minutes, no account needed. You get a client link and a private admin link."
+    },
+    "studio": {
+      "title": "Studio workspace — Zeno Studio",
+      "description": "Manage albums, team members, client picks and finalized versions in one place."
+    },
+    "fileFilter": {
+      "title": "Filter RAW/JPEG photo files — Zeno Studio",
+      "description": "Paste the filenames your client picked, find the RAW/JPEG files in a folder on your computer and copy them to a new folder, right in the browser."
+    }
+  },
+  "features": {
+    "create": {
+      "title": "Start from Google Drive",
+      "body": "Use a photo folder that is shared by link."
+    },
+    "choose": {
+      "title": "Pick on the phone",
+      "body": "Open the link, tap the hearts and review the favorites."
+    },
+    "finalize": {
+      "title": "A clear list to edit",
+      "body": "The studio checks and finalizes the selection."
+    },
+    "filter": {
+      "title": "Filter RAW/JPEG locally",
+      "body": "Match filenames against the finalized list."
+    }
+  },
+  "llms": {
+    "tagline": "Albums, photo selection and file filtering for photo studios",
+    "about": "{product} is made by {legalName} ({company}, {url}). It runs in the browser and is built for phones first.",
+    "pages": "Main pages",
+    "how": "How it works",
+    "faq": "Frequently asked questions",
+    "contact": "Contact",
+    "email": "Email",
+    "phone": "Phone",
+    "address": "Address"
+  },
+  "header": {
+    "nav": "Main navigation",
+    "how": "How it works",
+    "filter": "File filter",
+    "faq": "FAQ",
+    "signIn": "Sign in"
+  },
+  "hero": {
+    "titleLine1": "Clients tap hearts,",
+    "titleLine2": "you get filenames",
+    "body": "Send an album straight from Google Drive. Clients pick photos and add notes on their phone, and you get the exact list to edit.",
+    "linkLabel": "Google Drive folder link",
+    "linkPlaceholder": "Paste a Drive folder link",
+    "submit": "Create album",
+    "linkError": "Paste a Google Drive folder link, like drive.google.com/drive/folders/…",
+    "note": "Free, no account needed. Your originals stay in your Drive."
+  },
+  "demo": {
+    "album": "Sample wedding album",
+    "hint": "Tap a heart to pick",
+    "pause": "Pause demo",
+    "resume": "Resume demo",
+    "replay": "Replay demo",
+    "select": "Select {file}",
+    "unselect": "Unselect {file}",
+    "selected": "{count} photo selected | {count} photos selected",
+    "done": "Sent to the studio",
+    "received": "The studio gets",
+    "count": "{count} photo | {count} photos",
+    "empty": "Heart a photo and its filename shows up here.",
+    "copy": "Copy {count} filename | Copy {count} filenames",
+    "copied": "Copied",
+    "copyFailed": "Couldn’t copy. Select the list and copy it by hand.",
+    "noNote": "No note"
+  },
+  "photos": {
+    "bride": {
+      "alt": "Bride smiling in a garden",
+      "note": "Brighten the face"
+    },
+    "confetti": {
+      "alt": "Couple under falling confetti"
+    },
+    "rocks": {
+      "alt": "Couple on a rocky shore",
+      "note": "Remove the people behind"
+    },
+    "bouquet": {
+      "alt": "Bouquet of white roses"
+    },
+    "lake": {
+      "alt": "Couple laughing by a lake",
+      "note": "Crop closer"
+    },
+    "aisle": {
+      "alt": "Couple walking down the aisle"
+    },
+    "table": {
+      "alt": "Long banquet table"
+    },
+    "veil": {
+      "alt": "Couple under the veil",
+      "note": "Smooth the skin, please"
+    },
+    "rings": {
+      "alt": "Hands with wedding rings",
+      "note": "Keep the warm tone"
+    },
+    "palms": {
+      "alt": "Couple beneath palm trees"
+    }
+  },
+  "story": {
+    "label": "How Zeno works",
+    "title": "Follow three picked photos",
+    "yours": "These are the photos you just hearted.",
+    "pause": "Pause animation",
+    "play": "Play animation",
+    "step": "Step {number}: {title}",
+    "scenes": {
+      "chaos": {
+        "title": "Hunting photos in chat",
+        "body": "Clients describe each shot and you guess which one. This is where the hours go."
+      },
+      "link": {
+        "title": "Send one link",
+        "body": "Paste a Drive folder link. Zeno builds the album and drafts the message for you to send."
+      },
+      "hearts": {
+        "title": "Clients heart and note",
+        "body": "They open the link and pick on their phone. No account, no app."
+      },
+      "list": {
+        "title": "You get a clear list",
+        "body": "Exact filenames with the edits each client wants. Finalize and start working."
+      },
+      "raw": {
+        "title": "Copy the right RAW files",
+        "body": "Zeno finds the files on your computer and copies them to a new folder. Needs Chrome or Edge on a computer."
+      }
+    },
+    "filterLink": "Just need to filter files? Open the file filter",
+    "chat": {
+      "first": "I want the one where the bride is laughing",
+      "second": "And the one with flowers, near the end",
+      "reply": "Sorry, which one near the end?"
+    },
+    "invite": {
+      "title": "Minh Anh’s wedding album",
+      "body": "Open the link, heart the ones you love and add a note if something needs a touch-up.",
+      "open": "Open album"
+    },
+    "listTitle": "{count} photo to edit | {count} photos to edit",
+    "folder": "“To edit” folder"
+  },
+  "start": {
+    "title": "Start the way that suits you",
+    "quick": {
+      "title": "Quick album",
+      "body": "For a single shoot you need to send now.",
+      "account": "No account needed",
+      "expiry": "Albums last 15 or 30 days",
+      "manage": "Managed with a private link of your own",
+      "cta": "Create album"
+    },
+    "studio": {
+      "title": "Studio workspace",
+      "body": "For teams running many albums at once.",
+      "albums": "Every album in one place, with what needs finalizing",
+      "members": "Invite your team",
+      "history": "Look back at past finalized picks",
+      "cta": "Studio sign in"
+    }
+  },
+  "faq": {
+    "title": "Frequently asked questions",
+    "account": {
+      "q": "Do clients need an account?",
+      "a": "No. They open the album link you send to view, pick and annotate photos."
+    },
+    "storage": {
+      "q": "Where are the photos stored?",
+      "a": "Your originals stay in your Google Drive folder. Zeno Studio only reads photos from a folder you shared by link."
+    },
+    "change": {
+      "q": "What if a client changes their mind?",
+      "a": "They can change picks and notes until you finalize the set."
+    },
+    "upload": {
+      "q": "Does file filtering upload my photos?",
+      "a": "No. It runs in your browser, only copies files to the destination folder and never deletes the source files."
+    }
+  },
+  "closing": {
+    "title": "Send your first album today",
+    "body": "All you need is a Google Drive folder with sharing turned on.",
+    "cta": "Create album"
+  }
 }

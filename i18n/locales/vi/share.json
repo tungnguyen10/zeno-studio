@@ -1,0 +1,24 @@
+{
+  "composer": {
+    "label": "Lời nhắn gửi khách",
+    "language": "Ngôn ngữ lời nhắn",
+    "share": "Gửi cho khách",
+    "copyLink": "Chỉ sao chép link",
+    "qr": "Mã QR",
+    "qrAlt": "Mã QR mở album cho khách",
+    "qrBusy": "Đang tạo mã QR…",
+    "qrError": "Không tạo được mã QR."
+  },
+  "feedback": {
+    "adminCopied": "Đã sao chép link quản trị. Hãy dán vào nơi bạn giữ riêng.",
+    "customerCopied": "Đã sao chép link khách.",
+    "messageCopied": "Đã sao chép lời nhắn kèm link.",
+    "linkBlocked": "Không sao chép được. Link đã được chọn sẵn, hãy sao chép thủ công.",
+    "messageBlocked": "Không sao chép được. Lời nhắn đã được chọn sẵn, hãy sao chép thủ công.",
+    "messageOnlyCopied": "Đã sao chép lời nhắn."
+  },
+  "link": {
+    "label": "Link khách hàng",
+    "copyAgain": "Sao chép lại link"
+  }
+}

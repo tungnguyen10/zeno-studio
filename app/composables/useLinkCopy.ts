@@ -1,37 +1,55 @@
-import { nextTick, reactive } from 'vue'
+import { computed, nextTick, reactive, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-export type CopiedLink = 'admin' | 'customer'
+export type CopiedKind = 'admin' | 'customer' | 'message'
 
-const COPIED: Record<CopiedLink, string> = {
-  admin: 'Đã sao chép link quản trị. Hãy dán vào nơi bạn giữ riêng.',
-  customer: 'Đã sao chép link khách.',
+const COPIED: Record<CopiedKind, string> = {
+  admin: 'share.feedback.adminCopied',
+  customer: 'share.feedback.customerCopied',
+  message: 'share.feedback.messageCopied',
 }
-const BLOCKED = 'Không sao chép được. Link đã được chọn sẵn, hãy sao chép thủ công.'
+const BLOCKED: Record<CopiedKind, string> = {
+  admin: 'share.feedback.linkBlocked',
+  customer: 'share.feedback.linkBlocked',
+  message: 'share.feedback.messageBlocked',
+}
 
-/** Copy feedback kept per link, so the management and customer links never report for each other. */
+/** Copy feedback kept per thing copied, so the management and customer links never report for each other. */
 export function useLinkCopy() {
-  const feedback = reactive({
-    admin: { message: '', manual: false },
-    customer: { message: '', manual: false },
+  const { t } = useI18n()
+  // Only one thing on the page can be selected, so every caller shares who holds the selection.
+  const selection = useState<string>('link-copy-selection', () => '')
+  const id = useId()
+  const state = reactive<Record<CopiedKind, 'copied' | 'blocked' | null>>({ admin: null, customer: null, message: null })
+
+  // Kept as a state, not a sentence, so a message on screen follows a language change.
+  const feedbackFor = (kind: CopiedKind) => reactive({
+    message: computed(() => state[kind] ? t(state[kind] === 'copied' ? COPIED[kind] : BLOCKED[kind]) : ''),
+    manual: computed(() => state[kind] === 'blocked'),
+  })
+  const feedback = { admin: feedbackFor('admin'), customer: feedbackFor('customer'), message: feedbackFor('message') }
+
+  watch(selection, holder => {
+    for (const kind of Object.keys(state) as CopiedKind[]) {
+      if (state[kind] === 'blocked' && holder !== `${id}:${kind}`) state[kind] = null
+    }
   })
 
-  function reset(kind: CopiedLink) {
-    Object.assign(feedback[kind], { message: '', manual: false })
+  function reset(kind: CopiedKind) {
+    state[kind] = null
   }
 
-  async function copy(link: string, kind: CopiedLink) {
-    // Clearing first lets a repeated result be announced, and the link be selected, again.
+  async function copy(text: string, kind: CopiedKind) {
+    // Clearing first lets a repeated result be announced, and the text be selected, again.
     reset(kind)
     try {
-      await navigator.clipboard.writeText(link)
-      feedback[kind].message = COPIED[kind]
+      await navigator.clipboard.writeText(text)
+      state[kind] = 'copied'
       return true
     } catch {
       await nextTick()
-      // Only one link can be selected, so the other must stop claiming that it is.
-      const other = kind === 'admin' ? 'customer' : 'admin'
-      if (feedback[other].manual) reset(other)
-      Object.assign(feedback[kind], { message: BLOCKED, manual: true })
+      selection.value = `${id}:${kind}`
+      state[kind] = 'blocked'
       return false
     }
   }

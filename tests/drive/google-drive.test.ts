@@ -8,6 +8,33 @@ describe('Google Drive folder input', () => {
     })
     expect(() => parseGoogleDriveFolderLink('https://example.com/drive/folders/abc')).toThrow('Google Drive')
   })
+
+  it.each([
+    'https://drive.google.com/drive/folders/abc_123',
+    'https://drive.google.com/drive/u/0/folders/abc_123',
+    'https://drive.google.com/drive/u/12/folders/abc_123?usp=sharing',
+    'https://drive.google.com/drive/u/0/folders?id=abc_123',
+  ])('accepts %s', (link) => {
+    expect(parseGoogleDriveFolderLink(link)).toEqual({ folderId: 'abc_123' })
+  })
+
+  it('keeps the resource key of an account-numbered link', () => {
+    expect(parseGoogleDriveFolderLink('https://drive.google.com/drive/u/2/folders/abc_123?resourcekey=0-secret'))
+      .toEqual({ folderId: 'abc_123', resourceKey: '0-secret' })
+  })
+
+  it.each([
+    'drive.google.com/drive/folders/abc_123',
+    'http://drive.google.com/drive/u/1/folders/abc_123',
+    'https://drive.google.com.example.com/drive/u/1/folders/abc_123',
+    'https://docs.google.com/drive/u/1/folders/abc_123',
+    'https://drive.google.com/drive/u/me/folders/abc_123',
+    'https://drive.google.com/drive/u/1/folders/ab',
+    'https://drive.google.com/file/d/abc_123/view',
+    'https://drive.google.com/x/drive/u/1/folders/abc_123',
+  ])('rejects %s', (link) => {
+    expect(() => parseGoogleDriveFolderLink(link)).toThrow('Google Drive')
+  })
 })
 
 describe('Google Drive adapter', () => {

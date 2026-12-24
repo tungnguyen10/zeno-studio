@@ -1,3 +1,56 @@
 {
-  "title": "Quick album"
+  "title": "Create an album",
+  "description": "No account needed. Paste a Google Drive folder shared with “Anyone with the link” — your originals stay in your Drive.",
+  "studioLink": "Go to studio",
+  "form": {
+    "name": "Album name",
+    "folderUrl": "Google Drive folder link",
+    "maxCount": "Most photos to pick",
+    "unlimited": "No limit",
+    "duration": "Album duration",
+    "days": "{count} days",
+    "submit": "Create and publish album",
+    "busy": "Checking Drive and creating the album…",
+    "retry": "Try again"
+  },
+  "driveError": {
+    "ifNotEmpty": "Photos must be directly in the folder, not in subfolders. If they are, check how it’s shared:",
+    "open": "Open the folder in Google Drive and choose Share.",
+    "access": "Under General access, choose “Anyone with the link”.",
+    "retry": "Come back and try again."
+  },
+  "guide": {
+    "title": "How to share a Drive folder",
+    "open": "In Google Drive, right-click the photo folder → Share → Share.",
+    "access": "Under “General access”, change “Restricted” to “Anyone with the link”, with the “Viewer” role.",
+    "copy": "Click “Copy link”, then paste it into the Google Drive folder link field below.",
+    "linkShape": "A correct link looks like {example}",
+    "directPhotos": "Put photos directly in the folder — photos in subfolders are not included.",
+    "originals": "Originals stay in your Drive; clients can view them but not edit or delete them.",
+    "expiry": "When the album expires, the client link is locked."
+  },
+  "afterCreate": "After creating, you get 2 links: a private admin link and a link for your client. Save the admin link first — if it’s lost, it can’t be recovered.",
+  "result": {
+    "label": "New album links",
+    "ready": "{title} is ready",
+    "summary": "{count} photo, open until {date} | {count} photos, open until {date}",
+    "adminHeading": "Keep this link for yourself",
+    "adminHint": "Until you add this album to an account, this link is the only sure way back. If you lose it, nobody can recover it, not even us.",
+    "adminLabel": "Private admin link",
+    "adminCopy": "Copy private link",
+    "customerHeading": "Send this to your client",
+    "manage": "Open album"
+  },
+  "admin": {
+    "pageTitle": "Manage album — Zeno Studio",
+    "title": "Your album",
+    "description": "Manage the album with your private link.",
+    "checking": "Checking the admin link",
+    "hint": "The admin link lets you see results and manage the album. Keep it private.",
+    "newLink": "Create a new client link",
+    "claim": "Add album to my account",
+    "issued": "New client link created. Earlier client links still work.",
+    "saveHeading": "Save the admin link",
+    "saveHint": "If you lose this link, it can’t be recovered. Once you add the album to an account, you manage it from that account and the old private link stops working."
+  }
 }
