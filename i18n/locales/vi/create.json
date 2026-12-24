@@ -1,3 +1,56 @@
 {
-  "title": "Tạo album nhanh"
+  "title": "Tạo album nhanh",
+  "description": "Không cần đăng nhập. Dán folder Google Drive đã bật “Bất kỳ ai có đường liên kết” — ảnh gốc vẫn nằm trong Drive của bạn.",
+  "studioLink": "Vào studio",
+  "form": {
+    "name": "Tên album",
+    "folderUrl": "Link folder Drive",
+    "maxCount": "Tối đa ảnh chọn",
+    "unlimited": "Không giới hạn",
+    "duration": "Hạn album",
+    "days": "{count} ngày",
+    "submit": "Tạo và xuất bản album",
+    "busy": "Đang kiểm tra Drive và tạo album…",
+    "retry": "Thử lại"
+  },
+  "driveError": {
+    "ifNotEmpty": "Ảnh phải nằm trực tiếp trong folder, không ở folder con. Nếu đã đúng, hãy kiểm tra quyền chia sẻ:",
+    "open": "Mở folder trong Google Drive rồi chọn Chia sẻ.",
+    "access": "Ở mục “Quyền truy cập chung”, chọn “Bất kỳ ai có đường liên kết”.",
+    "retry": "Quay lại đây và thử lại."
+  },
+  "guide": {
+    "title": "Hướng dẫn chia sẻ folder Drive",
+    "open": "Mở Google Drive, chuột phải vào folder ảnh → Chia sẻ → Chia sẻ.",
+    "access": "Ở mục “Quyền truy cập chung”, đổi “Bị hạn chế” thành “Bất kỳ ai có đường liên kết”, vai trò “Người xem”.",
+    "copy": "Bấm “Sao chép đường liên kết” rồi dán vào ô Link folder Drive bên dưới.",
+    "linkShape": "Link đúng có dạng {example}",
+    "directPhotos": "Đặt ảnh trực tiếp trong folder — ảnh trong folder con sẽ không được lấy.",
+    "originals": "Ảnh gốc vẫn nằm trong Drive của bạn; khách chỉ xem, không sửa hay xóa được.",
+    "expiry": "Hết hạn album, link khách sẽ bị khóa."
+  },
+  "afterCreate": "Tạo xong bạn nhận 2 link: link quản trị bí mật và link gửi khách. Hãy lưu link quản trị trước, vì mất là không lấy lại được.",
+  "result": {
+    "label": "Link album vừa tạo",
+    "ready": "{title} đã sẵn sàng",
+    "summary": "{count} ảnh, mở đến {date}",
+    "adminHeading": "Giữ link này cho riêng bạn",
+    "adminHint": "Cho đến khi bạn nhận album vào tài khoản, link này là cách chắc chắn duy nhất để quay lại. Nếu mất link, không ai lấy lại được, kể cả chúng tôi.",
+    "adminLabel": "Link quản trị",
+    "adminCopy": "Sao chép link quản trị",
+    "customerHeading": "Gửi cho khách",
+    "manage": "Mở album"
+  },
+  "admin": {
+    "pageTitle": "Quản trị album — Zeno Studio",
+    "title": "Album của bạn",
+    "description": "Quản trị album bằng link bí mật.",
+    "checking": "Đang kiểm tra link quản trị",
+    "hint": "Link quản trị cho phép xem kết quả và quản lý album. Hãy giữ link này riêng tư.",
+    "newLink": "Cấp link khách mới",
+    "claim": "Nhận album vào tài khoản",
+    "issued": "Đã cấp link khách mới. Các link khách trước đó vẫn còn hiệu lực.",
+    "saveHeading": "Lưu link quản trị",
+    "saveHint": "Link này không lấy lại được nếu mất. Sau khi nhận album vào tài khoản, bạn quản lý album trong tài khoản và link quản trị cũ sẽ ngừng hoạt động."
+  }
 }

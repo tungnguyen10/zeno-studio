@@ -65,21 +65,6 @@ const albumPages = [
 // Vietnamese that files owned by other PRs still hard-code. Take an entry out when its file is translated:
 // anything not listed here fails the test.
 const UNTRANSLATED: Record<string, string[]> = {
-  'app/components/album/DriveShareGuide.vue': [
-    'Hướng dẫn chia sẻ folder Drive',
-    'Mở Google Drive, chuột phải vào folder ảnh → Chia sẻ → Chia sẻ.',
-    'Ở mục “Quyền truy cập chung”, đổi “Bị hạn chế” thành “Bất kỳ ai có đường liên kết”, vai trò “Người xem”.',
-    'Bấm “Sao chép đường liên kết” rồi dán vào ô Link folder Drive bên dưới.',
-    'Link đúng có dạng',
-    'Đặt ảnh trực tiếp trong folder — ảnh trong folder con sẽ không được lấy.',
-    'Ảnh gốc vẫn nằm trong Drive của bạn; khách chỉ xem, không sửa hay xóa được.',
-    'Hết hạn album, link khách sẽ bị khóa.',
-  ],
-  'app/lib/gallery-layout.ts': ['Hàng đều', 'Lưới', 'So le', 'Danh sách'],
-  'app/components/album/GalleryLayoutSwitch.vue': ['Kiểu hiển thị'],
-  'app/components/album/PhotoTile.vue': ['Không tải được ảnh 1.jpg', 'Không tải được ảnh'],
-  // Search data of /studio, which the page title announces.
-  'shared/site.ts': ['Không gian studio — Zeno Studio'],
   // A language names itself.
   'shared/i18n/locale.ts': ['Tiếng Việt'],
 }

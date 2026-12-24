@@ -6,6 +6,7 @@ const groups = {
   errors: (locale: Locale) => import(`./locales/${locale}/errors.json`),
   home: (locale: Locale) => import(`./locales/${locale}/home.json`),
   create: (locale: Locale) => import(`./locales/${locale}/create.json`),
+  share: (locale: Locale) => import(`./locales/${locale}/share.json`),
   gallery: (locale: Locale) => import(`./locales/${locale}/gallery.json`),
   studio: (locale: Locale) => import(`./locales/${locale}/studio.json`),
   auth: (locale: Locale) => import(`./locales/${locale}/auth.json`),

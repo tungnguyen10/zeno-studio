@@ -1,7 +1,7 @@
 import { computed, ref, shallowRef, triggerRef } from 'vue'
 import type { Failure } from '../lib/error-code'
 
-export type PhotoFilter = 'all' | 'selected' | 'previous' | 'noted'
+export type PhotoFilter = 'all' | 'selected' | 'previous' | 'noted' | 'final'
 export interface PhotoPageResponse<T> { items: T[]; nextCursor: string | null; total: number; selectedCount: number }
 export type PhotoPageFetcher<T> = (params: { cursor?: string; filter: PhotoFilter; limit: number }) => Promise<PhotoPageResponse<T>>
 

@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test'
 import { PUBLIC_PAGES } from '../../shared/site'
 
+// Vietnamese alone is what production runs: these are the values search engines already hold.
+const SEARCH_DATA = {
+  '/': ['Zeno Studio — Tạo album, chọn ảnh và lọc file', 'Zeno Studio giúp studio tạo album từ Google Drive, để khách chọn ảnh và ghi chú trên điện thoại, rồi xuất danh sách và lọc file RAW/JPEG trên máy.'],
+  '/create': ['Tạo album nhanh — Zeno Studio', 'Tạo album chọn ảnh từ folder Google Drive trong vài phút, không cần đăng nhập. Nhận link gửi khách và link quản trị riêng.'],
+  '/studio': ['Không gian studio — Zeno Studio', 'Quản lý album, thành viên, lựa chọn của khách và các phiên bản đã chốt ở cùng một nơi.'],
+  '/tools/file-filter': ['Lọc file ảnh RAW/JPEG trên máy — Zeno Studio', 'Dán danh sách tên ảnh khách đã chọn, tìm file RAW/JPEG trong thư mục trên máy và copy sang thư mục đích ngay trong trình duyệt.'],
+} as const
+
 function tag(html: string, name: string, value: string): string | undefined {
   return html.match(/<(?:meta|link)\b[^>]*>/g)?.find(item => item.includes(`${name}="${value}"`))
 }
@@ -39,7 +47,12 @@ test('sitemap lists exactly the public pages', async ({ request, baseURL }) => {
 test('llms.txt summarises the product', async ({ request }) => {
   const response = await request.get('/llms.txt')
   expect(response.ok()).toBe(true)
-  expect(await response.text()).toMatch(/^# Zeno Studio/)
+  const body = await response.text()
+  expect(body).toMatch(/^# Zeno Studio\n\n> Tạo album, chọn ảnh và lọc file cho studio ảnh\. Zeno Studio giúp/)
+  for (const [title, description] of Object.values(SEARCH_DATA)) expect(body).toContain(`${title}](`), expect(body).toContain(description)
+  for (const text of ['Giao diện tiếng Việt', '1. Bắt đầu từ Google Drive: Dùng thư mục ảnh đã bật chia sẻ bằng liên kết.', '### Khách đổi ý thì sao?', '- Địa chỉ: 38A Phan Tây Hồ']) {
+    expect(body).toContain(text)
+  }
 })
 
 test('home page exposes canonical, social and structured data', async ({ page }) => {
@@ -50,22 +63,36 @@ test('home page exposes canonical, social and structured data', async ({ page })
   const jsonLd = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent() ?? '{}')
   const types = jsonLd['@graph'].map((node: { '@type': string }) => node['@type'])
   expect(types).toEqual(expect.arrayContaining(['Organization', 'WebSite', 'WebApplication', 'FAQPage']))
+  const node = (type: string) => jsonLd['@graph'].find((item: { '@type': string }) => item['@type'] === type)
+  expect(node('WebSite').inLanguage).toBe('vi-VN')
+  expect(node('WebApplication')).toMatchObject({ inLanguage: 'vi-VN', description: SEARCH_DATA['/'][1] })
+  expect(node('WebApplication').featureList).toEqual([
+    'Bắt đầu từ Google Drive: Dùng thư mục ảnh đã bật chia sẻ bằng liên kết.',
+    'Chọn ngay trên điện thoại: Mở link, chạm tim và xem lại những ảnh yêu thích.',
+    'Rõ bộ ảnh cần xử lý: Studio kiểm tra và chốt danh sách lựa chọn.',
+    'Lọc RAW/JPEG trên máy: Đối chiếu tên file từ danh sách đã chốt.',
+  ])
+  const questions = ['Khách có cần tạo tài khoản không?', 'Ảnh được lưu ở đâu?', 'Khách đổi ý thì sao?', 'Lọc file có tải ảnh lên máy chủ không?']
+  expect(node('FAQPage').mainEntity.map((item: { name: string }) => item.name)).toEqual(questions)
+  await expect(page.locator('#faq summary')).toHaveCount(4)
+  await expect(page.locator('#faq summary')).toContainText(questions)
 })
 
 for (const publicRoute of PUBLIC_PAGES) {
   test(`SSR SEO metadata for ${publicRoute.path}`, async ({ request, page, baseURL }) => {
     const origin = new URL(baseURL!).origin
     const url = `${origin}${publicRoute.path}`
+    const [title, description] = SEARCH_DATA[publicRoute.path as keyof typeof SEARCH_DATA]
     const html = await (await request.get(publicRoute.path)).text()
     const image = `${origin}/images/og/zeno-studio.png`
     await page.goto(publicRoute.path)
-    await expect(page).toHaveTitle(publicRoute.title)
+    await expect(page).toHaveTitle(title)
     expect(html.match(/<link\b[^>]*rel="canonical"[^>]*>/g)).toHaveLength(1)
     expect(attr(tag(html, 'rel', 'canonical'), 'href')).toBe(url)
     expect(attr(tag(html, 'property', 'og:url'), 'content')).toBe(url)
-    expect(attr(tag(html, 'name', 'description'), 'content')).toBe(publicRoute.description)
-    expect(attr(tag(html, 'property', 'og:title'), 'content')).toBe(publicRoute.title)
-    expect(attr(tag(html, 'property', 'og:description'), 'content')).toBe(publicRoute.description)
+    expect(attr(tag(html, 'name', 'description'), 'content')).toBe(description)
+    expect(attr(tag(html, 'property', 'og:title'), 'content')).toBe(title)
+    expect(attr(tag(html, 'property', 'og:description'), 'content')).toBe(description)
     expect(attr(tag(html, 'property', 'og:image'), 'content')).toBe(image)
     expect(attr(tag(html, 'name', 'twitter:image'), 'content')).toBe(image)
     expect(attr(tag(html, 'property', 'og:image:type'), 'content')).toBe('image/png')

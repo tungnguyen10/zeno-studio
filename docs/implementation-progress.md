@@ -21,7 +21,7 @@ Gate mới nhất cho thay đổi analytics ngày 28/10: `npm run typecheck`, `n
 | T11–T13 | Một phần | API key Drive hợp lệ; folder công khai hiện trả 326 ảnh, ảnh gốc và thumbnail mẫu tải được. Chưa kiểm ảnh có resource key. |
 | T14 | Một phần | Adapter Drive API chính thức; gallery ưu tiên thumbnail Drive trực tiếp đúng cỡ, guest/Studio có proxy dự phòng và Focus thử ảnh gốc khi cần. Đã tải ảnh Drive thật trong Chromium; giới hạn album nâng lên 10.000 ảnh; gallery khách/studio/kết quả phân trang cursor + virtualization (E2E giả lập 10.000 ảnh), 4 layout (hàng đều, lưới, so le, danh sách). Chưa đo toàn gallery với album Drive thật hoặc folder 1.000–10.000 ảnh. |
 | T15–T16 | Chờ quyết định | Chỉ làm OAuth nếu T11–T13 cho thấy cần thiết. |
-| T17–T19 | Một phần | Tạo album 307 ảnh, catalog, publish, cấp lại link khách từ danh sách và ảnh khách đã qua HTTP smoke trên Preview. Gate Drive mở ở local/Preview, Production vẫn khóa. Chưa có mật khẩu album và chia sẻ hệ thống/Zalo. |
+| T17–T19 | Một phần | Tạo album 307 ảnh, catalog, publish, cấp lại link khách từ danh sách và ảnh khách đã qua HTTP smoke trên Preview. Gate Drive mở ở local/Preview, Production vẫn khóa. Màn hình Tạo nhanh và trang quản trị khách đã có chia sẻ qua hệ thống và mã QR (xem mục Tạo và chia sẻ); Studio chưa có chia sẻ hệ thống. Chưa có mật khẩu album. |
 | T20–T22 | Một phần | Danh sách album có tìm/lọc/sắp xếp, bảng desktop/thẻ mobile, sửa tên và cài đặt nháp, lưu trữ/khôi phục, xóa nháp. Đã kiểm local bằng PGlite và Chromium; migration 020 đã áp trên Neon dev. Settings nâng cao và nhắc hạn còn thiếu. |
 | T23–T30 | Một phần | Link khách tự vào album (không nhập tên; mọi thiết bị dùng chung một danh sách chọn), catalog phân trang, bốn layout, Focus với swipe, chọn ảnh có giới hạn/version và polling 4 giây; thiếu password, zoom, filter/sort phong phú và bulk. |
 | T31–T32 | Dev Neon | Ghi chú chung cho mỗi ảnh, lịch sử phiên bản, conflict; UI focus panel cơ bản. Bản nháp ghi chú chỉ giữ trong bộ nhớ, được lưu khi đóng ảnh, ẩn hoặc rời trang; nút Back đóng ảnh thay vì rời album. Mới kiểm thử cục bộ bằng Playwright với API giả lập, chưa kiểm tra trên thiết bị thật. |
@@ -82,3 +82,12 @@ Kiểm chứng tại máy ngày 24/12: `npm ci`, `npm run typecheck`, `npm run b
 
 Trên branch `feat/v2-studio-screens`, chưa deploy. Danh sách album theo việc cần làm, trang album mới, đăng nhập, đặt lại mật khẩu, lời mời, thành viên, thống kê studio và toàn nền tảng, email xác minh và đặt lại mật khẩu (tiêu đề, HTML và bản chữ) đã có en/vi/ja. Cột ghi chú trong thống kê studio đếm mọi ghi chú của album. `page_title` gửi GA4 giữ nguyên tiếng Việt. Test không gửi email thật; chưa kiểm tra email trên SMTP và hộp thư thật.
 
+## Tạo và chia sẻ (V2, PR 3) — 24/12/2026
+
+Theo [plan](./superpowers/plans/2026-12-24-create-and-share.md), Task 2–3, trên branch `feat/v2-create-share`, chưa deploy.
+
+- **Đã chạy được:** Tạo nhanh đã dịch en/vi/ja và giải thích lỗi Drive ngay dưới ô link. Màn hình tạo xong đặt link quản trị bí mật trước, rồi lời nhắn gửi khách: chọn ngôn ngữ lời nhắn riêng với ngôn ngữ trang, sửa được, gửi bằng bảng chia sẻ của hệ thống (không có thì sao chép), chỉ sao chép link, mã QR vẽ ngay trong trình duyệt. Trang quản trị khách dùng cùng phần này và đã dịch phần phía trên workspace.
+- **Khác khung thiết kế:** chưa có dải ảnh của album trên màn hình tạo xong (API tạo album không trả ảnh).
+- **Chưa làm:** dùng `ShareMessage` ở Studio (PR 5). Bảng chia sẻ hệ thống chưa thử trên thiết bị thật; tiếng Nhật chưa có người duyệt.
+
+Kiểm chứng tại máy ngày 24/12: `npm run typecheck`, `npm run build` đạt; Vitest 74 file/493 test; E2E Chromium 241 đạt, 51 bỏ qua; `test:e2e:i18n` Chromium và WebKit 186/186; `test:e2e:analytics` 51 đạt, 1 bỏ qua; `album-link` và `guest-album` trên WebKit 38/38. Chưa chạy `mobile-chrome`, phần E2E còn lại trên WebKit và các bài live Neon/Drive.

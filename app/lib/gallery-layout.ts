@@ -1,10 +1,13 @@
+// The home demo still reads Vietnamese labels; the switch itself translates by `value`.
+import { layout as names } from '../../i18n/locales/vi/gallery.json'
+
 export type GalleryLayout = 'justified' | 'grid' | 'masonry' | 'list'
 
 export const GALLERY_LAYOUTS: { value: GalleryLayout; label: string }[] = [
-  { value: 'justified', label: 'Hàng đều' },
-  { value: 'grid', label: 'Lưới' },
-  { value: 'masonry', label: 'So le' },
-  { value: 'list', label: 'Danh sách' },
+  { value: 'justified', label: names.justified },
+  { value: 'grid', label: names.grid },
+  { value: 'masonry', label: names.masonry },
+  { value: 'list', label: names.list },
 ]
 
 export interface Dimensions { width: number | null; height: number | null }
@@ -26,6 +29,12 @@ export function isGalleryLayout(value: unknown): value is GalleryLayout {
 
 export function gridColumns(containerWidth: number, minCellWidth: number, gap: number, minColumns = 2): number {
   return Math.max(minColumns, Math.floor((containerWidth + gap) / (minCellWidth + gap)))
+}
+
+/** A stored choice wins; otherwise a phone shows whole photos in two columns and a wider screen fills rows. */
+export function initialGalleryLayout(stored: unknown, screenWidth: number): GalleryLayout {
+  if (isGalleryLayout(stored)) return stored
+  return screenWidth < 640 ? 'masonry' : 'justified'
 }
 
 // Uniform cells; `extraHeight` reserves the caption under each image.

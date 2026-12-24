@@ -1,0 +1,20 @@
+{
+  "en": {
+    "invite": "“{title}” is ready. Open the link in Safari or Chrome (in a chat app: tap ⋯ → Open in browser), tap the heart on the photos you like and add notes for retouching:\n\n{link}",
+    "inviteUntitled": "Your photos are ready. Open the link in Safari or Chrome (in a chat app: tap ⋯ → Open in browser), tap the heart on the photos you like and add notes for retouching:\n\n{link}",
+    "reminder": "A friendly reminder to choose your photos in “{title}”. Open the link in Safari or Chrome (in a chat app: tap ⋯ → Open in browser):\n\n{link}",
+    "reminderUntitled": "Your photos are still waiting for your choices. Open the link in Safari or Chrome (in a chat app: tap ⋯ → Open in browser):\n\n{link}"
+  },
+  "vi": {
+    "invite": "Album \"{title}\" đã sẵn sàng. Mở link bằng Safari/Chrome (trong Zalo/Messenger: bấm ⋯ → Mở bằng trình duyệt) để chọn ảnh:\n\n{link}",
+    "inviteUntitled": "Album ảnh của bạn đã sẵn sàng. Mở link bằng Safari/Chrome (trong Zalo/Messenger: bấm ⋯ → Mở bằng trình duyệt) để chọn ảnh:\n\n{link}",
+    "reminder": "Nhắc bạn chọn ảnh cho album \"{title}\". Mở link bằng Safari/Chrome (trong Zalo/Messenger: bấm ⋯ → Mở bằng trình duyệt):\n\n{link}",
+    "reminderUntitled": "Album ảnh của bạn đang chờ bạn chọn. Mở link bằng Safari/Chrome (trong Zalo/Messenger: bấm ⋯ → Mở bằng trình duyệt):\n\n{link}"
+  },
+  "ja": {
+    "invite": "「{title}」の写真の準備ができました。SafariまたはChromeでリンクを開き（LINEの場合はメニューから「ブラウザで開く」を選んでください）、気に入った写真のハートを押して、レタッチのご希望はメモに残してください。\n\n{link}",
+    "inviteUntitled": "お写真の準備ができました。SafariまたはChromeでリンクを開き（LINEの場合はメニューから「ブラウザで開く」を選んでください）、気に入った写真のハートを押して、レタッチのご希望はメモに残してください。\n\n{link}",
+    "reminder": "「{title}」の写真選びをお忘れではありませんか。SafariまたはChromeでリンクを開いてお選びください（LINEの場合はメニューから「ブラウザで開く」を選んでください）。\n\n{link}",
+    "reminderUntitled": "お写真の選択をお待ちしています。SafariまたはChromeでリンクを開いてお選びください（LINEの場合はメニューから「ブラウザで開く」を選んでください）。\n\n{link}"
+  }
+}

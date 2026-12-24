@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { aspectRatio, gridColumns, gridRows, justifiedRows, listRows, masonryItemHeight } from '../../app/lib/gallery-layout'
+import { aspectRatio, gridColumns, gridRows, initialGalleryLayout, justifiedRows, listRows, masonryItemHeight } from '../../app/lib/gallery-layout'
 
 describe('gallery layout', () => {
+  it('starts a phone on the natural-ratio wall and a wider screen on justified rows', () => {
+    expect(initialGalleryLayout(null, 390)).toBe('masonry')
+    expect(initialGalleryLayout(null, 639)).toBe('masonry')
+    expect(initialGalleryLayout(null, 640)).toBe('justified')
+    expect(initialGalleryLayout('grid', 390)).toBe('grid')
+    expect(initialGalleryLayout('masonry', 1440)).toBe('masonry')
+    expect(initialGalleryLayout('mosaic', 1440)).toBe('justified')
+  })
+
   it('clamps ratios and falls back for unknown dimensions', () => {
     expect(aspectRatio({ width: null, height: null })).toBe(0.8)
     expect(aspectRatio({ width: 10000, height: 10 })).toBe(4)

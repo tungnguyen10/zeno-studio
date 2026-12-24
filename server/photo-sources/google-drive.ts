@@ -29,7 +29,7 @@ export function parseGoogleDriveFolderLink(input: string): FolderReference {
   let url: URL
   try { url = new URL(input) } catch { throw new InvalidDriveFolderLinkError('Google Drive folder link không hợp lệ') }
   if (url.protocol !== 'https:' || url.hostname !== 'drive.google.com') throw new InvalidDriveFolderLinkError('Google Drive folder link không hợp lệ')
-  const folderId = url.pathname.match(/^\/drive\/folders\/([A-Za-z0-9_-]+)/)?.[1]
+  const folderId = url.pathname.match(/^\/drive(?:\/u\/\d+)?\/folders\/([A-Za-z0-9_-]+)/)?.[1]
     ?? (url.pathname === '/drive/u/0/folders' ? url.searchParams.get('id') : null)
   if (!folderId || !driveId.test(folderId)) throw new InvalidDriveFolderLinkError('Google Drive folder link không hợp lệ')
   const resourceKey = url.searchParams.get('resourcekey') ?? undefined

@@ -65,6 +65,7 @@ const validEvents = [
   { name: 'album_creation_failed', creation_flow: 'guest', attempt_id, error_code: 'upstream', error_category: 'api' },
   { name: 'album_published', analytics, creation_flow: 'studio', event_id: `album_published:${analytics.albumId}`, photo_count_bucket: '0' },
   { name: 'album_shared', analytics, share_method: 'clipboard', share_content: 'message', share_channel: 'copy_link' },
+  { name: 'album_shared', analytics, share_method: 'native', share_content: 'message', share_channel: 'system_sheet' },
   { name: 'album_opened', analytics, cycle: 1, photo_count_bucket: '0', guest_auth_type: 'token' },
   { name: 'guest_selection_started', analytics, cycle: 1, selection_count: 0 },
   { name: 'photo_selected', analytics, cycle: 1, selected_count: 1 },

@@ -11,11 +11,11 @@ function cached<F>(create: (tag: string, options?: object) => F): (locale: Local
   }
 }
 
-const numbers = cached(tag => new Intl.NumberFormat(tag))
+const numbers = cached((tag, options) => new Intl.NumberFormat(tag, options))
 const dates = cached((tag, options) => new Intl.DateTimeFormat(tag, options))
 
-export function formatNumber(locale: Locale, value: number): string {
-  return numbers(locale).format(value)
+export function formatNumber(locale: Locale, value: number, options?: Intl.NumberFormatOptions): string {
+  return numbers(locale, options).format(value)
 }
 
 export function formatDate(locale: Locale, value: string | Date, options?: Intl.DateTimeFormatOptions): string {
