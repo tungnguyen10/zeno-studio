@@ -87,3 +87,10 @@ Theo [plan](./superpowers/plans/2026-12-24-create-and-share.md), Task 2–3, tr�
 - **Chưa làm:** dùng `ShareMessage` ở Studio (PR 5). Bảng chia sẻ hệ thống chưa thử trên thiết bị thật; tiếng Nhật chưa có người duyệt.
 
 Kiểm chứng tại máy ngày 24/12: `npm run typecheck`, `npm run build` đạt; Vitest 74 file/493 test; E2E Chromium 241 đạt, 51 bỏ qua; `test:e2e:i18n` Chromium và WebKit 186/186; `test:e2e:analytics` 51 đạt, 1 bỏ qua; `album-link` và `guest-album` trên WebKit 38/38. Chưa chạy `mobile-chrome`, phần E2E còn lại trên WebKit và các bài live Neon/Drive.
+
+## Khách chọn ảnh (V2, PR 4) — 25/12/2026
+
+- Lưới ảnh tràn màn hình trên điện thoại, thanh dưới hiện ảnh vừa chọn và tiến độ; khung ghi chú có gợi ý bấm nhanh.
+- Trang "Ảnh đã chọn": xem lại, sửa ghi chú, bỏ ảnh và hoàn tác; khách mở tin nhắn soạn sẵn để báo studio đã chọn xong.
+- Giỏ tải ảnh chỉ bị xóa khi khách mất quyền tải; vé hết hạn hoặc danh sách đổi thì giữ ảnh đã tick và lập lại kế hoạch tải.
+- Chưa thử trên iPhone, Android, Zalo và LINE thật.
