@@ -116,3 +116,29 @@ test('the homepage header follows the design', async ({ page, isMobile }) => { t
   await expect(page.getByRole('banner').getByRole('navigation')).toHaveCount(0)
   await expect(page.getByRole('banner').getByRole('link', { name: 'スタジオへ' })).toBeVisible()
 })
+
+for (const [path, language] of [['/', 'English'], ['/vi', 'Vietnamese'], ['/ja', 'Japanese']] as const) {
+  test(`the ${language} homepage fits from 320 to 1440px`, async ({ page }) => {
+    await open(page, path)
+    await page.evaluate(() => document.fonts.ready)
+    for (const width of [320, 360, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      // Sizes are read at rest, not part way through an entrance.
+      await page.evaluate(() => Promise.allSettled(document.getAnimations().map(animation => animation.finished)))
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `overflow at ${width}px`).toBeLessThanOrEqual(0)
+      const problems = await page.evaluate(() => {
+        const name = (element: Element) => `${element.tagName} ${element.getAttribute('aria-label') ?? element.textContent!.trim().slice(0, 40)}`
+        const shown = (element: Element) => (element as HTMLElement).checkVisibility()
+        const clipped = [...document.querySelectorAll('h1, h2, h3')].filter(shown).filter((element) => {
+          const box = element.getBoundingClientRect()
+          return box.width > 1 && (element.scrollWidth > element.clientWidth + 1 || box.left < 0 || box.right > document.documentElement.clientWidth)
+        }).map(element => `clipped: ${name(element)}`)
+        // Layout height: a heart popping in the demo is drawn smaller for a moment.
+        const small = [...document.querySelectorAll('button')].filter(shown)
+          .filter(element => (element as HTMLElement).offsetHeight < 44).map(element => `small: ${name(element)}`)
+        return [...clipped, ...small]
+      })
+      expect(problems, `at ${width}px`).toEqual([])
+    }
+  })
+}

@@ -15,7 +15,7 @@ test('creates a published guest album and shows separate customer and admin link
     })
   })
   await page.goto('/')
-  await page.getByRole('link', { name: /Tạo album nhanh/ }).first().click()
+  await page.getByRole('link', { name: 'Tạo album', exact: true }).first().click()
   await expect(page.getByRole('button', { name: 'Tạo và xuất bản album' })).toBeEnabled()
   await expect(page.getByText('Tạo xong bạn nhận 2 link: link quản trị bí mật và link gửi khách. Hãy lưu link quản trị trước, vì mất là không lấy lại được.').filter({ visible: true })).toBeVisible()
   await page.getByLabel('Tên album').fill('Album khách')
@@ -409,4 +409,91 @@ test('Enter that confirms composed text does not submit the form', async ({ page
   await title.press('Enter')
   await expect(page.getByRole('region', { name: 'Link album vừa tạo' })).toBeVisible()
   expect(requests).toBe(1)
+})
+
+test.describe('a Drive link pasted on the homepage', () => {
+  const SECRET = 'folderSecret123'
+  const field = (page: Page) => page.getByRole('textbox', { name: 'Link thư mục Google Drive' })
+  const submit = (page: Page) => page.getByRole('button', { name: 'Tạo album', exact: true })
+
+  test('reaches the create form through memory only', async ({ page }) => {
+    const link = `https://drive.google.com/drive/folders/${SECRET}`
+    const seen: string[] = []
+    page.on('request', request => seen.push(`${request.url()} ${JSON.stringify(request.headers())} ${request.postData() ?? ''}`))
+    page.on('framenavigated', frame => seen.push(frame.url()))
+    let body = ''
+    await page.route('**/api/guest/albums', route => {
+      body = route.request().postData()!
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: albumId, status: 'PUBLISHED', photoCount: 1, adminToken, customerToken }) })
+    })
+    await page.goto('/')
+    await expect(submit(page)).toBeEnabled()
+    await field(page).fill(link)
+    await submit(page).click()
+    await expect(page).toHaveURL('http://127.0.0.1:43627/create')
+    await expect(page.getByLabel('Link folder Drive')).toHaveValue(link)
+    const stored = await page.evaluate(() => JSON.stringify([
+      { ...localStorage }, { ...sessionStorage }, document.cookie, history.state, location.href, (window as unknown as { dataLayer?: unknown[] }).dataLayer?.map(entry => Array.from(entry as ArrayLike<unknown>)) ?? null,
+    ]))
+    expect(stored).not.toContain(SECRET)
+    expect(seen.join('\n')).not.toContain(SECRET)
+    await page.getByLabel('Tên album').fill('Album khách')
+    await page.getByRole('button', { name: 'Tạo và xuất bản album' }).click()
+    await expect.poll(() => body).toContain(SECRET)
+  })
+
+  test('is handed over once', async ({ page }) => {
+    await page.goto('/')
+    await expect(submit(page)).toBeEnabled()
+    await field(page).fill(`drive.google.com/drive/u/1/folders/${SECRET}`)
+    await field(page).press('Enter')
+    await expect(page.getByLabel('Link folder Drive')).toHaveValue(`https://drive.google.com/drive/u/1/folders/${SECRET}`)
+    await page.getByRole('banner').getByRole('link', { name: 'Zeno Studio – Trang chủ' }).click()
+    await expect(field(page)).toHaveValue('')
+    await page.getByRole('contentinfo').getByRole('link', { name: 'Tạo album', exact: true }).click()
+    await expect(page.getByLabel('Link folder Drive')).toHaveValue('')
+  })
+
+  test('is explained under the field when it is empty or not a Drive folder', async ({ page }) => {
+    await page.goto('/')
+    await expect(submit(page)).toBeEnabled()
+    const reason = page.getByRole('alert').filter({ hasText: 'Dán link thư mục Google Drive, dạng drive.google.com/drive/folders/…' })
+    for (const value of ['', 'https://example.com/drive/folders/abc123', 'https://drive.google.com/file/d/abc123/view']) {
+      await field(page).fill(value)
+      await submit(page).click()
+      await expect(reason).toBeVisible()
+      await expect(field(page)).toHaveAttribute('aria-invalid', 'true')
+      await expect(field(page)).toHaveAccessibleDescription(/Dán link thư mục/)
+      await expect(field(page)).toBeFocused()
+      expect((await reason.boundingBox())!.y).toBeGreaterThan((await field(page).boundingBox())!.y)
+      await expect(page).toHaveURL('http://127.0.0.1:43627/')
+      await field(page).fill('d')
+      await expect(reason).toHaveCount(0)
+    }
+  })
+
+  test('never reaches the address bar when the page is not interactive yet', async ({ page }) => {
+    let release!: () => void
+    const held = new Promise<void>(resolve => { release = resolve })
+    await page.route('**/*', async (route) => {
+      if (route.request().resourceType() === 'script') await held
+      await route.continue()
+    })
+    const visited: string[] = []
+    page.on('framenavigated', frame => visited.push(frame.url()))
+    await page.goto('/', { waitUntil: 'commit' })
+    const link = `https://drive.google.com/drive/folders/${SECRET}`
+    await field(page).fill(link)
+    await field(page).press('Enter')
+    await submit(page).click({ force: true })
+    // Long enough for a native submit to have navigated.
+    await page.waitForTimeout(500)
+    expect(visited).toEqual(['http://127.0.0.1:43627/'])
+    release()
+    await expect(submit(page)).toBeEnabled()
+    // What was typed while waiting is kept.
+    await expect(field(page)).toHaveValue(link)
+    await submit(page).click()
+    await expect(page.getByLabel('Link folder Drive')).toHaveValue(link)
+  })
 })

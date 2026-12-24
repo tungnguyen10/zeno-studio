@@ -1,11 +1,5 @@
 [
-  "app/components/home/DemoPhoneScreen.vue",
-  "app/components/home/SelectionDemo.vue",
   "app/lib/analytics-model.ts",
-  "app/lib/homepage-demo/photos.ts",
-  "app/lib/homepage-demo/stored-zip.ts",
-  "app/lib/homepage-demo/storyboard.ts",
-  "app/pages/index.vue",
   "server/albums/access.ts",
   "server/albums/album.ts",
   "server/albums/download-policy.ts",
