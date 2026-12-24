@@ -78,6 +78,10 @@ Kiểm chứng tại máy ngày 24/12: `npm ci`, `npm run typecheck`, `npm run b
 - **Hiệu năng:** benchmark gallery (dev server, mạng giả lập, median 3 lượt) ảnh đầu mobile 867 → 872 ms, desktop 841 → 843 ms; số request và byte ảnh không đổi. JavaScript tải ban đầu (entry và import tĩnh, gzip) tăng từ 89.920 lên 113.861 byte (+23,9 kB), kể cả khi chỉ bật `vi`; riêng file entry 34.023 → 57.154 byte. Số JS đo lại sau các sửa trên; benchmark gallery chưa đo lại.
 - Chưa chạy: `mobile-chrome`, kiểm trên thiết bị thật và các bài live Neon/Drive.
 
+## Màn studio đa ngôn ngữ (V2, PR 5) — 24/12/2026
+
+Trên branch `feat/v2-studio-screens`, chưa deploy. Danh sách album theo việc cần làm, trang album mới, đăng nhập, đặt lại mật khẩu, lời mời, thành viên, thống kê studio và toàn nền tảng, email xác minh và đặt lại mật khẩu (tiêu đề, HTML và bản chữ) đã có en/vi/ja. Cột ghi chú trong thống kê studio đếm mọi ghi chú của album. `page_title` gửi GA4 giữ nguyên tiếng Việt. Test không gửi email thật; chưa kiểm tra email trên SMTP và hộp thư thật.
+
 ## Tạo và chia sẻ (V2, PR 3) — 24/12/2026
 
 Theo [plan](./superpowers/plans/2026-12-24-create-and-share.md), Task 2–3, trên branch `feat/v2-create-share`, chưa deploy.
@@ -94,3 +98,11 @@ Kiểm chứng tại máy ngày 24/12: `npm run typecheck`, `npm run build` đ�
 - Trang "Ảnh đã chọn": xem lại, sửa ghi chú, bỏ ảnh và hoàn tác; khách mở tin nhắn soạn sẵn để báo studio đã chọn xong.
 - Giỏ tải ảnh chỉ bị xóa khi khách mất quyền tải; vé hết hạn hoặc danh sách đổi thì giữ ảnh đã tick và lập lại kế hoạch tải.
 - Chưa thử trên iPhone, Android, Zalo và LINE thật.
+## Bộ lọc file đa ngôn ngữ (V2, PR 6, Task 2) — 24/12/2026
+
+Theo [plan](./superpowers/plans/2026-12-24-results-and-filter.md), Task 2, trên branch `feat/v2-file-filter`, chưa deploy.
+
+- **Đã chạy được:** `/tools/file-filter` và hai trang lọc file của album đã dịch en/vi/ja. Thông báo, cảnh báo quét và xung đột đích đổi theo ngôn ngữ đang chọn mà không mất danh sách tên, kết quả quét hay lựa chọn. Lỗi của trình duyệt hiện thành câu theo ngôn ngữ, không còn chữ gốc của trình duyệt (kể cả trong cột `reason`). Báo cáo giữ nguyên tên file, cột và giá trị `status`; `reason` theo ngôn ngữ lúc dựng báo cáo, báo cáo của lượt copy đã xong không đổi khi đổi ngôn ngữ. Trên `/tools/file-filter`, gợi ý ngôn ngữ nằm dưới header để không che nút Copy.
+- **Chưa làm:** tiếng Nhật chưa có người duyệt; chưa chạy copy trên ổ thật (chỉ filesystem giả lập).
+
+Kiểm chứng tại máy ngày 24/12: `npm run typecheck`, `npm run build` đạt; Vitest 82 file/565 test; E2E Chromium 337 đạt, 51 bỏ qua; `test:e2e:i18n` Chromium và WebKit 270 đạt, 2 bỏ qua; `test:e2e:analytics` 51 đạt, 1 bỏ qua. Chưa chạy `mobile-chrome` và các bài live Neon/Drive.

@@ -63,6 +63,7 @@ for (const { language, browser, create } of languages) {
   test.describe(`errors in ${language}`, () => {
     test.use({ locale: browser })
     const errors = dictionary(language)
+    const account = (JSON.parse(readFileSync(`i18n/locales/${language}/auth.json`, 'utf8')) as { account: Record<string, string> }).account
     const labels = albumLabels(language)
 
     test('quick create names what is wrong with the folder', async ({ page }) => {
@@ -142,7 +143,7 @@ for (const { language, browser, create } of languages) {
       await page.goto('/studio')
       await hydrated(page)
       await page.locator('input[name="email"]').fill('owner@example.com')
-      await page.getByRole('button', { name: 'Gửi lại email xác minh' }).click()
+      await page.getByRole('button', { name: account.resend! }).click()
       await expect(page.getByRole('status').filter({ hasText: errors.auth.tooManyAttempts! })).toBeVisible()
     })
 

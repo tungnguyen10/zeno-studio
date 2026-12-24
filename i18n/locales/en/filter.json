@@ -1,0 +1,238 @@
+{
+  "page": {
+    "title": "Filter files by photo list",
+    "description": "Paste the names of the photos your client picked, find the RAW/JPEG files in a folder on your computer and copy the right ones to a destination folder.",
+    "factsLabel": "Safety guarantees",
+    "facts": {
+      "copyOnly": "Copies only, never deletes source files",
+      "local": "Files never leave your computer",
+      "findRaw": "Finds RAW files from JPG names"
+    },
+    "toStudio": "Go to studio",
+    "albumTitle": "Filter original photos",
+    "albumDocumentTitle": "Filter original photos — Zeno Studio",
+    "back": "Finalized photos",
+    "loading": "Loading the finalized photos…"
+  },
+  "panel": {
+    "versionSummary": "Version {version} · {count} photo · Copies only, originals are not changed | Version {version} · {count} photos · Copies only, originals are not changed",
+    "unsupported": "This browser can't choose and copy folders. Use Chrome or Edge on macOS or Windows to filter photos.",
+    "unsupportedAlbum": "You can still export the list and notes.",
+    "downloadNames": "Download filenames (TXT)",
+    "downloadNotes": "Download notes (CSV)",
+    "downloadReport": "Download report (CSV)",
+    "names": {
+      "title": "Photo list",
+      "description": "Paste the filenames your client picked, from the album, a message or a spreadsheet. A JPG name also finds the RAW file of the same name.",
+      "label": "Filenames to find",
+      "clear": "Clear",
+      "paste": "Paste from clipboard",
+      "count": "{count} name | {count} names",
+      "duplicates": "{count} repeat removed | {count} repeats removed",
+      "separators": "one per line, or split by commas or semicolons",
+      "clipboardEmpty": "The clipboard is empty. Copy the list of names first.",
+      "clipboardDenied": "The browser didn't allow reading the clipboard. Click the box below, then press ⌘V or Ctrl+V."
+    },
+    "guide": {
+      "title": "How to use",
+      "choose": "Click {button} or drag the folder in. Scanning and matching start on their own.",
+      "review": "Check {filter}: missing photos, repeated names, unusual extensions.",
+      "copy": "Press {button} at the bottom of the screen. Photos and notes go into {folder}.",
+      "copyButton": "Copy"
+    },
+    "manifest": {
+      "title": "Finalized list",
+      "unit": "photo | photos",
+      "summary": "Version {version} · {count} photo with notes | Version {version} · {count} photos with notes",
+      "names": "Show filenames"
+    }
+  },
+  "source": {
+    "title": "Choose the originals folder",
+    "descriptionAlbum": "The finalized list is already loaded. Choose the folder with the originals; scanning and matching start on their own.",
+    "description": "Choose the folder with the originals; it is scanned and matched against your list of names.",
+    "choose": "Choose originals folder",
+    "chooseOther": "Choose another folder",
+    "reuse": "Use this folder again:",
+    "readOnlyPick": "Read-only source",
+    "dropZone": "Drop area for the originals folder",
+    "dropNow": "Drop the folder to start scanning",
+    "dropHint": "Or drag the originals folder here",
+    "awaitingNames": "Paste the list of names in step 1 to see the matches.",
+    "current": "Source folder:",
+    "readOnly": "read-only",
+    "rescan": "Scan again",
+    "forget": "Forget this folder",
+    "scanning": "Scanning {count} item… | Scanning {count} items…",
+    "stop": "Stop scanning",
+    "advanced": "Advanced options",
+    "summaryDefault": "JPG list → RAW files",
+    "summaryCustom": "Custom",
+    "fileType": "File type",
+    "types": {
+      "raw": "RAW (any extension)",
+      "jpeg": "JPEG",
+      "all": "RAW + JPEG",
+      "custom": "Custom"
+    },
+    "matchBy": "Match by",
+    "matchStem": "Name without extension (JPG → RAW)",
+    "matchFull": "Full filename",
+    "extensions": "Photo extensions",
+    "sidecar": "Copy .xmp sidecars with matched photos",
+    "preserve": "Keep the source folder structure when copying"
+  },
+  "destination": {
+    "saveTo": "Save to:",
+    "collapse": "Collapse",
+    "change": "Change",
+    "legend": "Choose where to save files",
+    "auto": "Automatic:",
+    "relative": "Subfolder of the source",
+    "picker": "Another folder",
+    "relativeLabel": "Relative path",
+    "choose": "Choose another destination",
+    "readOnly": "The source is read-only: switch to “Another folder” to copy.",
+    "none": "No folder chosen"
+  },
+  "preview": {
+    "title": "Review and copy",
+    "incomplete": "The scan may be incomplete.",
+    "unknownCopied": "{count} file with an unusual extension will be copied as RAW: | {count} files with unusual extensions will be copied as RAW:",
+    "unknownCheck": "Check them if they are not RAW photos.",
+    "unknownSkipped": "skipped because a RAW file exists",
+    "missing": "{count} photo not found; it will be skipped. | {count} photos not found; they will be skipped.",
+    "copyList": "Copy list",
+    "listCopied": "Copied {count} missing name. | Copied {count} missing names.",
+    "listCopyFailed": "Couldn't copy to the clipboard. Download the CSV report instead.",
+    "unresolved": "{count} photo with a repeated name still needs a choice. | {count} photos with repeated names still need a choice.",
+    "ambiguousHelp": "The same name is in several subfolders. Choose a file for each photo below, or prefer one folder for all of them.",
+    "preferFolder": "Preferred folder",
+    "rootFolder": "(top folder)",
+    "folderOption": "{folder} ({count} photo) | {folder} ({count} photos)",
+    "skipRemaining": "Skip all remaining photos",
+    "folderAssigned": "{count} photo assigned from the folder | {count} photos assigned from the folder",
+    "filterLabel": "Filter the matches",
+    "filters": {
+      "review": "To check",
+      "all": "All",
+      "matched": "Matched",
+      "missing": "Missing",
+      "ambiguous": "Ambiguous",
+      "unknown": "Unusual type"
+    },
+    "empty": "Nothing in this list.",
+    "listLabel": "Match results",
+    "unknownBadge": "unusual type",
+    "matchedWith": "matched with",
+    "notFound": "Not found",
+    "sameName": "{count} file with this name | {count} files with this name",
+    "chooseFile": "Choose a file or skip",
+    "skipFile": "Skip this file",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {page} of {total}",
+    "conflictsTitle": "Files already at the destination are skipped; rename other clashes",
+    "rename": "rename at the destination if you like"
+  },
+  "conflict": {
+    "invalidName": "invalid destination name",
+    "duplicate": "several files share this destination name",
+    "exists": "already at the destination"
+  },
+  "action": {
+    "copy": "Copy {count} file | Copy {count} files",
+    "copySkipping": "Copy {count} file · skip {missing} missing | Copy {count} files · skip {missing} missing",
+    "matched": "{count} photo matched | {count} photos matched",
+    "files": "{count} file | {count} files",
+    "missing": "{count} missing",
+    "ambiguous": "{count} ambiguous",
+    "existing": "{count} already at the destination",
+    "blocking": "{count} conflict to fix | {count} conflicts to fix",
+    "blocker": {
+      "unsupported": "This browser can't copy folders.",
+      "unresolved": "Choose a file or skip for the names still ambiguous.",
+      "conflicts": "Fix the clashing destination names.",
+      "empty": "No matching files to copy yet.",
+      "noDestination": "Choose another destination before copying.",
+      "readOnly": "Choose another destination for a read-only source."
+    },
+    "progress": "{done}/{total} files",
+    "progressLabel": "Copy progress",
+    "done": "Done {count}",
+    "skipped": "Skipped {count}",
+    "failed": "Failed {count}",
+    "cancelled": "Not run {count}",
+    "reports": "Reports in the destination:",
+    "partial": "Incomplete files are left as they are. Choose another destination and scan again to copy those photos.",
+    "stop": "Stop",
+    "retry": "Retry failed and unrun files",
+    "previous": "Previous copy: done {copied} · skipped {skipped} · failed {failed} · not run {cancelled}",
+    "previousReport": "Download previous report"
+  },
+  "message": {
+    "scanning": "Scanning filenames…",
+    "scanned": "Scanned {count} item. | Scanned {count} items.",
+    "scanStopped": "Scan stopped.",
+    "copied": "Files copied: {copied}; skipped: {skipped}; failed: {failed}.",
+    "reportNotWritten": "The report couldn't be written to the destination: {reason}. You can download it from this page.",
+    "matchFailed": "Couldn't match the files: {reason}",
+    "checkFailed": "Couldn't check the destination folder: {reason}",
+    "statsFailed": "Matching finished, but the statistics weren't recorded.",
+    "cannotReopen": "Couldn't reopen the folder {name}. Choose it again.",
+    "folderGone": "Couldn't find the folder {name}. Choose it again.",
+    "dropFolder": "Drop the whole folder with the originals.",
+    "dropDenied": "No permission to use the folder {name}.",
+    "dropOne": "Drop just one folder with the originals.",
+    "sourceReadOnly": "The source is read-only: choose another destination.",
+    "needWrite": "Write access to the folder {name} is needed to create the destination folder. Allow it, or choose \"Another folder\"."
+  },
+  "error": {
+    "chooseSource": "Couldn't choose the source folder",
+    "openSource": "Couldn't open the source folder",
+    "useDropped": "Couldn't use the dropped folder",
+    "chooseDestination": "Couldn't choose the destination folder",
+    "scan": "Couldn't scan the source folder.",
+    "copy": "Couldn't copy",
+    "path": "Invalid path"
+  },
+  "reason": {
+    "unknown": "unknown error"
+  },
+  "code": {
+    "path": {
+      "notRelative": "Enter only a path inside the source folder.",
+      "invalidName": "That folder name isn't valid on macOS or Windows."
+    },
+    "source": {
+      "noRead": "No permission to read the source file"
+    },
+    "destination": {
+      "noWrite": "No permission to write to the destination folder",
+      "notChosen": "No destination folder chosen",
+      "sameAsSource": "Choose a destination other than the source folder, or use a subfolder."
+    },
+    "copy": {
+      "exists": "The destination file already exists",
+      "stopped": "Stopped before copying",
+      "sameFile": "Source and destination are the same file",
+      "sizeMismatch": "The copied file's size doesn't match",
+      "failed": "Couldn't copy the file"
+    },
+    "scan": {
+      "depth": "Skipped {path}: more than 64 levels deep.",
+      "unreadable": "Couldn't read {path}."
+    },
+    "report": {
+      "ambiguousSkipped": "Ambiguous file skipped",
+      "unknownSkipped": "skipped because a RAW file exists"
+    },
+    "browser": {
+      "notAllowed": "The browser doesn't have permission to use the folder or file",
+      "notFound": "The file or folder wasn't found; it may have been moved or deleted",
+      "locked": "The file or folder is locked and can't be changed",
+      "diskFull": "The destination disk doesn't have enough space",
+      "notReadable": "The file couldn't be read; check the drive and its permissions"
+    }
+  }
+}

@@ -1,5 +1,10 @@
 {
   "resetPassword": {
-    "subject": "Đặt lại mật khẩu"
+    "subject": "Đặt lại mật khẩu",
+    "body": "Mở liên kết để đặt lại mật khẩu: {link}"
+  },
+  "verification": {
+    "subject": "Xác minh email",
+    "body": "Mở liên kết để xác minh email: {link}"
   }
 }

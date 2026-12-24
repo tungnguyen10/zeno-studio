@@ -698,7 +698,7 @@ for (const mode of ['aborted', 'failed'] as const) {
     if (mode === 'aborted') {
       await page.getByRole('button', { name: 'Dừng quét', exact: true }).click()
       await page.evaluate(() => (window as unknown as { __releaseScan(): void }).__releaseScan())
-    } else await expect(page.getByText('Destination denied')).toBeVisible()
+    } else await expect(page.getByText('Trình duyệt chưa được cấp quyền dùng thư mục hoặc file')).toBeVisible()
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     expect(await events(page, 'file_match_completed')).toEqual([])
     expect(JSON.stringify(await commands(page))).not.toMatch(/Private|private-|\.CR3|\.JPG/)
