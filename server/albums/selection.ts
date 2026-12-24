@@ -135,6 +135,24 @@ export async function getPhotoNote(pool: ConnectionPool, access: AlbumAccess, ph
   })
 }
 
+// No open round is required: like getPhotoNote, the notes stay readable after the selection is finalized.
+export async function listPhotoNotes(pool: ConnectionPool, access: AlbumAccess): Promise<{ notes: { photoId: string; body: string }[] }> {
+  const participantId = requireParticipant(access)
+  return withDatabaseContext(pool, { albumId: access.albumId, scope: access.scope, participantId }, async client => {
+    const result = await client.query<{ photo_id: string; body: string }>(
+      `SELECT p.id AS photo_id, n.body FROM albums a
+       JOIN selection_rounds r ON r.album_id = a.id AND r.cycle = a.current_cycle AND r.round_number = 1
+       JOIN selection_lists l ON l.round_id = r.id AND l.kind = 'shared'
+       JOIN selections s ON s.list_id = l.id
+       JOIN photos p ON p.id = s.photo_id
+       JOIN photo_notes n ON n.photo_id = p.id AND n.album_id = a.id
+       WHERE a.id = $1 AND n.participant_id = $2 AND n.body <> ''
+       ORDER BY p.sort_order, p.id`,
+      [access.albumId, participantId])
+    return { notes: result.rows.map(row => ({ photoId: row.photo_id, body: row.body })) }
+  })
+}
+
 export interface FinalizeAdjustments { include?: string[]; exclude?: string[] }
 const MAX_ADJUSTED_PHOTOS = 10000
 

@@ -3,7 +3,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { readFile } from 'node:fs/promises'
 import { createAlbum, publishAlbum } from '../../server/albums/album'
 import { joinAlbum, listAlbumPhotos, resolveAlbumAccess } from '../../server/albums/access'
-import { getPhotoNote, getSelectionState, setPhotoSelection, savePhotoNote, finalizeStudioSelection, reopenStudioSelection, getSelectionResults } from '../../server/albums/selection'
+import { getPhotoNote, getSelectionState, listPhotoNotes, setPhotoSelection, savePhotoNote, finalizeStudioSelection, reopenStudioSelection, getSelectionResults } from '../../server/albums/selection'
 import { getStudioAlbumWorkspace, listManagedAlbumPhotos } from '../../server/albums/workspace'
 import { ensureStudio } from '../../server/studios/studio'
 import { withDatabaseContext } from '../../server/db/context'
@@ -169,6 +169,62 @@ describe('selection workflow', () => {
     const results = (await getSelectionResults(pool, studio.id, 'note-owner', album.id)).items
     expect(results.find(item => item.photoId === photos[0]!.id)?.notes).toEqual([])
     expect(results.find(item => item.photoId === photos[1]!.id)?.notes).toEqual([{ text: 'Chỉnh da' }])
+  })
+
+  it('lists only this participant\'s non-empty notes for photos selected in the current cycle, in gallery order', async () => {
+    const threePhotos: PhotoSourceAdapter = {
+      async listPhotos() { return { items: ['a', 'b', 'c'].map(key => ({ id: `list-${key}`, filename: `${key.toUpperCase()}.JPG`, mimeType: 'image/jpeg' })) } },
+      async readPhoto() { return new Response() },
+    }
+    const studio = await ensureStudio(pool, 'list-owner', 'List Studio')
+    const openAlbum = async (title: string) => {
+      const album = await createAlbum(pool, threePhotos, { studioId: studio.id, userId: 'list-owner', title, folderUrl: `https://drive.google.com/drive/folders/folder${title}`, expiresInDays: 15, limit: { kind: 'unlimited' } })
+      const { customerToken } = await publishAlbum(pool, studio.id, 'list-owner', album.id)
+      const customer = (await resolveAlbumAccess(pool, customerToken))!
+      const access = (await resolveAlbumAccess(pool, (await joinAlbum(pool, customer)).token))!
+      return { id: album.id, customer, access }
+    }
+    const album = await openAlbum('listmain')
+    const other = await openAlbum('listother')
+    const [a, b, c] = (await listAlbumPhotos(pool, album.access)).items.map(photo => photo.id) as [string, string, string]
+    expect(await listPhotoNotes(pool, album.access)).toEqual({ notes: [] })
+
+    const stranger = '99999999-9999-4999-8999-999999999999'
+    await db.exec('RESET ROLE')
+    try {
+      // Gallery order deliberately differs from the order the photos and notes were written in.
+      await db.query('UPDATE photos SET sort_order = CASE id WHEN $1::uuid THEN 3 WHEN $2::uuid THEN 2 ELSE 1 END WHERE album_id = $3', [a, b, album.id])
+      await db.query("INSERT INTO participants (id, album_id, display_name, role) VALUES ($1, $2, 'Other', 'participant')", [stranger, album.id])
+    } finally { await db.exec('SET ROLE app_runtime') }
+
+    for (const [version, photoId] of [a, b, c].entries()) await setPhotoSelection(pool, album.access, photoId, true, version)
+    await savePhotoNote(pool, album.access, a, 'Note A', 0)
+    await savePhotoNote(pool, album.access, b, 'Note B', 0)
+    await savePhotoNote(pool, album.access, c, 'Note C', 0)
+    await savePhotoNote(pool, album.access, c, '', 1)
+    await savePhotoNote(pool, { ...album.access, participantId: stranger }, a, 'Someone else', 0)
+    const otherPhoto = (await listAlbumPhotos(pool, other.access)).items[0]!.id
+    await setPhotoSelection(pool, other.access, otherPhoto, true, 0)
+    await savePhotoNote(pool, other.access, otherPhoto, 'Other album', 0)
+
+    const both = { notes: [{ photoId: b, body: 'Note B' }, { photoId: a, body: 'Note A' }] }
+    expect(await listPhotoNotes(pool, album.access)).toEqual(both)
+    expect(await listPhotoNotes(pool, other.access)).toEqual({ notes: [{ photoId: otherPhoto, body: 'Other album' }] })
+
+    await setPhotoSelection(pool, album.access, b, false, 3)
+    expect(await listPhotoNotes(pool, album.access)).toEqual({ notes: [{ photoId: a, body: 'Note A' }] })
+    await setPhotoSelection(pool, album.access, b, true, 4)
+    expect(await listPhotoNotes(pool, album.access)).toEqual(both)
+
+    await finalizeStudioSelection(pool, studio.id, 'list-owner', album.id, { exclude: [a] })
+    expect(await listPhotoNotes(pool, album.access)).toEqual(both)
+    await reopenStudioSelection(pool, studio.id, 'list-owner', album.id)
+    // The new cycle starts from the finalized set, which left A out.
+    expect(await listPhotoNotes(pool, album.access)).toEqual({ notes: [{ photoId: b, body: 'Note B' }] })
+
+    const noSession = await getSelectionState(pool, album.customer).catch((error: unknown) => error)
+    expect(noSession).toMatchObject({ statusCode: 403, code: 'selection.joinRequired' })
+    await expect(listPhotoNotes(pool, album.customer)).rejects.toEqual(noSession)
   })
 
   it('rejects a note written for an earlier selection cycle', async () => {
