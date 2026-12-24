@@ -47,7 +47,8 @@ function placeBeside() {
   const preferred = rect.left < screen.clientWidth - rect.right ? rect.left : rect.right - width
   const left = Math.max(8, Math.min(preferred, screen.clientWidth - 8 - width))
   const above = rect.bottom + 8 + height > screen.clientHeight && rect.top - 8 - height >= 0
-  panelStyle.value = { left: `${left - rect.left}px`, [above ? 'bottom' : 'top']: 'calc(100% + 0.5rem)' }
+  const origin = `${above ? 'bottom' : 'top'} ${left < rect.left ? 'right' : 'left'}`
+  panelStyle.value = { left: `${left - rect.left}px`, [above ? 'bottom' : 'top']: 'calc(100% + 0.5rem)', transformOrigin: origin }
 }
 
 // WebKit does not focus a pressed button, so a press on an item drops focus to nothing before the click lands.
@@ -177,7 +178,7 @@ onBeforeUnmount(() => {
       :aria-label="radio ? menuLabel ?? label : undefined"
       tabindex="-1"
       class="z-40 overscroll-contain rounded-2xl border border-line bg-white shadow-xl outline-none"
-      :class="anchored ? 'absolute w-53 p-1.5' : 'p-2 fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] sm:inset-x-auto sm:bottom-auto sm:min-w-48'"
+      :class="anchored ? 'absolute w-53 p-1.5 motion-safe:animate-menu-pop' : 'p-2 fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] sm:inset-x-auto sm:bottom-auto sm:min-w-48'"
     >
       <li v-for="item in items" :key="item.key" :role="radio ? 'none' : undefined">
         <button

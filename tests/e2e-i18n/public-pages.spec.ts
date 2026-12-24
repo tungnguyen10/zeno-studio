@@ -52,6 +52,8 @@ for (const home of HOMES) {
     const graph = jsonLd(html)
     expect(graph.filter(node => node.inLanguage).map(node => [node['@type'], node.inLanguage])).toEqual([['WebSite', home.tag], ['WebApplication', home.tag]])
     expect(graph.find(node => node['@type'] === 'WebApplication')!.description).toBe(home.description)
+    expect(graph.find(node => node['@type'] === 'WebApplication')!.url).toBe(url)
+    expect(graph.find(node => node['@type'] === 'WebSite')!.url).toBe(`${origin}/`)
     expect(graph.find(node => node['@type'] === 'FAQPage')!.mainEntity.map((item: { name: string }) => item.name)).toEqual(home.questions)
 
     await open(page, home.path)
@@ -62,6 +64,11 @@ for (const home of HOMES) {
     expect(html.replace(/<script\b[\s\S]*?<\/script>/g, '')).not.toMatch(/\bhome\.[a-zA-Z]/)
   })
 }
+
+test('the Japanese answer about changing picks claims no more than the other languages', async ({ request }) => {
+  const faq = jsonLd(await (await request.get('/ja')).text()).find(node => node['@type'] === 'FAQPage')!
+  expect(faq.mainEntity[2].acceptedAnswer.text).toBe('スタジオが確定するまで、選択とメモは変更できます。')
+})
 
 test('the other public pages have translated search data', async ({ request }) => {
   for (const [path, title] of [

@@ -51,7 +51,7 @@ useHead({
         {
           '@type': 'WebApplication',
           name: SITE_NAME,
-          url: `${siteUrl}/`,
+          url: `${siteUrl}${localePath('/')}`,
           description: pageDescription(),
           applicationCategory: 'BusinessApplication',
           operatingSystem: 'Web',

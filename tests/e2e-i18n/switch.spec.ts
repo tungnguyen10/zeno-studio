@@ -203,6 +203,9 @@ test('a superseded failed download is not reported', async ({ page }) => {
 })
 
 test('a failed download in the header leaves the switch on screen', async ({ page }) => {
+  // With the menu still growing, WebKit's automated click scrolls the page first, and scrolled WebKit reports
+  // the header's fixed notice as off screen. This test is about where the notice sits, so nothing moves.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.route(JA_DICTIONARY, route => route.abort())
   for (const width of [320, 390, 640, 1280]) {
     await page.setViewportSize({ width, height: 800 })
@@ -424,4 +427,16 @@ test.describe('language menu', () => {
       }
     }
   })
+})
+
+test('the language menu opens with a short animation, unless motion is reduced', async ({ page }) => {
+  const animation = () => page.getByRole('menu').evaluate(menu => [getComputedStyle(menu).animationName, getComputedStyle(menu).animationDuration])
+  await open(page, '/')
+  await languageSwitch(page, 'banner').click()
+  expect(await animation()).toEqual(['menu-pop', '0.18s'])
+  await page.keyboard.press('Escape')
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await languageSwitch(page, 'banner').click()
+  expect((await animation())[0]).toBe('none')
 })
