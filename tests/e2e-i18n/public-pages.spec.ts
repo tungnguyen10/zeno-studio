@@ -97,7 +97,7 @@ test('llms.txt follows the default language', async ({ request }) => {
   expect(body).not.toMatch(/Trang chính|\{\w+\}|home\./)
 })
 
-test('the homepage header follows the design', async ({ page }) => {
+test('the homepage header follows the design', async ({ page, isMobile }) => { test.skip(isMobile, 'Desktop only: the nav is hidden on a phone')
   await open(page, '/ja')
   const nav = page.getByRole('banner').getByRole('navigation', { name: 'メインナビゲーション' })
   await expect(nav.getByRole('link')).toHaveText(['使い方', 'ファイル照合', 'よくある質問'])

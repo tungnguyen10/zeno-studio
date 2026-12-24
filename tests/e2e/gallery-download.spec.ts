@@ -432,17 +432,52 @@ test('failed ZIP part can be retried manually', async ({ page }) => {
   expect(attempts).toBe(2)
 })
 
-test('a revoked download right clears the temporary basket', async ({ page }) => {
+const refusal = (code: string) => ({ status: 403, contentType: 'application/json', body: JSON.stringify({ data: { code } }) })
+
+/** A basket of one photo, its plan prepared. */
+async function prepareBasket(page: Page) {
   await page.addInitScript(() => { Object.defineProperty(window, 'showSaveFilePicker', { configurable: true, value: undefined }) })
   await setupTransferAlbum(page, [])
   await page.getByRole('button', { name: 'Chọn ảnh khác để tải' }).click()
   await page.getByRole('checkbox', { name: 'Tải Ảnh A.jpg' }).check()
   await page.getByRole('button', { name: 'Tải xuống' }).click()
   await page.getByRole('button', { name: 'Chuẩn bị tải 1 ảnh' }).click()
-  await page.route(`**/api/album/${albumId}/download/zip`, route => route.fulfill({ status: 403, body: 'Denied' }))
-  await page.getByRole('button', { name: 'Tải phần 1' }).click()
-  await expect(page.getByText('0 ảnh trong giỏ tải')).toBeVisible()
-  await expect(page.getByRole('alert').filter({ hasText: 'Quyền tải đã thay đổi' })).toBeVisible()
+}
+
+for (const code of ['download.notAllowed', 'download.waitingForFinalize', 'permission.denied', 'link.invalid']) {
+  test(`a revoked download right (${code}) clears the temporary basket`, async ({ page }) => {
+    await prepareBasket(page)
+    await page.route(`**/api/album/${albumId}/download/zip`, route => route.fulfill(refusal(code)))
+    await page.getByRole('button', { name: 'Tải phần 1' }).click()
+    await expect(page.getByText('0 ảnh trong giỏ tải')).toBeVisible()
+    await expect(page.getByRole('alert').first()).toBeVisible()
+  })
+}
+
+for (const [what, answer] of [
+  ['a 403 without a code', { status: 403, body: 'Denied' }],
+  ['an expired ticket', refusal('download.ticketInvalid')],
+  ['a selection that changed', refusal('download.changed')],
+] as const) {
+  test(`${what} keeps the temporary basket`, async ({ page }) => {
+    await prepareBasket(page)
+    await page.route(`**/api/album/${albumId}/download/zip`, route => route.fulfill(answer))
+    await page.getByRole('button', { name: 'Tải phần 1' }).click()
+    await expect(page.getByRole('alert').first()).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Tải ảnh gốc' }).getByText('1 ảnh trong giỏ tải')).toBeVisible()
+  })
+}
+
+test('a plan refused without a permission code keeps the temporary basket', async ({ page }) => {
+  await prepareBasket(page)
+  await page.getByRole('button', { name: 'Hủy chọn ảnh tải' }).click()
+  await page.getByRole('button', { name: 'Đóng tải ảnh' }).click()
+  await page.getByRole('checkbox', { name: 'Tải Ảnh A.jpg' }).check()
+  await page.getByRole('button', { name: 'Tải xuống' }).click()
+  await page.route(`**/api/album/${albumId}/download/plan`, route => route.fulfill({ status: 403, body: 'Denied' }))
+  await page.getByRole('button', { name: 'Chuẩn bị tải 1 ảnh' }).click()
+  await expect(page.getByRole('alert').first()).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Tải ảnh gốc' }).getByText('1 ảnh trong giỏ tải')).toBeVisible()
 })
 
 test('stopping a ZIP request keeps the temporary basket', async ({ page }) => {

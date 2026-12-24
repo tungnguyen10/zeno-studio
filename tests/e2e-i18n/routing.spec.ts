@@ -146,6 +146,47 @@ test.describe('when a dictionary has gone missing since the tab was opened', () 
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja')
   })
 
+  /** A Japanese entry, then an English one loaded afresh, so that Japanese is not loaded when Back asks for it. */
+  async function openWithJapaneseBehind(page: Page, baseURL: string) {
+    const stale = { blocked: false }
+    await mockApi(page)
+    await page.context().addCookies([{ name: 'zeno_lang_studio', value: 'en', url: baseURL }])
+    await page.route(url => url.pathname.includes('/i18n/locales/ja/'), route => stale.blocked ? route.abort() : route.continue())
+    await page.goto('/ja/create')
+    await hydrated(page)
+    await page.evaluate(async () => {
+      const root = document.querySelector('#__nuxt') as unknown as { __vue_app__: { $nuxt: { $router: { push(to: string): Promise<unknown> } } } }
+      await root.__vue_app__.$nuxt.$router.push('/create')
+    })
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+    await page.reload()
+    await hydrated(page)
+    stale.blocked = true
+    page.on('request', (request) => { if (request.isNavigationRequest()) stale.blocked = false })
+    return stale
+  }
+  const shows = async (page: Page, path: string, language: string) => {
+    await expect.poll(() => new URL(page.url()).pathname).toBe(path)
+    await expect(page.locator('html')).toHaveAttribute('lang', language)
+  }
+
+  test('Back and Forward load each entry in its language', async ({ page, baseURL }) => {
+    await openWithJapaneseBehind(page, baseURL!)
+    await page.goBack()
+    await shows(page, '/ja/create', 'ja')
+    await page.goForward()
+    await shows(page, '/create', 'en')
+  })
+
+  test('Back and Forward still move when that reload was already tried', async ({ page, baseURL }) => {
+    await openWithJapaneseBehind(page, baseURL!)
+    await page.evaluate(() => sessionStorage.setItem('nuxt:reload', JSON.stringify({ path: '/ja/create', expires: Date.now() + 60_000 })))
+    await page.goBack()
+    await shows(page, '/ja/create', 'en')
+    await page.goForward()
+    await shows(page, '/create', 'en')
+  })
+
   test('a link still works when that reload was already tried', async ({ page, baseURL }) => {
     await openWithStaleDictionary(page, baseURL!)
     // The marker `reloadNuxtApp` leaves to stop a reload loop.

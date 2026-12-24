@@ -59,8 +59,12 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
     plan.value.parts.reduce((sum, part) => sum + part.fileTickets.length, 0) === plan.value.totalFiles)
 
   function clearPrepared() { preparedFiles.value = []; shareReady.value = false; shareStatus.value = null; resetBatches() }
-  function invalidateRights(failure = localFailure('rightsChanged')) {
-    clearBasket()
+  // Only these say the customer may no longer download. An expired ticket, a changed selection or a
+  // refusal from something in between calls for a new plan, and the ticked photos stay.
+  const RIGHTS_LOST = new Set(['permission.denied', 'link.invalid', 'download.notAllowed', 'download.waitingForFinalize'])
+  function invalidateRights(code: string | null, failure = localFailure('rightsChanged')) {
+    if (code && RIGHTS_LOST.has(code)) clearBasket()
+    else plan.value = null
     clearPrepared()
     error.value = failure
     transferMessage.value = error.value
@@ -71,7 +75,7 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
     const code = errorCodeOf(await response.json().catch(() => null)) ?? (response.status === 429 ? 'download.limited' : null)
     if (response.status === 403) {
       const cause = code ? new CodedError(code) : null
-      invalidateRights(cause ? { cause, action: 'download' } : undefined)
+      invalidateRights(code, cause ? { cause, action: 'download' } : undefined)
       throw cause ?? new KeyedError('gallery.downloadError.rightsChangedShort')
     }
     if (code) throw new CodedError(code)
@@ -128,7 +132,7 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
       })
       if (photosMode.value) void pumpBatches()
     } catch (cause) {
-      if ((cause as { statusCode?: number } | null)?.statusCode === 403) invalidateRights()
+      if ((cause as { statusCode?: number } | null)?.statusCode === 403) invalidateRights(errorCodeOf(cause))
       error.value = { cause, action: 'download' }
     } finally { busy.value = false }
   }

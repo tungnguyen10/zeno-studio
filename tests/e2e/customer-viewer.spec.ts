@@ -405,3 +405,15 @@ test('a scroll event arriving after the viewer closed is harmless', async ({ pag
   await page.waitForTimeout(200)
   expect(errors).toEqual([])
 })
+
+test('closing the note sheet on a save that already failed keeps the flag on the note button', async ({ page }) => {
+  const server = await mockAlbum(page)
+  server.notePutStatus = 500
+  await openSheet(page)
+  await noteField(page).fill('Sáng hơn')
+  await expect(page.getByText('Chưa lưu được ghi chú.', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Đóng ghi chú' }).click()
+  await expect(noteField(page)).toBeHidden()
+  await expect(sheetButton(page)).toHaveAccessibleName(/Ghi chú chưa được lưu/)
+  expect(server.notes.size).toBe(0)
+})
