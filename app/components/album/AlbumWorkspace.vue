@@ -4,7 +4,9 @@ import { normalizeAnalyticsError } from '~/lib/analytics-model'
 import { newAnalyticsAttemptId, trackAnalyticsEvent } from '~/lib/analytics-events'
 import { computed, onMounted, ref, shallowRef, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { Failure } from '~/lib/error-code'
+import { errorCodeOf, type Failure } from '~/lib/error-code'
+import type { SelectionLimit } from '~~/shared/domain/selection'
+import FinalizeDialog from './FinalizeDialog.vue'
 import type { DownloadSettings } from '~~/shared/domain/download-policy'
 import { ALBUM_STATUS_KEYS, EXPIRY_WARNING_DAYS, daysLeft, effectiveStatus, type AlbumStatus } from '~~/shared/domain/album-status'
 import { driveFitSrcset, driveGridSrc, driveGridSrcset, driveThumbnailUrl } from '~/lib/drive-image'
@@ -19,7 +21,7 @@ import PhotoGallery from './PhotoGallery.vue'
 import PhotoTile from './PhotoTile.vue'
 
 type Photo = { id: string; sourceFileId: string; filename: string; width: number | null; height: number | null; sortOrder: number; selected: boolean; previouslyFinalized: boolean; note?: string | null }
-export type Workspace = { analytics?: AnalyticsIdentity; currentCycle: number; id: string; title: string; status: string; expiresAt: string; archivedAt?: string | null; canFinalize: boolean; hasResults: boolean; previousCount: number; settings: { limitKind: string; limitMin: number | null; limitMax: number | null }; downloadSettings: DownloadSettings; canEditDownloadSettings: boolean; photoCount: number; selectedCount: number; noteCount: number }
+export type Workspace = { analytics?: AnalyticsIdentity; currentCycle: number; selectionVersion: number; id: string; title: string; status: string; expiresAt: string; archivedAt?: string | null; canFinalize: boolean; hasResults: boolean; previousCount: number; settings: { limitKind: string; limitMin: number | null; limitMax: number | null }; downloadSettings: DownloadSettings; canEditDownloadSettings: boolean; photoCount: number; selectedCount: number; noteCount: number }
 const props = withDefaults(defineProps<{ apiRoot: string; backTo: string; backLabel?: string; resultsTo: string; canPublish?: boolean; canShare?: boolean; manageItems?: ReadonlyArray<AlbumActionItem> }>(), { backLabel: undefined, canPublish: false, canShare: false, manageItems: () => [] })
 const emit = defineEmits<{ loaded: [workspace: Workspace]; manage: [key: string] }>()
 const workspace = ref<Workspace | null>(null)
@@ -119,9 +121,26 @@ async function load() {
     excluded.value = new Set()
     // The page opens on the client's picks, or on every photo while there are none.
     const next = paged.started.value ? filter.value : workspace.value.selectedCount > 0 ? 'selected' : 'all'
-    await paged.reset(workspace.value.hasResults || next !== 'previous' ? next : 'all')
+    // A filter whose tab is gone would leave the list on nothing: no earlier set, or an album that expired while open.
+    const gone = (next === 'previous' && !workspace.value.hasResults) || (countsHidden.value && (next === 'selected' || next === 'noted'))
+    await paged.reset(gone ? 'all' : next)
   } catch (cause) { error.value = { cause, action: 'loadAlbum' } }
   finally { loading.value = false }
+}
+
+// After the client changed their picks, the studio's own additions and removals still stand, less the
+// ones the client has since made too: a photo they picked needs no adding, one they dropped no leaving out.
+async function restoreAdjustments(include: Set<string>, exclude: Set<string>) {
+  if (!include.size && !exclude.size) return
+  const picked = new Set<string>()
+  let cursor: string | null = null
+  do {
+    const page: PhotoPageResponse<Photo> = await $fetch<PhotoPageResponse<Photo>>(`${props.apiRoot}/photos`, { query: { limit: 200, filter: 'selected', ...(cursor ? { cursor } : {}) } })
+    for (const photo of page.items) picked.add(photo.id)
+    cursor = page.nextCursor
+  } while (cursor)
+  included.value = new Set([...include].filter(id => !picked.has(id)))
+  excluded.value = new Set([...exclude].filter(id => picked.has(id)))
 }
 
 function retry() {
@@ -150,6 +169,22 @@ function openDownloadSettings() {
   downloadOpen.value = true
 }
 
+const finalizeOpen = ref(false)
+const limit = computed<SelectionLimit>(() => {
+  const s = workspace.value?.settings
+  if (s?.limitKind === 'range') return { kind: 'range', min: s.limitMin!, max: s.limitMax! }
+  if (s?.limitKind === 'maximum' || s?.limitKind === 'exact') return { kind: s.limitKind, count: s.limitMax ?? s.limitMin! }
+  if (s?.limitKind === 'minimum') return { kind: 'minimum', count: s.limitMin! }
+  return { kind: 'unlimited' }
+})
+const chosenPhotos = computed(() => paged.items.value.filter(isChosen).slice(0, 6))
+
+function confirmFinalize(event: MouseEvent) {
+  // WebKit does not focus a pressed button, and the dialog gives focus back to whatever had it.
+  ;(event.currentTarget as HTMLElement).focus()
+  finalizeOpen.value = true
+}
+
 async function finalize() {
   if (!workspace.value || busy.value) return
   busy.value = true
@@ -159,13 +194,27 @@ async function finalize() {
   trackAnalyticsEvent({ name: 'selection_finalize_submitted', ...context })
   let committed = false
   try {
-    const result = await $fetch<{ versionNumber: number; count: number; cycle: number }>(`${props.apiRoot}/finalize`, { method: 'POST', body: { include: [...included.value], exclude: [...excluded.value] } })
+    const result = await $fetch<{ versionNumber: number; count: number; cycle: number }>(`${props.apiRoot}/finalize`, { method: 'POST', body: { include: [...included.value], exclude: [...excluded.value], expectedCount: chosenCount.value, expectedVersion: workspace.value.selectionVersion } })
     committed = true
     trackAnalyticsEvent({ name: 'selection_finalized', ...context, surface: context.actor_type, cycle: result.cycle, version_number: result.versionNumber, selection_count: result.count, event_id: `selection_finalized:${context.analytics?.albumId}:${result.versionNumber}` })
     await load()
     message.value = { key: 'studio.album.finalized', params: { version: result.versionNumber } }
-  } catch (cause) { if (!committed) trackAnalyticsEvent({ name: 'selection_finalize_failed', ...context, ...normalizeAnalyticsError(cause) }); error.value = { cause, action: 'finalize' } }
-  finally { busy.value = false }
+  } catch (cause) {
+    if (!committed) trackAnalyticsEvent({ name: 'selection_finalize_failed', ...context, ...normalizeAnalyticsError(cause) })
+    const changed = errorCodeOf(cause) === 'selection.changed'
+    let failure: Failure = { cause, action: 'finalize' }
+    if (changed) {
+      const include = included.value
+      const exclude = excluded.value
+      await load()
+      await restoreAdjustments(include, exclude).catch(cause => { failure = { cause, action: 'loadAlbum' } })
+    }
+    // The reload clears the page's error, so the message comes after it.
+    error.value = failure
+    // Finalizing starts from the bottom of a phone; the reason is at the top.
+    if (changed) window.scrollTo(0, 0)
+  }
+  finally { busy.value = false; finalizeOpen.value = false }
 }
 
 async function reopen() {
@@ -293,7 +342,7 @@ defineExpose({ reload: load })
 
             <!-- One button for every width: fixed to the bottom of a phone, part of the column beside the photos. -->
             <div v-if="canChoose" class="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-canvas px-4 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:px-6 lg:static lg:border-0 lg:p-0">
-              <UiButton block class="min-h-13" :loading="busy" @click="finalize">{{ busy ? t('studio.album.finalizing') : t('studio.album.finalize', chosenCount) }}</UiButton>
+              <UiButton block class="min-h-13" :loading="busy" @click="confirmFinalize">{{ busy ? t('studio.album.finalizing') : t('studio.album.finalize', chosenCount) }}</UiButton>
             </div>
 
             <AlbumActionBar :status="currentStatus!" :has-results="workspace.hasResults" :action-available="actionAvailable" :results-to="resultsTo">
@@ -378,6 +427,7 @@ defineExpose({ reload: load })
           </div>
         </div>
 
+        <FinalizeDialog v-model:open="finalizeOpen" :title="workspace.title" :count="chosenCount" :limit="limit" :photos="chosenPhotos" :busy="busy" @confirm="finalize" />
         <DownloadSettingsDialog v-if="workspace.canEditDownloadSettings" v-model:open="downloadOpen" v-model:settings="downloadSettings" :saving="savingDownloadSettings" :error="failureText(downloadError)" @save="saveDownloadSettings" />
         <UiModal v-model:open="noteOpen" :title="shownNote ? t('studio.album.noteFor', { name: shownNote.filename }) : ''">
           <p class="whitespace-pre-wrap break-words text-base leading-relaxed">{{ shownNote?.note }}</p>

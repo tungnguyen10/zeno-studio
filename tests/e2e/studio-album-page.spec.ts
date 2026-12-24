@@ -103,7 +103,8 @@ test('leaves a photo out while the notes filter is on', async ({ page }) => {
   await page.getByRole('button', { name: 'Khách đã chọn 4' }).click()
   await expect(page.getByRole('button', { name: 'Chốt DSC_2.jpg' })).toHaveAttribute('aria-pressed', 'false')
   await page.getByRole('button', { name: 'Chốt 3 ảnh' }).click()
-  await expect.poll(() => requests.finalized).toEqual({ include: [], exclude: [photos[2]!.id] })
+  await page.getByRole('dialog').getByRole('button', { name: 'Chốt 3 ảnh' }).click()
+  await expect.poll(() => requests.finalized).toEqual({ include: [], exclude: [photos[2]!.id], expectedCount: 3 })
 })
 
 test('keeps finalize at the bottom of a phone and the menu on screen', async ({ page }) => {

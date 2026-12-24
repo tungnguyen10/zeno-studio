@@ -109,6 +109,58 @@ describe('selection workflow', () => {
     expect(previousSecond.nextCursor).toBeNull()
   })
 
+  async function pickedAlbum(owner: string, picks: number) {
+    const studio = await ensureStudio(pool, owner, `Studio ${owner}`)
+    const many: PhotoSourceAdapter = {
+      async listPhotos() { return { items: Array.from({ length: 5 }, (_, index) => ({ id: `${owner}-${index}`, filename: `${index}.JPG`, mimeType: 'image/jpeg', width: 800, height: 1000 })) } },
+      async readPhoto() { return new Response() },
+    }
+    const album = await createAlbum(pool, many, { studioId: studio.id, userId: owner, title: 'Count', folderUrl: 'https://drive.google.com/drive/folders/foldercount', expiresInDays: 15, limit: { kind: 'unlimited' } })
+    const { customerToken } = await publishAlbum(pool, studio.id, owner, album.id)
+    const access = (await resolveAlbumAccess(pool, (await joinAlbum(pool, (await resolveAlbumAccess(pool, customerToken))!)).token))!
+    const photos = (await listAlbumPhotos(pool, access)).items
+    for (let index = 0; index < picks; index++) await setPhotoSelection(pool, access, photos[index]!.id, true, index)
+    return { studio, album, access, photos }
+  }
+
+  it('finalizing with the confirmed count freezes that set', async () => {
+    const { studio, album, photos } = await pickedAlbum('count-owner', 3)
+    const finalized = await finalizeStudioSelection(pool, studio.id, 'count-owner', album.id, { exclude: [photos[0]!.id], expectedCount: 2 })
+    expect(finalized).toMatchObject({ versionNumber: 1, count: 2 })
+    const results = await getSelectionResults(pool, studio.id, 'count-owner', album.id)
+    expect(results.title).toBe('Count')
+    expect(results.items[0]).toMatchObject({ photoId: photos[1]!.id, sourceFileId: 'count-owner-1', width: 800, height: 1000 })
+  })
+
+  it('finalizing is refused when the client changed the picks', async () => {
+    const { studio, album } = await pickedAlbum('changed-owner', 4)
+    await expect(finalizeStudioSelection(pool, studio.id, 'changed-owner', album.id, { expectedCount: 3 }))
+      .rejects.toMatchObject({ statusCode: 409, code: 'selection.changed' })
+    const state = await withDatabaseContext(pool, { studioId: studio.id, userId: 'changed-owner', scope: 'member' }, async client => ({
+      album: (await client.query('SELECT status FROM albums WHERE id = $1', [album.id])).rows,
+      rounds: (await client.query('SELECT status FROM selection_rounds WHERE album_id = $1', [album.id])).rows,
+      versions: (await client.query('SELECT id FROM selection_versions WHERE album_id = $1', [album.id])).rows,
+    }))
+    expect(state).toEqual({ album: [{ status: 'PUBLISHED' }], rounds: [{ status: 'OPEN' }], versions: [] })
+  })
+
+  it('finalizing is refused when the client swapped a pick, though the count is the same', async () => {
+    const { studio, album, access, photos } = await pickedAlbum('swap-owner', 3)
+    const { selectionVersion } = await getStudioAlbumWorkspace(pool, studio.id, 'swap-owner', album.id)
+    await setPhotoSelection(pool, access, photos[0]!.id, false, selectionVersion)
+    await setPhotoSelection(pool, access, photos[3]!.id, true, selectionVersion + 1)
+    await expect(finalizeStudioSelection(pool, studio.id, 'swap-owner', album.id, { expectedCount: 3, expectedVersion: selectionVersion }))
+      .rejects.toMatchObject({ statusCode: 409, code: 'selection.changed' })
+    const fresh = await getStudioAlbumWorkspace(pool, studio.id, 'swap-owner', album.id)
+    expect(fresh).toMatchObject({ status: 'PUBLISHED', hasResults: false, selectionVersion: selectionVersion + 2 })
+    expect(await finalizeStudioSelection(pool, studio.id, 'swap-owner', album.id, { expectedCount: 3, expectedVersion: fresh.selectionVersion })).toMatchObject({ count: 3 })
+  })
+
+  it('finalizing without a confirmed count works as before', async () => {
+    const { studio, album } = await pickedAlbum('plain-owner', 2)
+    expect(await finalizeStudioSelection(pool, studio.id, 'plain-owner', album.id, {})).toMatchObject({ count: 2 })
+  })
+
   it('pages and filters managed photos and finalizes with include/exclude adjustments', async () => {
     const studio = await ensureStudio(pool, 'adjust-owner', 'Adjust Studio')
     const album = await createAlbum(pool, source, { studioId: studio.id, userId: 'adjust-owner', title: 'Adjust', folderUrl: 'https://drive.google.com/drive/folders/folderadj', expiresInDays: 15, limit: { kind: 'unlimited' } })

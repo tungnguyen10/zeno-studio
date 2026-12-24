@@ -30,7 +30,7 @@ describe('studio analytics database isolation', () => {
       await db.query('SELECT app_private.record_studio_metric($1,$2,$3,1)', [owner, album, 'album_created'])
       const rows = await db.query<{ albums_created: number }>('SELECT albums_created FROM studio_daily_metrics')
       expect(rows.rows[0]?.albums_created).toBe(1)
-      await expect(db.query('INSERT INTO studio_daily_metrics(studio_id,day) VALUES ($1,current_date)', [owner])).rejects.toThrow()
+      await expect(db.query(`INSERT INTO studio_daily_metrics(studio_id,day) VALUES ($1,(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)`, [owner])).rejects.toThrow()
       await db.exec('ROLLBACK')
 
       await db.exec(`BEGIN; SELECT set_config('app.studio_id','${owner}',true),set_config('app.user_id','manager-a',true),set_config('app.scope','member',true);`)
@@ -57,14 +57,14 @@ describe('studio analytics database isolation', () => {
   it('keeps daily totals after album deletion and purges old totals', async () => {
     await db.exec(`
       INSERT INTO studio_daily_metrics(studio_id,day,gallery_opens) VALUES
-        ('${owner}',current_date - 121,2),('${owner}',current_date - 90,3);
+        ('${owner}',(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 121,2),('${owner}',(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 90,3);
       INSERT INTO album_analytics_open_rate(album_id,minute,request_count) VALUES
         ('${album}',now()-interval '25 hours',1),('${album}',now(),1);
     `)
     const result = await db.query<{ metrics_deleted: number; rate_deleted: number }>('SELECT * FROM app_private.purge_studio_metrics()')
     expect(result.rows[0]).toMatchObject({ metrics_deleted: 1, rate_deleted: 1 })
     await db.query('DELETE FROM albums WHERE id=$1', [album])
-    const kept = await db.query<{ gallery_opens: number }>('SELECT gallery_opens FROM studio_daily_metrics WHERE day=current_date - 90')
+    const kept = await db.query<{ gallery_opens: number }>(`SELECT gallery_opens FROM studio_daily_metrics WHERE day=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 90`)
     expect(kept.rows[0]?.gallery_opens).toBe(3)
   })
 
@@ -97,7 +97,7 @@ describe('studio analytics database isolation', () => {
         ('${guestAlbum}','${guestStudio}','Guest album','PUBLISHED',now()+interval '1 day');
       INSERT INTO album_tokens(album_id,scope,token_hash) VALUES ('${guestAlbum}','guest_admin','claim-test-hash');
       INSERT INTO studio_daily_metrics(studio_id,day,albums_created,albums_published,file_match_runs)
-        VALUES ('${guestStudio}',current_date,1,1,2);
+        VALUES ('${guestStudio}',(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,1,1,2);
       SET ROLE app_runtime;
     `)
     try {
@@ -111,7 +111,7 @@ describe('studio analytics database isolation', () => {
       await db.exec('COMMIT')
     } finally { await db.exec('ROLLBACK; RESET ROLE;') }
     const rows = await db.query<{ albums_created: number; albums_published: number; file_match_runs: number }>(
-      'SELECT albums_created,albums_published,file_match_runs FROM studio_daily_metrics WHERE studio_id=$1 AND day=current_date', [owner])
+      `SELECT albums_created,albums_published,file_match_runs FROM studio_daily_metrics WHERE studio_id=$1 AND day=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`, [owner])
     expect(rows.rows[0]).toMatchObject({ albums_created: 1, albums_published: 2, file_match_runs: 3 })
     expect((await db.query('SELECT * FROM studios WHERE id=$1', [guestStudio])).rows).toEqual([])
   })

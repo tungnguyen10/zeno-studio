@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+
 const route = useRoute()
+const { t } = useI18n()
 const albumId = String(route.params.albumId)
-useSeoMeta({ title: 'Kết quả chọn ảnh — Zeno Studio' })
+useSeoMeta({ title: () => t('results.seoTitle') })
 </script>
 
 <template>
