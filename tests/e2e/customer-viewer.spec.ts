@@ -145,11 +145,11 @@ test('the filmstrip draws only nearby photos of 10,000 and asks for the next pag
   await expect(viewer(page).getByText('151 / 10000')).toBeVisible()
 })
 
-test('the filmstrip follows the tab on screen', async ({ page }) => {
+test('the filmstrip follows the list the photo was opened from', async ({ page }) => {
   await mockAlbum(page, { chosen: [2, 5, 7] })
   await page.goto(`/album/${albumId}`)
   await page.getByRole('button', { name: /^Ảnh bạn chọn/ }).click()
-  await page.getByRole('button', { name: `Mở ảnh ${name(5)}`, exact: true }).click()
+  await page.getByRole('region', { name: 'Ảnh bạn chọn', exact: true }).getByRole('button', { name: `Mở ảnh ${name(5)}`, exact: true }).click()
   await expect(strip(page).getByRole('button')).toHaveCount(3)
   await expect(thumbnail(page, 5)).toHaveAttribute('aria-current', 'true')
 })
@@ -225,7 +225,7 @@ test('on a computer the panel shows the count and Review leads to the picks', as
   await noteField(page).fill('Sáng hơn')
   await panel.getByRole('button', { name: 'Xem lại' }).click()
   await expect(viewer(page)).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^Ảnh bạn chọn/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('heading', { level: 1, name: 'Ảnh bạn chọn' })).toBeVisible()
 })
 
 test('the sheet stays above the keyboard, moving by transform, and lets go of the viewport when closed', async ({ page }) => {
@@ -404,4 +404,16 @@ test('a scroll event arriving after the viewer closed is harmless', async ({ pag
   await element!.dispatchEvent('scroll')
   await page.waitForTimeout(200)
   expect(errors).toEqual([])
+})
+
+test('closing the note sheet on a save that already failed keeps the flag on the note button', async ({ page }) => {
+  const server = await mockAlbum(page)
+  server.notePutStatus = 500
+  await openSheet(page)
+  await noteField(page).fill('Sáng hơn')
+  await expect(page.getByText('Chưa lưu được ghi chú.', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Đóng ghi chú' }).click()
+  await expect(noteField(page)).toBeHidden()
+  await expect(sheetButton(page)).toHaveAccessibleName(/Ghi chú chưa được lưu/)
+  expect(server.notes.size).toBe(0)
 })

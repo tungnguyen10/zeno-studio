@@ -224,5 +224,35 @@
     "chosenOf": "{count} of {max} chosen",
     "full": "All {count} chosen. Remove one to add another.",
     "review": "Review"
+  },
+  "picks": {
+    "title": "Your picks",
+    "intro": "Your studio already sees these. Change them any time before the studio finalizes.",
+    "addNamed": "Add a note: {name}",
+    "editNamed": "Edit note: {name}",
+    "remove": "Remove",
+    "removeNamed": "Remove: {name}",
+    "removed": "Photo removed",
+    "undo": "Undo",
+    "undoNamed": "Undo removing {name}",
+    "announceRemoved": "{name} removed",
+    "announceRestored": "{name} added back",
+    "tell": "Tell the studio you’re done",
+    "finalized": "The studio finalized this selection.",
+    "changed": "The studio opened a new round."
+  },
+  "finish": {
+    "title": "Tell the studio you’re done",
+    "body": "Zeno doesn’t send anything for you: send this message to your studio yourself. You can still change photos until the studio finalizes.",
+    "label": "Message to your studio",
+    "message": "I’ve finished choosing {count} photo in the album “{title}”. | I’ve finished choosing {count} photos in the album “{title}”.",
+    "share": "Share message",
+    "copy": "Copy message",
+    "closed": "The studio finalized this selection. Your message is still here to copy.",
+    "unmet": {
+      "exact": "The studio asked for exactly {count} photo. | The studio asked for exactly {count} photos.",
+      "minimum": "The studio asked for at least {count} photo. | The studio asked for at least {count} photos."
+    },
+    "saving": "Saving your picks…"
   }
 }

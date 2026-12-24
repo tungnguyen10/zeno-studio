@@ -1,3 +1,4 @@
+import type { DownloadAction } from '~~/shared/domain/download-policy'
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { CodedError, KeyedError, errorCodeOf, type Failure } from '~/lib/error-code'
 import type { Message } from '~/composables/useMessageText'
@@ -35,7 +36,8 @@ function responseFilename(response: Response): string {
   return header.match(/filename="([^"]+)"/)?.[1]?.split(/[/\\]/).at(-1) || 'image'
 }
 
-export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Promise<void>,
+/** `onForbidden` reads the album again and answers whether the selection may still be downloaded. */
+export function useAlbumDownload(apiRoot: string, onForbidden?: () => Promise<boolean | undefined>,
   cachedFile: (photoId: string) => Promise<File | null> = async () => null) {
   const basket = ref<Set<string>>(new Set())
   const mode = ref<DownloadMode>('selected')
@@ -59,26 +61,33 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
     plan.value.parts.reduce((sum, part) => sum + part.fileTickets.length, 0) === plan.value.totalFiles)
 
   function clearPrepared() { preparedFiles.value = []; shareReady.value = false; shareStatus.value = null; resetBatches() }
-  function invalidateRights(failure = localFailure('rightsChanged')) {
-    clearBasket()
+  // The ticked photos go only when the customer may no longer use them: the album is closed to them, or
+  // the selection itself may not be downloaded. A refused single photo or whole album says nothing about
+  // that, and an expired ticket or a changed selection only calls for a new plan.
+  const ACCESS_LOST = new Set(['permission.denied', 'link.invalid'])
+  const NOT_ALLOWED = new Set(['download.notAllowed', 'download.waitingForFinalize'])
+  const plannedAction = (): DownloadAction => plan.value?.kind === 'all' ? 'all' : 'selected'
+  function invalidateRights(code: string | null, action: DownloadAction, failure = localFailure('rightsChanged')) {
+    if (code && (ACCESS_LOST.has(code) || (action === 'selected' && NOT_ALLOWED.has(code)))) clearBasket()
+    else plan.value = null
     clearPrepared()
     error.value = failure
     transferMessage.value = error.value
-    void onForbidden?.()
+    void onForbidden?.().then(canSelected => { if (canSelected === false) clearBasket() })
   }
-  async function assertResponse(response: Response) {
+  async function assertResponse(response: Response, action: DownloadAction) {
     if (response.ok) return
     const code = errorCodeOf(await response.json().catch(() => null)) ?? (response.status === 429 ? 'download.limited' : null)
     if (response.status === 403) {
       const cause = code ? new CodedError(code) : null
-      invalidateRights(cause ? { cause, action: 'download' } : undefined)
+      invalidateRights(code, action, cause ? { cause, action: 'download' } : undefined)
       throw cause ?? new KeyedError('gallery.downloadError.rightsChangedShort')
     }
     if (code) throw new CodedError(code)
     throw new Error(`HTTP ${response.status}`)
   }
-  async function boundedFile(response: Response, signal: AbortSignal, remainingBytes: number): Promise<File> {
-    await assertResponse(response)
+  async function boundedFile(response: Response, signal: AbortSignal, remainingBytes: number, action: DownloadAction): Promise<File> {
+    await assertResponse(response, action)
     const length = Number(response.headers.get('content-length'))
     if (Number.isFinite(length) && length > remainingBytes) throw new TooLargeError('gallery.downloadError.shareTooLarge')
     if (!response.body) throw new KeyedError('gallery.downloadError.noOriginal')
@@ -119,6 +128,7 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
     clearPrepared()
     completedParts.value = new Set()
     failedParts.value = {}
+    const action: DownloadAction = mode.value === 'all' ? 'all' : 'selected'
     try {
       if (mode.value === 'selected') await beforeSelected?.()
       plan.value = await $fetch<ClientDownloadPlan>(`${apiRoot}/download/plan`, {
@@ -128,7 +138,7 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
       })
       if (photosMode.value) void pumpBatches()
     } catch (cause) {
-      if ((cause as { statusCode?: number } | null)?.statusCode === 403) invalidateRights()
+      if ((cause as { statusCode?: number } | null)?.statusCode === 403) invalidateRights(errorCodeOf(cause), action)
       error.value = { cause, action: 'download' }
     } finally { busy.value = false }
   }
@@ -141,11 +151,12 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
     activeController = new AbortController()
     const files: File[] = []
     let remaining = maxShareBytes
+    const action = plannedAction()
     try {
       for (const part of plan.value.parts) for (const item of part.fileTickets) {
         const response = await fetch(`${apiRoot}/download/file`, { method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ ticket: item.ticket }), signal: activeController.signal })
-        const file = await boundedFile(response, activeController.signal, remaining)
+        const file = await boundedFile(response, activeController.signal, remaining, action)
         remaining -= file.size
         files.push(file)
       }
@@ -200,7 +211,7 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
     singleController = controller
     single.value = { photoId, status: 'loading' }
     const task = cachedFile(photoId).then(async cached => cached ?? boundedFile(
-      await fetch(`${apiRoot}/photos/${photoId}/download`, { signal: controller.signal }), controller.signal, maxShareBytes))
+      await fetch(`${apiRoot}/photos/${photoId}/download`, { signal: controller.signal }), controller.signal, maxShareBytes, 'single'))
     singleTask = task
     task.then(file => { if (singleTask === task) single.value = { photoId, status: 'ready', file } },
       () => { if (singleTask === task) single.value = { photoId, status: 'error' } })
@@ -336,6 +347,7 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
     if (batchController) return
     const controller = new AbortController()
     batchController = controller
+    const action = plannedAction()
     try {
       while (!controller.signal.aborted) {
         const waiting = Object.values(batchState.value).filter(state => state.status === 'ready').length
@@ -350,7 +362,7 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
             else {
               const response = await fetch(`${apiRoot}/download/file`, { method: 'POST', headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({ ticket: item.ticket }), signal: controller.signal })
-              files.push(await boundedFile(response, controller.signal, Math.max(maxShareBytes, item.sizeBytes)))
+              files.push(await boundedFile(response, controller.signal, Math.max(maxShareBytes, item.sizeBytes), action))
             }
             if (controller.signal.aborted) return
             setBatch(next.index, { status: 'loading', loaded: files.length })
@@ -404,11 +416,12 @@ export function useAlbumDownload(apiRoot: string, onForbidden?: () => void | Pro
     transferBytes.value = 0
     transferMessage.value = null
     activeController = new AbortController()
+    const action = plannedAction()
     let writable: Awaited<ReturnType<SaveHandle['createWritable']>> | undefined
     try {
       const response = await fetch(`${apiRoot}/download/zip`, { method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ ticket: part.ticket }), signal: activeController.signal })
-      await assertResponse(response)
+      await assertResponse(response, action)
       if (!response.body) throw new KeyedError('gallery.downloadError.noZip')
       writable = await handle?.createWritable()
       const chunks: Uint8Array[] = []

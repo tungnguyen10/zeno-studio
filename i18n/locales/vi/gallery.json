@@ -224,5 +224,35 @@
     "chosenOf": "{count}/{max} ảnh đã chọn",
     "full": "Đã chọn đủ {count} ảnh. Bỏ một ảnh để chọn ảnh khác.",
     "review": "Xem lại"
+  },
+  "picks": {
+    "title": "Ảnh bạn chọn",
+    "intro": "Studio đã thấy các ảnh này. Bạn vẫn đổi được bất cứ lúc nào cho tới khi studio chốt.",
+    "addNamed": "Thêm ghi chú: {name}",
+    "editNamed": "Sửa ghi chú: {name}",
+    "remove": "Bỏ ảnh",
+    "removeNamed": "Bỏ ảnh: {name}",
+    "removed": "Đã bỏ ảnh",
+    "undo": "Hoàn tác",
+    "undoNamed": "Hoàn tác bỏ ảnh {name}",
+    "announceRemoved": "Đã bỏ {name}",
+    "announceRestored": "Đã chọn lại {name}",
+    "tell": "Báo studio là tôi đã chọn xong",
+    "finalized": "Studio đã chốt bộ ảnh.",
+    "changed": "Studio đã mở vòng chọn mới."
+  },
+  "finish": {
+    "title": "Báo studio là bạn đã chọn xong",
+    "body": "Zeno không tự gửi gì cả: bạn hãy gửi lời nhắn này cho studio. Bạn vẫn đổi được ảnh cho tới khi studio chốt.",
+    "label": "Lời nhắn cho studio",
+    "message": "Mình đã chọn xong {count} ảnh trong album “{title}”.",
+    "share": "Chia sẻ lời nhắn",
+    "copy": "Sao chép lời nhắn",
+    "closed": "Studio đã chốt bộ ảnh. Lời nhắn của bạn vẫn ở đây để sao chép.",
+    "unmet": {
+      "exact": "Studio cần đúng {count} ảnh.",
+      "minimum": "Studio cần ít nhất {count} ảnh."
+    },
+    "saving": "Đang lưu ảnh bạn chọn…"
   }
 }

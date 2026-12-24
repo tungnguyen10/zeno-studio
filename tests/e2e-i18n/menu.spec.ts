@@ -83,7 +83,8 @@ test('tabbing past the last item closes the menu', async ({ page }) => {
   await expect(first).toBeHidden()
 })
 
-test('opening and closing by mouse shows no focus ring', async ({ page }) => {
+test('opening and closing by mouse shows no focus ring', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Desktop only: the phone backdrop takes the press')
   const { trigger, first } = await openExportMenu(page)
   expect(await showsRing(first)).toBe(false)
   await trigger.click()
@@ -111,13 +112,15 @@ test.describe('on a touch screen', () => {
   })
 })
 
-test('an outside press closes the menu', async ({ page }) => {
+test('an outside press closes the menu', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Desktop only: the phone backdrop takes the press')
   const { first } = await openExportMenu(page)
   await page.getByRole('heading').first().click()
   await expect(first).toBeHidden()
 })
 
-test('a press on the trigger closes the open menu', async ({ page }) => {
+test('a press on the trigger closes the open menu', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Desktop only: the phone backdrop takes the press')
   const { trigger, first } = await openExportMenu(page)
   await trigger.click()
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')

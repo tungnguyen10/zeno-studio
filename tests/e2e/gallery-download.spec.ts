@@ -432,17 +432,52 @@ test('failed ZIP part can be retried manually', async ({ page }) => {
   expect(attempts).toBe(2)
 })
 
-test('a revoked download right clears the temporary basket', async ({ page }) => {
+const refusal = (code: string) => ({ status: 403, contentType: 'application/json', body: JSON.stringify({ data: { code } }) })
+
+/** A basket of one photo, its plan prepared. */
+async function prepareBasket(page: Page) {
   await page.addInitScript(() => { Object.defineProperty(window, 'showSaveFilePicker', { configurable: true, value: undefined }) })
   await setupTransferAlbum(page, [])
   await page.getByRole('button', { name: 'Chọn ảnh khác để tải' }).click()
   await page.getByRole('checkbox', { name: 'Tải Ảnh A.jpg' }).check()
   await page.getByRole('button', { name: 'Tải xuống' }).click()
   await page.getByRole('button', { name: 'Chuẩn bị tải 1 ảnh' }).click()
-  await page.route(`**/api/album/${albumId}/download/zip`, route => route.fulfill({ status: 403, body: 'Denied' }))
-  await page.getByRole('button', { name: 'Tải phần 1' }).click()
-  await expect(page.getByText('0 ảnh trong giỏ tải')).toBeVisible()
-  await expect(page.getByRole('alert').filter({ hasText: 'Quyền tải đã thay đổi' })).toBeVisible()
+}
+
+for (const code of ['download.notAllowed', 'download.waitingForFinalize', 'permission.denied', 'link.invalid']) {
+  test(`a revoked download right (${code}) clears the temporary basket`, async ({ page }) => {
+    await prepareBasket(page)
+    await page.route(`**/api/album/${albumId}/download/zip`, route => route.fulfill(refusal(code)))
+    await page.getByRole('button', { name: 'Tải phần 1' }).click()
+    await expect(page.getByText('0 ảnh trong giỏ tải')).toBeVisible()
+    await expect(page.getByRole('alert').first()).toBeVisible()
+  })
+}
+
+for (const [what, answer] of [
+  ['a 403 without a code', { status: 403, body: 'Denied' }],
+  ['an expired ticket', refusal('download.ticketInvalid')],
+  ['a selection that changed', refusal('download.changed')],
+] as const) {
+  test(`${what} keeps the temporary basket`, async ({ page }) => {
+    await prepareBasket(page)
+    await page.route(`**/api/album/${albumId}/download/zip`, route => route.fulfill(answer))
+    await page.getByRole('button', { name: 'Tải phần 1' }).click()
+    await expect(page.getByRole('alert').first()).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Tải ảnh gốc' }).getByText('1 ảnh trong giỏ tải')).toBeVisible()
+  })
+}
+
+test('a plan refused without a permission code keeps the temporary basket', async ({ page }) => {
+  await prepareBasket(page)
+  await page.getByRole('button', { name: 'Hủy chọn ảnh tải' }).click()
+  await page.getByRole('button', { name: 'Đóng tải ảnh' }).click()
+  await page.getByRole('checkbox', { name: 'Tải Ảnh A.jpg' }).check()
+  await page.getByRole('button', { name: 'Tải xuống' }).click()
+  await page.route(`**/api/album/${albumId}/download/plan`, route => route.fulfill({ status: 403, body: 'Denied' }))
+  await page.getByRole('button', { name: 'Chuẩn bị tải 1 ảnh' }).click()
+  await expect(page.getByRole('alert').first()).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Tải ảnh gốc' }).getByText('1 ảnh trong giỏ tải')).toBeVisible()
 })
 
 test('stopping a ZIP request keeps the temporary basket', async ({ page }) => {
@@ -491,4 +526,72 @@ test('the sheet counts a first pick made before the next poll', async ({ page })
   await page.getByRole('button', { name: 'Tải xuống' }).click()
   await expect(page.getByRole('button', { name: 'Tải ảnh đang chọn · 1 ảnh' })).toBeVisible()
   await expect(page.getByText('album-001.zip')).toBeVisible()
+})
+
+/** One ticked photo, and a studio that may take single or whole-album downloads away. */
+async function tickOnePhoto(page: Page, rights: { canSingle: boolean; canSelected: boolean; canAll: boolean }) {
+  await page.addInitScript(() => { Object.defineProperty(window, 'showSaveFilePicker', { configurable: true, value: undefined }) })
+  await setupTransferAlbum(page, [])
+  await page.route(`**/api/album/${albumId}/access`, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ album: {
+    id: albumId, title: 'Album chuyển file', status: 'PUBLISHED', currentCycle: 1, expiresAt: '2030-01-01T00:00:00Z', joined: true, canJoin: false,
+    settings: { limitKind: 'unlimited', limitMin: null, limitMax: null },
+    download: { ...rights, reason: null, selectedSource: 'live', selectedCount: 1 },
+  } }) }))
+  // The album is read again, so that it carries these rights.
+  await page.reload()
+  await page.getByRole('button', { name: 'Tải xuống' }).click()
+  await page.getByRole('button', { name: /^Chọn ảnh khác để tải/ }).click()
+  await page.getByRole('checkbox', { name: 'Tải Ảnh A.jpg' }).check()
+}
+
+const ticked = (page: Page) => page.getByRole('button', { name: '1 ảnh trong giỏ tải' })
+
+test('a refused single download keeps the ticked photos', async ({ page }) => {
+  await tickOnePhoto(page, { canSingle: true, canSelected: true, canAll: false })
+  await page.route(`**/api/album/${albumId}/photos/${photoId}/download`, route => route.fulfill(refusal('download.notAllowed')))
+  await page.getByRole('button', { name: 'Mở ảnh Ảnh A.jpg' }).click()
+  const reread = page.waitForResponse(response => response.url().endsWith('/access'))
+  await page.getByRole('button', { name: 'Tải ảnh gốc Ảnh A.jpg' }).click()
+  await reread
+  await expect(page.getByRole('dialog').getByRole('checkbox', { name: 'Tải Ảnh A.jpg' })).toBeChecked()
+  await page.getByRole('button', { name: 'Đóng ảnh' }).click()
+  await expect(ticked(page)).toBeVisible()
+})
+
+test('a refused original fetched ahead on iOS keeps the ticked photos', async ({ page }) => {
+  await stubDevice(page, iosUserAgent)
+  await tickOnePhoto(page, { canSingle: true, canSelected: true, canAll: false })
+  await page.route(`**/api/album/${albumId}/photos/${photoId}/download`, route => route.fulfill(refusal('download.notAllowed')))
+  const reread = page.waitForResponse(response => response.url().endsWith('/access'))
+  await page.getByRole('button', { name: 'Mở ảnh Ảnh A.jpg' }).click()
+  await reread
+  await expect(page.getByRole('dialog').getByRole('checkbox', { name: 'Tải Ảnh A.jpg' })).toBeChecked()
+})
+
+test('a refused whole-album download keeps the ticked photos', async ({ page }) => {
+  await tickOnePhoto(page, { canSingle: false, canSelected: true, canAll: true })
+  await page.route(`**/api/album/${albumId}/download/plan`, route => route.fulfill(refusal('download.notAllowed')))
+  await page.getByRole('button', { name: 'Tải xuống' }).click()
+  await page.getByRole('button', { name: 'Tải toàn album' }).click()
+  const reread = page.waitForResponse(response => response.url().endsWith('/access'))
+  await page.getByRole('button', { name: 'Chuẩn bị tải toàn album' }).click()
+  await reread
+  await page.getByRole('button', { name: 'Đóng tải ảnh' }).click()
+  await expect(ticked(page)).toBeVisible()
+})
+
+test('a refused single download clears the ticked photos when the selection may no longer be downloaded either', async ({ page }) => {
+  await tickOnePhoto(page, { canSingle: true, canSelected: true, canAll: false })
+  await page.route(`**/api/album/${albumId}/photos/${photoId}/download`, async route => {
+    await page.route(`**/api/album/${albumId}/access`, access => access.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ album: {
+      id: albumId, title: 'Album chuyển file', status: 'PUBLISHED', currentCycle: 1, expiresAt: '2030-01-01T00:00:00Z', joined: true, canJoin: false,
+      settings: { limitKind: 'unlimited', limitMin: null, limitMax: null },
+      download: { canSingle: false, canSelected: false, canAll: false, reason: 'disabled', selectedSource: null, selectedCount: 0 },
+    } }) }))
+    await route.fulfill(refusal('download.notAllowed'))
+  })
+  await page.getByRole('button', { name: 'Mở ảnh Ảnh A.jpg' }).click()
+  await page.getByRole('button', { name: 'Tải ảnh gốc Ảnh A.jpg' }).click()
+  await page.getByRole('button', { name: 'Đóng ảnh' }).click()
+  await expect(page.getByRole('button', { name: /ảnh trong giỏ tải/ })).toHaveCount(0)
 })

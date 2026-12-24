@@ -106,6 +106,7 @@ async function mockAlbum(page: Page, { total = 12, max = 8, status: startStatus 
 const open = (page: Page) => page.goto(`/album/${albumId}`)
 const dock = (page: Page) => page.getByRole('region', { name: 'Lựa chọn của bạn' })
 const heart = (page: Page, index: number) => page.getByRole('button', { name: new RegExp(`^(Chọn|Bỏ chọn) ${name(index).replace('.', '\\.')}$`) })
+const picks = (page: Page) => page.getByRole('region', { name: 'Ảnh bạn chọn', exact: true })
 const tile = (page: Page, index: number) => page.getByRole('button', { name: `Mở ảnh ${name(index)}`, exact: true })
 
 async function pressedLayout(page: Page) {
@@ -156,7 +157,7 @@ test('photos run to the screen edge with 4 px gaps, without filenames, with the 
   await expect(items.nth(1).getByText('Ghi chú', { exact: true })).toHaveCount(0)
 })
 
-test('the dock counts hearts against the limit and Review shows only the picks', async ({ page }) => {
+test('the dock counts hearts against the limit and Review opens the picks', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const server = await mockAlbum(page)
   await open(page)
@@ -167,12 +168,11 @@ test('the dock counts hearts against the limit and Review shows only the picks',
   await heart(page, 0).click()
   await heart(page, 1).click()
   await expect(dock(page)).toContainText('2/8 ảnh đã chọn')
-  await expect(page.getByRole('button', { name: 'Ảnh bạn chọn 2' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('button', { name: 'Ảnh bạn chọn 2' })).toBeVisible()
   await dock(page).getByRole('button', { name: 'Xem lại' }).click()
-  await expect(page.getByRole('button', { name: 'Ảnh bạn chọn 2' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('list', { name: 'Ảnh trong album' }).getByRole('listitem')).toHaveCount(2)
+  await expect(picks(page).getByRole('listitem')).toHaveCount(2)
   expect(server.requests.at(-1)).toBe('selected')
-  await page.getByRole('button', { name: 'Tất cả ảnh' }).click()
+  await picks(page).getByRole('button', { name: 'Tất cả ảnh' }).click()
   await expect(page.getByRole('list', { name: 'Ảnh trong album' }).getByRole('listitem').nth(2)).toBeVisible()
 })
 
@@ -224,7 +224,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
 
 const items = (page: Page) => page.getByRole('list', { name: 'Ảnh trong album' }).getByRole('listitem')
 const names = async (page: Page) => (await items(page).getByRole('button', { name: /^Mở ảnh / }).evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')!.replace('Mở ảnh ', ''))))
-const title = (page: Page) => page.getByRole('heading', { level: 1 })
+const title = (page: Page) => page.getByRole('main').getByRole('heading', { level: 1 })
 const tab = (page: Page, label: string | RegExp) => page.getByRole('group', { name: 'Ảnh đang xem' }).getByRole('button', { name: label })
 const FINAL_TAB = 'Ảnh đã chốt 3'
 
@@ -308,7 +308,7 @@ for (const from of ['Tất cả ảnh', 'Ảnh bạn chọn'] as const) {
     await expect(dock(page)).toContainText('2/8 ảnh đã chọn')
     if (from === 'Ảnh bạn chọn') {
       await tab(page, /^Ảnh bạn chọn/).click()
-      await expect(items(page)).toHaveCount(2)
+      await expect(picks(page).getByRole('listitem')).toHaveCount(2)
     }
     server.finalize([1, 5, 7])
     await expect(title(page)).toHaveText('3 ảnh đã chốt của bạn', { timeout: 10_000 })
@@ -344,7 +344,7 @@ test('a reopened album shows all photos even when the picks cannot be read yet',
   await expect(dock(page)).toContainText('3/8 ảnh đã chọn', { timeout: 10_000 })
 })
 
-test('going back to all photos while a heart is saving is not undone by the earlier tab', async ({ page }) => {
+test('leaving the picks while a heart is still saving does not bring them back', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const server = await mockAlbum(page)
   await open(page)
@@ -352,11 +352,12 @@ test('going back to all photos while a heart is saving is not undone by the earl
   const release = server.holdSaves()
   await heart(page, 0).click()
   await tab(page, /^Ảnh bạn chọn/).click()
-  await tab(page, 'Tất cả ảnh').click()
+  await picks(page).getByRole('button', { name: 'Tất cả ảnh' }).click()
   const saved = page.waitForResponse(response => response.url().includes('/selection/'))
   release()
   await saved
   await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 200)))
+  await expect(picks(page)).toHaveCount(0)
   await expect(tab(page, 'Tất cả ảnh')).toHaveAttribute('aria-pressed', 'true')
   expect(server.requests).toEqual(['all'])
 })
