@@ -2,7 +2,7 @@
 
 ## Stack
 
-Nuxt 4.6.1; Vue 3.5.44; Tailwind CSS 4.3.3; Pinia 4.0.3 with `@pinia/nuxt` 1.0.2; Vitest 5.0.4 with PGlite for database tests; Playwright 1.64.0; Better Auth 1.7.7; Node.js 24; npm (`package-lock.json`); single-package repository with no workspace or Turborepo. `@nuxt/ui`, VueUse, and Vue Test Utils are not installed.
+Nuxt 4.6.1; Vue 3.5.44; Tailwind CSS 4.3.3; Pinia 4.0.3 with `@pinia/nuxt` 1.0.2; `vue-i18n` 11.5.3 (no `@nuxtjs/i18n`); Vitest 5.0.4 with PGlite for database tests; Playwright 1.64.0; Better Auth 1.7.7; Node.js 24; npm (`package-lock.json`); single-package repository with no workspace or Turborepo. `@nuxt/ui`, VueUse, and Vue Test Utils are not installed.
 
 ## Project overview
 
@@ -43,6 +43,7 @@ Read `README.md`, `docs/photo-workflow-platform-v1-spec.md`, and `docs/implement
 - **Env.** Most server modules read `process.env.NUXT_*` directly (DB pool, auth, mail, Drive gate, download tickets), not `useRuntimeConfig`, so the exact variable name matters. `NUXT_DOWNLOAD_TICKET_SECRET` is not declared in `runtimeConfig`; `.env.example` lists it. The expiry function reads `DATABASE_URL`.
 - **Drive gate.** `server/utils/drive-gate.ts` checks `NUXT_DRIVE_VERIFIED` and `NUXT_GOOGLE_API_KEY`.
 - README, most docs, and UI copy are in Vietnamese.
+- **Languages.** `NUXT_PUBLIC_LOCALES` (`runtimeConfig.public.locales`) lists the enabled locales, first is the default; unset means `vi`. Rules live in `shared/i18n/`, dictionaries in `i18n/locales/{en,vi,ja}/*.json` (register each group in `i18n/messages.ts`), the runtime in `app/plugins/i18n.ts` and `app/middleware/locale.global.ts`. Only `/`, `/create` and `/tools/file-filter` have `/vi` and `/ja` URLs. So far only the header, footer, language switch and suggestion are translated.
 
 ### Organization for new work
 
@@ -58,6 +59,8 @@ Read `README.md`, `docs/photo-workflow-platform-v1-spec.md`, and `docs/implement
 
 - Use Vue 3 Composition API with `<script setup lang="ts">`, typed props/emits, and Nuxt file-based routing.
 - For non-trivial UI changes, sketch component responsibilities and data contracts before implementation. Keep primitive APIs small; prefer semantic native HTML before adding abstraction or dependencies.
+- Do not hardcode UI text in new code: add keys to all three dictionaries and use `t()`. `tests/domain/i18n-hardcoded.test.ts` rejects Vietnamese in files outside its baseline (the baseline is per file, so it does not catch new text in a listed file).
+- Link to `/`, `/create` and `/tools/file-filter` with `localePath()` from `useAppLocale()`, and change language only through its `setLocale()`.
 - Use props down/events up. Use `v-model` only when two-way state is an intentional component contract.
 - Make UI accessible by default: accessible names, keyboard operation, visible focus, correct disabled/busy states, clear validation/errors, and suitable loading/empty/success feedback.
 - Design mobile-first for the customer gallery and studio workflows; check narrow and wide layouts, touch targets, long filenames, and overlays.
@@ -83,6 +86,7 @@ Detailed server/API instructions: `.agents/instructions/server-api.instructions.
 
 - Surface errors explicitly using repository conventions. Do not broadly catch and hide failures.
 - Add or update tests for changed behavior: domain rules in `tests/domain/`, database/RLS behavior in `tests/db/`, handler behavior in `tests/api/`, and browser behavior in `tests/e2e/`.
+- Multi-language browser tests live in `tests/e2e-i18n/` (`playwright.i18n.config.ts`, `en,vi,ja`); `tests/e2e/` runs in `vi` only.
 - The regular Vitest suite (`tests/**/*.test.ts`) covers domain, database, API, and Drive adapter tests. Database tests run on in-process PGlite and load the SQL files from `db/migrations/` themselves, so a migration a test depends on must be loaded in that test file. Playwright is the E2E runner. No Vue component-test setup is installed; do not imply otherwise or add dependencies without approval.
 - Avoid running live Neon checks against production. Use the dedicated test database/branch and review the scripts/docs before any live operation.
 - Preserve secrets in environment configuration; never add secrets, real credentials, or private URLs to code, tests, or docs.
@@ -95,11 +99,11 @@ Detailed server/API instructions: `.agents/instructions/server-api.instructions.
 - Unit/domain/database tests: `npm test`
 - Single test file or test name: `npx vitest run tests/domain/selection.test.ts`, `npx vitest run -t "name fragment"`
 - Typecheck: `npm run typecheck`
-- Browser E2E: `npm run test:e2e -- --project=chromium` (requires `npx playwright install chromium`); single spec: `npm run test:e2e -- --project=chromium tests/e2e/gallery.spec.ts`. Playwright starts its own dev server on port 43627. Analytics E2E uses `npm run test:e2e:analytics`.
+- Browser E2E: `npm run test:e2e -- --project=chromium` (requires `npx playwright install chromium`); single spec: `npm run test:e2e -- --project=chromium tests/e2e/gallery.spec.ts`. Playwright starts its own dev server on port 43627. Analytics E2E uses `npm run test:e2e:analytics`. Multi-language E2E uses `npm run test:e2e:i18n -- --project=chromium` (also `webkit`); it uses the same port, so run one Playwright command at a time.
 - Database migrations: `npm run db:migrate` (direct owner URL from `.env`).
 - Live checks (`test:neon`, `test:*-neon`, `test:studio-http`, `test:drive-*`, `measure:*`) hit real Neon/Drive and need test-branch variables from `README.md`; run only when asked.
 - Lint: no lint script is defined.
-- CI order (`.github/workflows/ci.yml`): `typecheck`, `test`, `build`, Chromium E2E; live Neon checks run only when test secrets are set.
+- CI order (`.github/workflows/ci.yml`): `typecheck`, `test`, `build`, Chromium E2E, multi-language E2E (`test:e2e:i18n`) on Chromium and WebKit; live Neon checks run only when test secrets are set.
 
 ## Skills
 

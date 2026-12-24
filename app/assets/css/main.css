@@ -67,6 +67,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html:lang(ja) {
+  font-family: Inter, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", Meiryo, system-ui, sans-serif;
+}
+
 body { margin: 0; }
 body:has(dialog[open]) { overflow: hidden; }
 button, a, summary, [role="button"] { touch-action: manipulation; }

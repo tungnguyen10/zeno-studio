@@ -5,6 +5,7 @@ import { onMounted, ref } from 'vue'
 import { authClient } from '~/lib/auth-client'
 import { studioAlbumErrorMessage } from '~/lib/studio-album-error'
 
+const { localePath } = useAppLocale()
 const route = useRoute()
 const albumId = String(route.params.albumId)
 const apiRoot = `/api/guest/albums/${albumId}`
@@ -102,6 +103,6 @@ async function claim() {
         </div>
       </div>
     </section>
-    <AlbumWorkspace v-if="ready" :api-root="apiRoot" back-to="/" :results-to="`/guest/albums/${albumId}/results`" />
+    <AlbumWorkspace v-if="ready" :api-root="apiRoot" :back-to="localePath('/')" :results-to="`/guest/albums/${albumId}/results`" />
   </div>
 </template>

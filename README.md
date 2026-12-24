@@ -60,6 +60,20 @@ Không cần tạo album để đo riêng đường truyền ảnh Drive: chạy
 
 Kiểm download với Drive thật: migrate **Neon test branch riêng** qua `db:migrate`, build Nitro, cấu hình `NUXT_DATABASE_TEST_URL`/`NUXT_DATABASE_TEST_DIRECT_URL`, `NUXT_BETTER_AUTH_SECRET`, `NUXT_DOWNLOAD_TICKET_SECRET` (ngẫu nhiên ít nhất 32 ký tự), `NUXT_GOOGLE_API_KEY` và `NUXT_DRIVE_SAMPLE_FOLDER_URL`, rồi chạy `npm run test:drive-download`. Script tạo/xóa album thử trên test branch, so SHA-256 file gốc và ZIP với Drive, kiểm mặc định tắt và thu hồi quyền; báo rõ fixture MIME/resource key còn thiếu. Không trỏ URL test vào branch dev/production. Để đo baseline đọc nguồn Drive trên folder thử, đặt `ZENO_DRIVE_DOWNLOAD_MEASURE=1` rồi chạy `npm run measure:drive-downloads`; mặc định tối đa 96 MiB dữ liệu tải trong một lượt (đổi bằng `ZENO_DOWNLOAD_MEASURE_MAX_BYTES`). Báo cáo này chỉ đo nguồn Drive và cách chia phần, chưa đo server/Vercel, 4G, LCP hay thiết bị thật. Xem [tiến độ](docs/implementation-progress.md) trước khi bật trên môi trường người dùng.
 
+## Ngôn ngữ
+
+`NUXT_PUBLIC_LOCALES` liệt kê ngôn ngữ đang bật (`en`, `vi`, `ja`, cách nhau bằng dấu phẩy); ngôn ngữ đầu tiên là mặc định. Giá trị được đọc lúc server chạy, đổi không cần sửa code. Trên Vercel, thay đổi biến môi trường chỉ có hiệu lực sau khi redeploy.
+
+| `NUXT_PUBLIC_LOCALES` | `/` | `/vi` | `/ja` | Bộ chọn ngôn ngữ |
+| --- | --- | --- | --- | --- |
+| Không đặt, hoặc `vi` | Tiếng Việt như trước | 302 về `/` | 404 | Ẩn |
+| `en,vi,ja` | Tiếng Anh | Tiếng Việt | Tiếng Nhật | Hiện |
+| `en,vi` | Tiếng Anh | Tiếng Việt | 404 | Hiện, không có tiếng Nhật |
+
+Chỉ `/`, `/create` và `/tools/file-filter` có đường dẫn theo ngôn ngữ. Hiện mới dịch header, footer, bộ chọn và gợi ý ngôn ngữ; nội dung trang vẫn là tiếng Việt, nên giữ Production ở `vi` đến khi phát hành V2.
+
+**Cảnh báo:** sau khi đã phát hành nhiều ngôn ngữ, quay lại `vi` làm hỏng các URL `/vi` và `/ja` đã được công cụ tìm kiếm lập chỉ mục (`/vi` chỉ còn chuyển tạm về `/`, `/ja` trả 404).
+
 ## Kiểm tra
 
 ```sh
@@ -68,6 +82,7 @@ npm test
 npm run build
 npx playwright install chromium
 npm run test:e2e -- --project=chromium
+npm run test:e2e:i18n -- --project=chromium
 ```
 
 CI chạy các bước trên; `test:neon`, `test:auth-neon`, `test:studio-http` và `test:album-neon` chạy thêm khi secret test được cấu hình. `npm audit --omit=dev` còn 14 advisory trong cây Nuxt. Xem [tiến độ](docs/implementation-progress.md) trước release; không ép downgrade từ Nuxt 4 sang Nuxt 3.

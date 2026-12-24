@@ -1,0 +1,19 @@
+{
+  "language": {
+    "label": "Ngôn ngữ",
+    "failed": "Chưa đổi được ngôn ngữ. Vui lòng thử lại."
+  },
+  "header": {
+    "home": "Zeno Studio – Trang chủ"
+  },
+  "footer": {
+    "madeBy": "Sản phẩm của {company}",
+    "nav": "Liên kết cuối trang",
+    "create": "Tạo album",
+    "studio": "Studio",
+    "filter": "Lọc file",
+    "taxId": "MST {id}",
+    "privacy": "Bảo mật",
+    "terms": "Điều khoản"
+  }
+}

@@ -6,7 +6,8 @@ import { STATUS_BADGE_CLASSES, albumManageItems, expiryLabel, selectionProgress,
 const props = defineProps<{ albums: StudioAlbum[]; studioId: string; canManage: boolean; canShare: boolean }>()
 const emit = defineEmits<{ published: []; manage: [action: AlbumManageAction, album: StudioAlbum] }>()
 
-const dateFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: 'numeric', month: 'numeric', year: 'numeric' })
+const format = useLocaleFormat()
+const dateOptions = { timeZone: 'Asia/Ho_Chi_Minh', day: 'numeric', month: 'numeric', year: 'numeric' } as const
 
 const rows = computed(() => props.albums.map(album => {
   const status = effectiveStatus(album)
@@ -51,7 +52,7 @@ const rows = computed(() => props.albums.map(album => {
           </td>
           <td class="whitespace-nowrap px-4 py-4 tabular-nums">
             <span class="block" :class="row.expiring || row.status === 'EXPIRED' ? 'font-semibold text-danger' : ''">{{ expiryLabel(row.status, row.remaining) }}</span>
-            <span class="text-xs text-muted">{{ dateFormat.format(new Date(row.album.expiresAt)) }}</span>
+            <span class="text-xs text-muted">{{ format.date(row.album.expiresAt, dateOptions) }}</span>
           </td>
           <td class="px-5 py-3">
             <div class="ml-auto flex w-max items-center justify-end gap-2">

@@ -28,7 +28,8 @@
     "test:drive-preview-http": "node --env-file-if-exists=.env --import tsx tests/live/preview-drive-album-http.ts",
     "test:drive-download": "node --env-file-if-exists=.env --import tsx tests/live/drive-download.ts",
     "measure:drive-downloads": "node --env-file-if-exists=.env --import tsx scripts/measure-drive-downloads.ts",
-    "test:e2e:analytics": "playwright test --config playwright.analytics.config.ts --project=chromium"
+    "test:e2e:analytics": "playwright test --config playwright.analytics.config.ts --project=chromium",
+    "test:e2e:i18n": "playwright test --config playwright.i18n.config.ts"
   },
   "dependencies": {
     "@neon/config": "^1.9.1",
@@ -45,6 +46,7 @@
     "qrcode": "^1.5.4",
     "tailwindcss": "^4.3.3",
     "vue": "^3.5.43",
+    "vue-i18n": "11.5.3",
     "vue-router": "^5.4.0"
   },
   "devDependencies": {

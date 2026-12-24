@@ -1,8 +1,26 @@
 import tailwindcss from '@tailwindcss/vite'
+import { LOCALES, LOCALIZED_PATHS } from './shared/i18n/locale'
 
 export default defineNuxtConfig({
   compatibilityDate: '2026-10-13',
   modules: ['@pinia/nuxt'],
+  hooks: {
+    // Dynamic chunks are prefetched by default, which would download every language on every page.
+    'build:manifest'(manifest) {
+      for (const [source, chunk] of Object.entries(manifest)) {
+        if (source.includes('i18n/locales/')) chunk.prefetch = chunk.preload = false
+      }
+    },
+    'pages:extend'(pages) {
+      for (const page of pages) {
+        if (!(LOCALIZED_PATHS as readonly string[]).includes(page.path)) continue
+        // Every prefix is registered because the enabled list is read at runtime; the middleware rejects the rest.
+        page.alias = LOCALES.map(locale => `/${locale}${page.path === '/' ? '' : page.path}`)
+        // Without a fixed key a language change remounts the page and loses what was typed.
+        page.meta = { ...page.meta, key: page.path }
+      }
+    },
+  },
   nitro: {
     vercel: {
       // Same region as the Neon database (aws-ap-southeast-1) and closest to Vietnamese users.
@@ -23,7 +41,6 @@ export default defineNuxtConfig({
   },
   app: {
     head: {
-      htmlAttrs: { lang: 'vi' },
       meta: [{ name: 'theme-color', content: '#f8f7f3' }],
       link: [
         { rel: 'icon', href: '/favicon.ico' },
@@ -35,10 +52,15 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   vite: {
     plugins: [tailwindcss()],
+    // Only the Composition API is used. `<i18n-t>` needs the full install and messages compile at runtime.
+    define: { __VUE_I18N_LEGACY_API__: false, __INTLIFY_PROD_DEVTOOLS__: false },
+    // vue-i18n nests devtools-api 6, which Nuxt leaves unbundled: dev then serves modules from an `api/`
+    // folder, indistinguishable from API calls in request logs and mocks. Use the root copy instead.
+    resolve: { dedupe: ['@vue/devtools-api'] },
     // Dev only: these deps are reached only from lazily loaded routes, so a cold dev server discovered them
     // mid-session, re-optimized and answered in-flight imports with 504 "Outdated Optimize Dep" (CI E2E overlay).
     // Keep this in step with the third-party packages imported under app/.
-    optimizeDeps: { include: ['@vue/devtools-core', '@tanstack/vue-virtual', 'better-auth/vue', 'qrcode'] },
+    optimizeDeps: { include: ['@vue/devtools-core', '@tanstack/vue-virtual', 'better-auth/vue', 'qrcode', 'vue-i18n'] },
   },
   runtimeConfig: {
     databaseUrl: '',
@@ -56,6 +78,8 @@ export default defineNuxtConfig({
     public: {
       // Absolute origin for canonical, sitemap and structured data; falls back to the request origin.
       siteUrl: '',
+      // Comma-separated enabled languages, the first being the default. Empty means Vietnamese only.
+      locales: '',
       analyticsEnvironment: process.env.VERCEL_ENV === 'production' ? 'production' : process.env.VERCEL_ENV === 'preview' ? 'staging' : 'development',
       analyticsAppVersion: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || 'local',
       ga4Enabled: '',

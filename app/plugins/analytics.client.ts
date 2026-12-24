@@ -1,6 +1,7 @@
 import { safePage, safeReferrer } from '~/lib/analytics-model'
 import { createAnalyticsDispatcher, registerAnalyticsSender } from '~/lib/analytics-events'
 import { analyticsCommonContext, isAnalyticsEnabled } from '~/lib/analytics-config'
+import { splitLocalePath } from '~~/shared/i18n/locale'
 
 type AnalyticsWindow = Window & {
   dataLayer?: IArguments[]
@@ -28,7 +29,9 @@ export default defineNuxtPlugin(nuxtApp => {
   // Register during setup: page mounted hooks can run before app:mounted.
   const unregister = registerAnalyticsSender(event => dispatcher.send(event))
 
-  function pageView(path: string): void {
+  function pageView(rawPath: string): void {
+    // The same page in another language is not a new page view.
+    const path = splitLocalePath(rawPath).path
     if (!active || disposed || path === lastPath) return
     try {
       const page = safePage(path, location.origin)

@@ -1,0 +1,59 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { createI18n } from 'vue-i18n'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { loadMessages } from '../../i18n/messages'
+import { LOCALES, type Locale } from '../../shared/i18n/locale'
+
+const localesDir = fileURLToPath(new URL('../../i18n/locales', import.meta.url))
+const groupsOnDisk = (locale: Locale) => readdirSync(`${localesDir}/${locale}`)
+  .filter(file => file.endsWith('.json'))
+  .map(file => file.slice(0, -'.json'.length))
+  .sort()
+const readGroup = (locale: Locale, group: string): unknown => JSON.parse(readFileSync(`${localesDir}/${locale}/${group}.json`, 'utf8'))
+
+function flatten(value: unknown, path: string, into: Record<string, string> = {}) {
+  if (typeof value === 'string') into[path] = value
+  else {
+    expect(Object.prototype.toString.call(value), `${path} must be a string or a group of strings`).toBe('[object Object]')
+    for (const [key, child] of Object.entries(value as object)) flatten(child, path ? `${path}.${key}` : key, into)
+  }
+  return into
+}
+
+const placeholders = (message: string) => [...new Set(message.match(/\{\w+\}/g))].sort()
+
+const messages = {} as Record<Locale, Record<string, unknown>>
+const flat = {} as Record<Locale, Record<string, string>>
+
+beforeAll(async () => {
+  for (const locale of LOCALES) {
+    messages[locale] = await loadMessages(locale)
+    flat[locale] = flatten(messages[locale], '')
+  }
+})
+
+describe.each(LOCALES)('%s dictionary', (locale) => {
+  it('registers every group found on disk with its own language', () => {
+    expect(Object.keys(messages[locale]).sort()).toEqual(groupsOnDisk(locale))
+    expect(groupsOnDisk(locale)).toEqual(groupsOnDisk('en'))
+    for (const group of groupsOnDisk(locale)) expect(messages[locale][group], group).toEqual(readGroup(locale, group))
+  })
+
+  it('has the same keys and placeholders as English, with no blank text', () => {
+    expect(Object.keys(flat[locale]).sort()).toEqual(Object.keys(flat.en).sort())
+    for (const [key, message] of Object.entries(flat[locale])) {
+      expect(placeholders(message), `${locale} ${key}`).toEqual(placeholders(flat.en[key]!))
+      expect(message.trim(), `${locale} ${key}`).not.toBe('')
+    }
+  })
+
+  it('formats every message with vue-i18n', () => {
+    const i18n = createI18n({ legacy: false, locale, messages: { [locale]: messages[locale] as Record<string, string> } })
+    for (const [key, message] of Object.entries(flat[locale])) {
+      const params = Object.fromEntries(placeholders(message).map(name => [name.slice(1, -1), 'x']))
+      expect(() => i18n.global.t(key, params), `${locale} ${key}`).not.toThrow()
+      expect(i18n.global.t(key, params), `${locale} ${key}`).not.toBe(key)
+    }
+  })
+})

@@ -3,7 +3,7 @@ import { computed } from 'vue'
 
 const props = defineProps<{ title: string; points: Array<{ date: string; value: number }>; unit: string }>()
 const maximum = computed(() => Math.max(1, ...props.points.map(point => point.value)))
-const format = new Intl.NumberFormat('vi-VN')
+const format = useLocaleFormat()
 </script>
 
 <template>
@@ -13,7 +13,7 @@ const format = new Intl.NumberFormat('vi-VN')
     <div v-else class="mt-4 max-w-full overflow-x-auto pb-2">
       <ol class="flex min-w-max items-end gap-1" :aria-label="title">
         <li v-for="point in points" :key="point.date" class="flex w-5 flex-col items-center gap-1">
-          <span class="sr-only">{{ point.date }}: {{ format.format(point.value) }} {{ unit }}</span>
+          <span class="sr-only">{{ point.date }}: {{ format.number(point.value) }} {{ unit }}</span>
           <span aria-hidden="true" class="w-3 rounded-t bg-brand" :style="{ height: `${Math.max(3, Math.round(point.value / maximum * 112))}px` }" />
         </li>
       </ol>

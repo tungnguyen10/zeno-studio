@@ -6,7 +6,8 @@ const props = defineProps<{
   summary: ResultSummary
 }>()
 
-const finalizedLabel = computed(() => new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(props.summary.finalizedAt)))
+const format = useLocaleFormat()
+const finalizedLabel = computed(() => format.date(props.summary.finalizedAt, { dateStyle: 'medium', timeStyle: 'short' }))
 </script>
 
 <template>

@@ -6,6 +6,7 @@ import { FAQS, ORGANIZATION, SITE_DESCRIPTION, SITE_NAME, WORKFLOW_STEPS as STEP
 const CONTAINER = 'mx-auto w-full max-w-7xl px-6 max-[349px]:px-4 min-[761px]:px-8 min-[1101px]:px-12'
 
 const page = publicPage('/')
+const { localePath } = useAppLocale()
 useSeoMeta({
   title: page.title,
   description: page.description,
@@ -153,7 +154,7 @@ const AUDIENCES = [
               </li>
             </ul>
             <div class="mt-8 flex flex-col gap-4 motion-safe:animate-hero-rise @md:flex-row @md:items-center @md:gap-5" style="animation-delay: 420ms">
-              <NuxtLink to="/create" class="focus-ring group inline-flex min-h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-brand px-7 font-semibold text-white shadow-lg shadow-brand/20 transition-[background-color,box-shadow] hover:bg-brand-dark hover:shadow-xl hover:shadow-brand/25 @md:w-auto">
+              <NuxtLink :to="localePath('/create')" class="focus-ring group inline-flex min-h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-brand px-7 font-semibold text-white shadow-lg shadow-brand/20 transition-[background-color,box-shadow] hover:bg-brand-dark hover:shadow-xl hover:shadow-brand/25 @md:w-auto">
                 Tạo album miễn phí
                 <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"><path d="M4 10h11M11 5.5 15.5 10 11 14.5" /></svg>
               </NuxtLink>
@@ -253,7 +254,7 @@ const AUDIENCES = [
             <h2 id="cta-title" class="text-2xl font-semibold tracking-tight text-balance sm:text-4xl">Gửi album đầu tiên trong vài phút</h2>
             <p class="mt-3 max-w-xl leading-7 text-pretty text-white/75">Dán link Google Drive, nhận link cho khách chọn ảnh. Không cần đăng nhập.</p>
           </div>
-          <NuxtLink to="/create" class="inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-white px-6 font-semibold text-brand transition-colors hover:bg-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Tạo album nhanh <span aria-hidden="true">&nbsp;↗</span></NuxtLink>
+          <NuxtLink :to="localePath('/create')" class="inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-white px-6 font-semibold text-brand transition-colors hover:bg-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Tạo album nhanh <span aria-hidden="true">&nbsp;↗</span></NuxtLink>
         </div>
       </section>
     </main>

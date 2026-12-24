@@ -28,6 +28,7 @@ type SaveResult = { cycle: number; changed: boolean; status: 'saved' | 'conflict
 const NOTE_WAIT_TIMEOUT = 15000
 const route = useRoute()
 const analyticsConfig = useRuntimeConfig().public
+const format = useLocaleFormat()
 const galleryReady = ref(false)
 let reportedOpen = false
 let active = true
@@ -132,7 +133,7 @@ const subtitle = computed(() => {
   const o = overview.value
   if (!o) return ''
   const prefix = o.status === 'PUBLISHED' ? (paged.total.value ? `${paged.total.value} ảnh · ` : '') : 'Bộ ảnh đã chốt · '
-  return `${prefix}Hạn ${new Intl.DateTimeFormat('vi-VN').format(new Date(o.expiresAt))}`
+  return `${prefix}Hạn ${format.date(o.expiresAt)}`
 })
 const limitHint = computed(() => {
   const s = overview.value?.settings
