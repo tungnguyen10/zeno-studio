@@ -12,7 +12,6 @@ const store = useStudioStore()
 const albumId = String(route.params.albumId)
 const studioId = typeof route.query.studio === 'string' ? route.query.studio : ''
 const listTo = ref(`/studio?studio=${studioId}`)
-useSeoMeta({ title: 'Chi tiết album — Studio' })
 // Only needed for the role-gated actions; a failure leaves them hidden.
 onMounted(() => { void store.ensureStudios(studioId) })
 onMounted(() => { listTo.value = studioListReturn(studioId) })
@@ -29,6 +28,7 @@ const album = computed<Omit<StudioAlbum, 'noteCount' | 'previewPhotos'> | null>(
   latestVersionNumber: null, archivedAt: workspace.value.archivedAt ?? null,
 })
 const { t } = useI18n()
+useSeoMeta({ title: () => t('studio.album.seoTitle') })
 const manageItems = computed(() => store.canManage && status.value
   ? albumManageItems(status.value, !!workspace.value?.archivedAt).map(({ labelKey, ...item }) => ({ ...item, label: t(labelKey) }))
   : [])
@@ -61,7 +61,7 @@ async function manage(key: string) {
     ref="workspaceView"
     :api-root="`/api/studio/${studioId}/albums/${albumId}`"
     :back-to="listTo"
-    back-label="Album"
+    :back-label="t('studio.header.albums')"
     :results-to="`/studio/albums/${albumId}/results?studio=${studioId}`"
     :can-publish="store.canManage"
     :can-share="store.canShare"
@@ -80,12 +80,13 @@ async function manage(key: string) {
         :status="effectiveStatus({ status: current.status as AlbumStatus, expiresAt: current.expiresAt })"
         :can-publish="store.canManage"
         :can-share="store.canShare"
-        :primary="current.status === 'DRAFT' || current.status === 'PUBLISHED'"
+        labeled
+        :primary="current.status === 'DRAFT'"
         @published="reload"
       />
     </template>
   </AlbumWorkspace>
-  <div v-if="archiveError" class="fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-md"><UiNotice tone="error">{{ failureText(archiveError) }}</UiNotice></div>
+  <div v-if="archiveError" class="fixed inset-x-3 bottom-24 z-30 mx-auto max-w-md lg:bottom-4"><UiNotice tone="error">{{ failureText(archiveError) }}</UiNotice></div>
   <StudioAlbumEditDialog v-if="store.canManage" v-model:open="editOpen" :studio-id="studioId" :album="album" @changed="reloadWorkspace()" />
   <StudioAlbumDeleteDialog v-if="store.canManage" v-model:open="deleteOpen" :studio-id="studioId" :album="album" @changed="navigateTo(listTo)" />
   </div>

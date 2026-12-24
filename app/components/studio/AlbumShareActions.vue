@@ -21,6 +21,8 @@ const props = defineProps<{
   primary?: boolean
   // List rows/cards: keep the link and QR in a dialog instead of growing inline.
   compact?: boolean
+  // With `compact`: a secondary copy button that keeps its words and fills the row.
+  labeled?: boolean
   albumTitle?: string
   // Lead with "Remind", which opens the dialog that holds the reminder message.
   remind?: boolean
@@ -80,7 +82,7 @@ const showRemind = computed(() => !!props.remind && status.value === 'PUBLISHED'
 const base = 'focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors disabled:opacity-50 sm:px-5'
 const buttonClass = computed(() => [base, props.primary ? 'bg-brand text-white hover:bg-brand-dark' : 'border border-line bg-white text-brand hover:bg-tint'])
 // In list rows a secondary copy action shrinks to an icon so each row keeps one line of actions.
-const shareIconOnly = computed(() => props.compact && !props.primary)
+const shareIconOnly = computed(() => props.compact && !props.primary && !props.labeled)
 const shareLabel = computed(() => t(busy.value === 'share' ? 'studio.share.gettingLink' : copied.value ? 'studio.share.copied' : 'studio.share.copyLink'))
 // List rows repeat these buttons, so their names say which album they act on.
 const named = (action: string) => props.albumTitle ? t('studio.share.named', { action, title: props.albumTitle }) : action
@@ -177,7 +179,7 @@ async function copy(source: string | Promise<string>, success = t('studio.share.
   <div class="contents">
     <button v-if="showPublish" type="button" :disabled="busy !== null" :aria-busy="busy === 'publish'" :class="buttonClass" @click="request('publish')">{{ busy === 'publish' ? t('studio.share.publishing') : t('studio.step.publish') }}</button>
     <button v-if="showRemind" type="button" :disabled="busy !== null" :aria-label="named(t('studio.share.remind'))" :class="buttonClass" @click="openPanel">{{ t('studio.share.remind') }}</button>
-    <button v-if="showShare" type="button" :disabled="busy !== null" :aria-busy="busy === 'share'" :aria-label="named(shareLabel)" :title="shareIconOnly ? shareLabel : undefined" :class="shareIconOnly ? iconButtonClass : buttonClass" @click="share">
+    <button v-if="showShare" type="button" :disabled="busy !== null" :aria-busy="busy === 'share'" :aria-label="named(shareLabel)" :title="shareIconOnly ? shareLabel : undefined" :class="shareIconOnly ? iconButtonClass : [buttonClass, labeled && 'flex-1']" @click="share">
       <svg v-if="copied" aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="size-4"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd" /></svg>
       <svg v-else aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" class="size-4"><path d="M8.5 11.5a3 3 0 0 0 4.24 0l2.5-2.5a3 3 0 0 0-4.24-4.24L10 5.76" /><path d="M11.5 8.5a3 3 0 0 0-4.24 0l-2.5 2.5a3 3 0 0 0 4.24 4.24l1-1" /></svg>
       <template v-if="!shareIconOnly">{{ shareLabel }}</template>

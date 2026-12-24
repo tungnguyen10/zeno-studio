@@ -551,12 +551,11 @@ test.describe('studio album detail', () => {
     await page.goto(`/studio/albums/${albumId}?studio=${studioId}`)
 
     await expect(page.getByRole('heading', { name: 'Mai & Quang' })).toBeVisible()
-    const steps = page.getByRole('list', { name: 'Tiến trình album' })
-    await expect(steps.getByRole('listitem').filter({ hasText: 'Khách chọn ảnh' })).toHaveAttribute('aria-current', 'step')
+    await expect(page.getByRole('complementary')).toContainText('Khách đang chọn')
     await page.getByRole('button', { name: 'Sao chép link khách' }).click()
     await page.getByRole('button', { name: 'Link và mã QR' }).click()
     await expect(page.getByRole('dialog', { name: 'Chia sẻ Mai & Quang' }).getByRole('link', { name: /album\/.*token=/ })).toHaveAttribute('href', `http://127.0.0.1:43627/album/${albumId}?token=${customerToken}`)
-    // Studio share actions keep the icon-only copy button.
+    // The link field's own copy button stays icon-only.
     await expect(page.getByRole('button', { name: 'Sao chép lại link' })).toHaveText('')
     await page.keyboard.press('Escape')
     await expect(page.getByRole('link', { name: '← Album' })).toHaveAttribute('href', `/studio?studio=${studioId}`)

@@ -24,8 +24,6 @@ export const ALBUM_FILTERS: ReadonlyArray<{ value: AlbumFilter; labelKey: string
   { value: 'EXPIRED', labelKey: ALBUM_STATUS_KEYS.EXPIRED },
 ]
 
-export const WORKFLOW_STEP_KEYS = ['studio.workflow.draft', 'studio.workflow.picking', 'studio.workflow.finalized'] as const
-
 export const EXPIRY_WARNING_DAYS = 3
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -41,16 +39,6 @@ export function effectiveStatus(album: AlbumTiming, now: Date = new Date()): Alb
 
 export function daysLeft(expiresAt: string | Date, now: Date = new Date()): number {
   return Math.ceil((new Date(expiresAt).getTime() - now.getTime()) / DAY_MS)
-}
-
-export function workflowStepIndex(status: AlbumStatus): number | null {
-  switch (status) {
-    case 'DRAFT': return 0
-    case 'PUBLISHED': return 1
-    case 'FINALIZED': return 2
-    case 'DELIVERED': return 2
-    default: return null
-  }
 }
 
 export type NextStepKind = 'publish' | 'share' | 'finalize' | 'results' | 'detail'

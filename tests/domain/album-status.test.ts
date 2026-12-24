@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ALBUM_FILTERS, ALBUM_STATUS_KEYS, NEXT_STEP_KEYS, WORKFLOW_STEP_KEYS,
+  ALBUM_FILTERS, ALBUM_STATUS_KEYS, NEXT_STEP_KEYS,
   countByFilter, daysLeft, effectiveStatus, filterAlbums, groupAlbums, isExpiringSoon, isReadyToFinalize, nextStep, sortAlbums,
-  stripFrames, workflowStepIndex, type AlbumStatus, type ReadinessInput,
+  stripFrames, type AlbumStatus, type ReadinessInput,
 } from '../../shared/domain/album-status'
 import { loadMessages } from '../../i18n/messages'
 
@@ -23,10 +23,6 @@ describe('album status', () => {
     expect(daysLeft(new Date(now.getTime() + 60 * 60 * 1000), now)).toBe(1)
     expect(daysLeft(inDays(3), now)).toBe(3)
     expect(daysLeft(inDays(-2), now)).toBe(-2)
-  })
-
-  it('places each status on the workflow', () => {
-    expect(['DRAFT', 'PUBLISHED', 'FINALIZED', 'DELIVERED', 'EXPIRED'].map(status => workflowStepIndex(status as AlbumStatus))).toEqual([0, 1, 2, 2, null])
   })
 
   it('counts and filters albums by effective status and accent-insensitive title', () => {
@@ -218,7 +214,6 @@ describe('dictionary keys', () => {
     const text = (key: string) => key.split('.').slice(1).reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], studio)
     expect(Object.values(ALBUM_STATUS_KEYS).map(text)).toEqual(['Nháp', 'Khách đang chọn', 'Đã chốt', 'Đã bàn giao', 'Hết hạn'])
     expect(ALBUM_FILTERS.map(item => text(item.labelKey))).toEqual(['Tất cả', 'Nháp', 'Khách đang chọn', 'Đã chốt', 'Đã bàn giao', 'Hết hạn'])
-    expect(WORKFLOW_STEP_KEYS.map(text)).toEqual(['Nháp', 'Khách chọn ảnh', 'Đã chốt · Lọc file'])
     expect(Object.values(NEXT_STEP_KEYS).map(text)).toEqual(['Xuất bản', 'Chia sẻ link khách hàng', 'Xem & chốt ảnh', 'Xem kết quả', 'Chi tiết'])
     const hints = [
       nextStep({ ...base, status: 'EXPIRED' }, can),

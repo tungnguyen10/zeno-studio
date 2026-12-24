@@ -55,3 +55,64 @@ for (const language of languages) {
     })
   })
 }
+
+const albumPages = [
+  { browser: 'en-US', first: 'Create your first album', count: '45 of 50 photos chosen', notes: '1 photo has retouching notes', tabs: ["Client's picks 45", 'With notes 1', 'All 60'], finalize: 'Finalize 45 photos', share: 'Share with your client', note: 'Note on 1.jpg', menu: 'More actions', back: '← Albums', download: 'Original download permissions', folder: 'Drive folder link', create: 'Create draft album', drive: "We can't open this folder" },
+  { browser: 'vi-VN', first: 'Tạo album đầu tiên', count: '45 trên 50 ảnh đã chọn', notes: '1 ảnh có ghi chú chỉnh sửa', tabs: ['Khách đã chọn 45', 'Có ghi chú 1', 'Tất cả 60'], finalize: 'Chốt 45 ảnh', share: 'Chia sẻ với khách', note: 'Ghi chú của 1.jpg', menu: 'Thao tác khác', back: '← Album', download: 'Quyền tải ảnh gốc', folder: 'Link folder Drive', create: 'Tạo album nháp', drive: 'Không mở được folder này' },
+  { browser: 'ja-JP', first: '最初のアルバムを作成', count: '45 枚を選択（上限50枚）', notes: '1枚に補正メモがあります', tabs: ['お客様の選択 45', 'メモあり 1', 'すべて 60'], finalize: '45枚を確定', share: 'お客様と共有', note: '1.jpgのメモ', menu: 'その他の操作', back: '← アルバム', download: 'オリジナルのダウンロード権限', folder: 'ドライブのフォルダリンク', create: '下書きを作成', drive: 'このフォルダを開けません' },
+]
+
+for (const language of albumPages) {
+  test.describe(`studio album page in ${language.browser}`, () => {
+    test.use({ locale: language.browser })
+
+    test('speaks one language, as do its dialogs', async ({ page }) => {
+      const id = 'a1'
+      await page.route(url => url.pathname.startsWith('/api/'), route => {
+        const path = new URL(route.request().url()).pathname
+        if (path === '/api/auth/get-session') return json(route, { user: { id: 'u', name: 'Owner', email: 'owner@example.com', emailVerified: true }, session: { id: 's', userId: 'u' } })
+        if (path === '/api/studio') return json(route, { studios: [{ id: studioId, name: 'Zed', role: 'owner' }] })
+        if (path.endsWith(`/albums/${id}`)) return json(route, {
+          id, title: 'Mai', status: 'PUBLISHED', currentCycle: 1, expiresAt: inDays(2), canFinalize: true, hasResults: false, previousCount: 0,
+          settings: { limitKind: 'maximum', limitMin: null, limitMax: 50 }, photoCount: 60, selectedCount: 45, noteCount: 1,
+          canEditDownloadSettings: true, downloadSettings: { enabled: false, allowSingle: true, allowSelected: true, allowAll: false, availableWhen: 'anytime' },
+        })
+        if (path.endsWith('/photos')) return json(route, { items: [{ id: 'p1', sourceFileId: 'f1', filename: '1.jpg', width: 800, height: 1000, sortOrder: 0, selected: true, previouslyFinalized: false, note: 'Crop' }], nextCursor: null, total: 60, selectedCount: 45 })
+        if (path.endsWith('/albums')) return route.request().method() === 'POST'
+          ? route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ data: { code: 'drive.noAccess' } }) })
+          : json(route, { albums: [] })
+        return json(route, { isAdmin: false })
+      })
+      await page.route('https://drive.google.com/thumbnail**', route => route.abort())
+      await page.goto(`/studio/albums/${id}?studio=${studioId}`)
+      await hydrated(page)
+      await expect(page.getByRole('complementary')).toContainText(language.count)
+      await expect(page.getByRole('complementary')).toContainText(language.notes)
+      await expect(page.getByRole('button', { name: language.finalize })).toBeVisible()
+      await expect(page.getByRole('heading', { name: language.share })).toBeVisible()
+      await expect(page.getByRole('button', { name: language.tabs[0]!, exact: true }).locator('xpath=ancestor::nav').getByRole('button')).toHaveText(language.tabs)
+      await expect(page.getByRole('button', { name: language.note })).toBeVisible()
+      await expect(page.getByRole('link', { name: language.back, exact: true })).toBeVisible()
+      for (const width of [320, 390, 1440]) {
+        await page.setViewportSize({ width, height: 800 })
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), { message: `${width}px` }).toBeLessThanOrEqual(0)
+      }
+      await page.getByRole('button', { name: language.menu }).click()
+      await page.getByRole('button', { name: language.download }).click()
+      await expect(page.getByRole('dialog', { name: language.download })).toBeVisible()
+      if (language.browser !== 'vi-VN') {
+        const text = await page.locator('aside, dialog[open]').allInnerTexts()
+        expect(text.join(' ')).not.toMatch(/[ăđơư\u1EA0-\u1EF9]/iu)
+      }
+
+      await page.goto('/studio')
+      await hydrated(page)
+      await page.getByRole('button', { name: language.first }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.locator('input[name="album-title"]').fill('Mai')
+      await dialog.getByLabel(language.folder).fill('https://drive.google.com/drive/folders/folder123')
+      await dialog.getByRole('button', { name: language.create }).click()
+      await expect(dialog.getByRole('alert')).toContainText(language.drive)
+    })
+  })
+}
