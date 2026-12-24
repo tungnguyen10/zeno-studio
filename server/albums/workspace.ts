@@ -2,7 +2,7 @@ import { albumAnalyticsMetadata, type AnalyticsMetadataOptions, type AlbumAnalyt
 import type { ConnectionPool } from '../db/context'
 import { StudioOperationError } from '../studios/error'
 import { withManagedAlbum, type AlbumManager } from './manager'
-import { queryPhotoPage, type PhotoPage, type PhotoPageOptions } from './photo-page'
+import { CHOSEN, NOTE, queryPhotoPage, type PhotoPage, type PhotoPageOptions } from './photo-page'
 import type { DownloadSettings } from '../../shared/domain/download-policy'
 
 export interface StudioAlbumWorkspace extends AlbumAnalyticsMetadata {
@@ -20,6 +20,8 @@ export interface StudioAlbumWorkspace extends AlbumAnalyticsMetadata {
   canEditDownloadSettings: boolean
   photoCount: number
   selectedCount: number
+  // Chosen photos that carry a retouching note.
+  noteCount: number
 }
 
 export async function getStudioAlbumWorkspace(pool: ConnectionPool, studioId: string, userId: string, albumId: string, metadata: AnalyticsMetadataOptions = {}): Promise<StudioAlbumWorkspace> {
@@ -36,6 +38,8 @@ export async function getManagedAlbumWorkspace(pool: ConnectionPool, manager: Al
     const album = result.rows[0]
     if (!album) throw new StudioOperationError('Album không tồn tại', 404, 'album.notFound')
     const counts = await queryPhotoPage(client, albumId, { limit: 1, filter: 'all' })
+    const noted = await client.query<{ count: number }>(
+      `WITH ${CHOSEN} SELECT count(*)::integer AS count FROM chosen c WHERE ${NOTE} IS NOT NULL`, [albumId])
     const previous = await client.query<{ count: number }>(
       `SELECT (SELECT count(*)::integer FROM selection_version_items i WHERE i.selection_version_id = v.id) AS count
        FROM selection_versions v WHERE v.album_id = $1 ORDER BY v.version_number DESC LIMIT 1`, [albumId])
@@ -49,11 +53,11 @@ export async function getManagedAlbumWorkspace(pool: ConnectionPool, manager: Al
         allowSelected: album.download_allow_selected, allowAll: album.download_allow_all,
         availableWhen: album.download_available_when },
       canEditDownloadSettings: session.canEditDownloadSettings && album.status !== 'EXPIRED' && new Date(album.expires_at).getTime() > Date.now(),
-      photoCount: counts.total, selectedCount: counts.selectedCount,
+      photoCount: counts.total, selectedCount: counts.selectedCount, noteCount: noted.rows[0]?.count ?? 0,
     }
   })
 }
 
 export async function listManagedAlbumPhotos(pool: ConnectionPool, manager: AlbumManager, albumId: string, options: PhotoPageOptions): Promise<PhotoPage> {
-  return withManagedAlbum(pool, manager, albumId, 'album.view', client => queryPhotoPage(client, albumId, { ...options, includePrevious: true }))
+  return withManagedAlbum(pool, manager, albumId, 'album.view', client => queryPhotoPage(client, albumId, { ...options, includePrevious: true, includeNotes: true }))
 }

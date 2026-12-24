@@ -9,6 +9,11 @@ import { StudioOperationError } from '../studios/error'
 import { canPerform, type Role } from '../../shared/domain/workflow'
 import type { SelectionLimit } from '../../shared/domain/selection'
 
+export type PreviewPhoto = {
+  id: string
+  sourceFileId: string
+}
+
 export interface AlbumSummary extends AlbumAnalyticsMetadata {
   id: string
   title: string
@@ -19,6 +24,12 @@ export interface AlbumSummary extends AlbumAnalyticsMetadata {
   selectedCount: number
   // Upper bound of the selection limit, or null when there is none.
   selectionLimit: number | null
+  limitKind: SelectionLimit['kind']
+  limitMin: number | null
+  // Non-empty notes on the photos chosen in the current cycle.
+  noteCount: number
+  // While the customer is choosing: up to 10 chosen photos in album order. Otherwise the first photo, as a cover.
+  previewPhotos: PreviewPhoto[]
   latestVersionNumber: number | null
   archivedAt: Date | null
 }
@@ -35,6 +46,13 @@ export interface CreateAlbumInput {
 async function requireAlbumPermission(client: QueryClient, studioId: string, userId: string, action: 'album.create' | 'album.view' | 'album.publish' | 'album.settings'): Promise<void> {
   const result = await client.query<{ role: Role }>('SELECT role FROM studio_members WHERE studio_id = $1 AND user_id = $2', [studioId, userId])
   if (!result.rows[0] || !canPerform(result.rows[0].role, action)) throw new StudioOperationError('Không có quyền thao tác album', 403, 'permission.denied')
+}
+
+function limitBounds(limit: SelectionLimit): { minimum: number | null; maximum: number | null } {
+  return {
+    minimum: limit.kind === 'range' ? limit.min : limit.kind === 'minimum' || limit.kind === 'exact' ? limit.count : null,
+    maximum: limit.kind === 'range' ? limit.max : limit.kind === 'maximum' || limit.kind === 'exact' ? limit.count : null,
+  }
 }
 
 export function validateAlbumInput(input: Pick<CreateAlbumInput, 'title' | 'expiresInDays' | 'limit'>): void {
@@ -103,13 +121,21 @@ export async function createAlbum(pool: ConnectionPool, source: PhotoSourceAdapt
   const photos = await collectPhotos(source, folder)
   const id = randomUUID()
   let expiresAt: Date
+  let cover: PreviewPhoto[] = []
   await withDatabaseContext(pool, { studioId: input.studioId, userId: input.userId, scope: 'member' }, async client => {
     await requireAlbumPermission(client, input.studioId, input.userId, 'album.create')
     expiresAt = await insertAlbumRecords(client, input.studioId, id, folder, photos, input, false)
+    const first = await client.query<PreviewPhoto>(
+      'SELECT id, source_file_id AS "sourceFileId" FROM photos WHERE album_id = $1 ORDER BY sort_order, id LIMIT 1', [id])
+    cover = first.rows
   })
   const limit = input.limit
-  const selectionLimit = limit.kind === 'range' ? limit.max : limit.kind === 'maximum' || limit.kind === 'exact' ? limit.count : null
-  return { ...albumAnalyticsMetadata(id, metadata), id, title: input.title.trim(), status: 'DRAFT', expiresAt: expiresAt!, photoCount: photos.length, selectedCount: 0, selectionLimit, latestVersionNumber: null, archivedAt: null }
+  const { minimum, maximum } = limitBounds(limit)
+  return {
+    ...albumAnalyticsMetadata(id, metadata), id, title: input.title.trim(), status: 'DRAFT', expiresAt: expiresAt!, photoCount: photos.length,
+    selectedCount: 0, selectionLimit: maximum, limitKind: limit.kind, limitMin: minimum, noteCount: 0, previewPhotos: cover,
+    latestVersionNumber: null, archivedAt: null,
+  }
 }
 
 export async function insertAlbumRecords(
@@ -121,8 +147,7 @@ export async function insertAlbumRecords(
   const roundId = randomUUID()
   const expiresAt = new Date(Date.now() + input.expiresInDays * 24 * 60 * 60 * 1000)
   const limit = input.limit
-  const minimum = limit.kind === 'range' ? limit.min : limit.kind === 'minimum' || limit.kind === 'exact' ? limit.count : null
-  const maximum = limit.kind === 'range' ? limit.max : limit.kind === 'maximum' || limit.kind === 'exact' ? limit.count : null
+  const { minimum, maximum } = limitBounds(limit)
   await client.query('INSERT INTO albums (id, studio_id, title, status, expires_at, published_at) VALUES ($1, $2, $3, $4, $5, $6)',
     [albumId, studioId, input.title.trim(), published ? 'PUBLISHED' : 'DRAFT', expiresAt, published ? new Date() : null])
   await client.query(
@@ -156,20 +181,60 @@ export async function insertAlbumRecords(
 export async function getStudioAlbums(pool: ConnectionPool, studioId: string, userId: string, metadata: AnalyticsMetadataOptions = {}): Promise<AlbumSummary[]> {
   return withDatabaseContext(pool, { studioId, userId, scope: 'member' }, async client => {
     await requireAlbumPermission(client, studioId, userId, 'album.view')
-    const result = await client.query<{ id: string; title: string; status: AlbumSummary['status']; expires_at: Date; archived_at: Date | null; photo_count: number; selected_count: number; limit_max: number | null; latest_version: number | null }>(
-      `SELECT a.id, a.title, a.status, a.expires_at, a.archived_at,
+    // One query for the whole list. Selections and notes come through row-level security,
+    // so a caller who may not read them gets 0 and no chosen photos.
+    const result = await client.query<{ id: string; title: string; status: AlbumSummary['status']; expires_at: Date; archived_at: Date | null; photo_count: number; selected_count: number; note_count: number; limit_kind: SelectionLimit['kind']; limit_min: number | null; limit_max: number | null; latest_version: number | null; preview_photos: PreviewPhoto[] }>(
+      `WITH listed AS (
+         SELECT id, title, status, expires_at, archived_at, created_at, current_cycle,
+           status = 'PUBLISHED' AND expires_at > now() AS picking
+         FROM albums WHERE studio_id = $1
+       ), chosen AS (
+         SELECT s.album_id, s.photo_id, a.picking FROM listed a
+         JOIN selections s ON s.album_id = a.id
+         JOIN selection_lists l ON l.id = s.list_id
+         JOIN selection_rounds r ON r.id = l.round_id
+         WHERE l.kind = 'shared' AND r.round_number = 1 AND r.cycle = a.current_cycle
+       ), picked AS (
+         SELECT album_id, count(*)::integer AS selected_count FROM chosen GROUP BY album_id
+       ), previews AS (
+         -- Only an album still being picked shows the chosen photos, so only those are ranked.
+         SELECT album_id,
+           json_agg(json_build_object('id', id, 'sourceFileId', source_file_id) ORDER BY position) AS photos
+         FROM (
+           SELECT c.album_id, p.id, p.source_file_id,
+             row_number() OVER (PARTITION BY c.album_id ORDER BY p.sort_order, p.id) AS position
+           FROM chosen c JOIN photos p ON p.id = c.photo_id
+           WHERE c.picking
+         ) ordered
+         WHERE position <= 10
+         GROUP BY album_id
+       ), noted AS (
+         -- Photos with a note, as on the album page: two people writing on one photo still make one.
+         SELECT c.album_id, count(DISTINCT c.photo_id)::integer AS note_count
+         FROM chosen c JOIN photo_notes n ON n.photo_id = c.photo_id
+         WHERE n.body <> ''
+         GROUP BY c.album_id
+       )
+       SELECT a.id, a.title, a.status, a.expires_at, a.archived_at,
          (SELECT count(*)::integer FROM photos p WHERE p.album_id = a.id) AS photo_count,
-         (SELECT count(*)::integer FROM selections s
-            JOIN selection_lists l ON l.id = s.list_id
-            JOIN selection_rounds r ON r.id = l.round_id
-          WHERE s.album_id = a.id AND l.kind = 'shared' AND r.round_number = 1 AND r.cycle = a.current_cycle) AS selected_count,
-         st.limit_max,
-         (SELECT max(v.version_number)::integer FROM selection_versions v WHERE v.album_id = a.id) AS latest_version
-       FROM albums a LEFT JOIN album_settings st ON st.album_id = a.id
-       WHERE a.studio_id = $1 ORDER BY a.created_at DESC`, [studioId])
+         COALESCE(picked.selected_count, 0) AS selected_count,
+         COALESCE(noted.note_count, 0) AS note_count,
+         st.limit_kind, st.limit_min, st.limit_max,
+         (SELECT max(v.version_number)::integer FROM selection_versions v WHERE v.album_id = a.id) AS latest_version,
+         CASE WHEN a.picking THEN COALESCE(previews.photos, '[]'::json)
+           ELSE COALESCE((SELECT json_agg(json_build_object('id', f.id, 'sourceFileId', f.source_file_id))
+             FROM (SELECT id, source_file_id FROM photos WHERE album_id = a.id ORDER BY sort_order, id LIMIT 1) f), '[]'::json)
+         END AS preview_photos
+       FROM listed a
+       LEFT JOIN album_settings st ON st.album_id = a.id
+       LEFT JOIN picked ON picked.album_id = a.id
+       LEFT JOIN previews ON previews.album_id = a.id
+       LEFT JOIN noted ON noted.album_id = a.id
+       ORDER BY a.created_at DESC`, [studioId])
     return result.rows.map(row => ({
       ...albumAnalyticsMetadata(row.id, metadata), id: row.id, title: row.title, status: row.status, expiresAt: row.expires_at, photoCount: row.photo_count,
-      selectedCount: row.selected_count, selectionLimit: row.limit_max, latestVersionNumber: row.latest_version, archivedAt: row.archived_at,
+      selectedCount: row.selected_count, selectionLimit: row.limit_max, limitKind: row.limit_kind, limitMin: row.limit_min,
+      noteCount: row.note_count, previewPhotos: row.preview_photos, latestVersionNumber: row.latest_version, archivedAt: row.archived_at,
     }))
   })
 }
@@ -201,8 +266,7 @@ export async function updateStudioAlbum(pool: ConnectionPool, studioId: string, 
     }
     if (input.limit !== undefined) {
       const limit = input.limit
-      const minimum = limit.kind === 'range' ? limit.min : limit.kind === 'minimum' || limit.kind === 'exact' ? limit.count : null
-      const maximum = limit.kind === 'range' ? limit.max : limit.kind === 'maximum' || limit.kind === 'exact' ? limit.count : null
+      const { minimum, maximum } = limitBounds(limit)
       await client.query('UPDATE album_settings SET limit_kind = $1, limit_min = $2, limit_max = $3 WHERE album_id = $4', [limit.kind, minimum, maximum, albumId])
     }
   })
