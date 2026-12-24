@@ -16,7 +16,7 @@ export const ERROR_CODES = [
   'note.closed', 'note.photoNotSelected', 'note.invalid',
   'photo.notFound', 'photo.loadFailed',
   'drive.linkInvalid', 'drive.noAccess', 'drive.empty', 'drive.tooManyPhotos', 'drive.busy', 'drive.unavailable',
-  'download.notAllowed', 'download.ticketInvalid', 'download.changed', 'download.empty', 'download.tooLarge',
+  'download.notAllowed', 'download.waitingForFinalize', 'download.ticketInvalid', 'download.changed', 'download.empty', 'download.tooLarge',
   'download.originalUnavailable', 'download.limited',
   'analytics.unavailable', 'analytics.busy', 'analytics.disabled',
   'server.notConfigured',

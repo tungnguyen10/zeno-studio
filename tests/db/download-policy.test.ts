@@ -47,7 +47,7 @@ describe('customer download capabilities under RLS', () => {
     expect((await getAlbumOverview(pool, access)).download).toMatchObject({
       canSingle: false, canSelected: false, reason: 'waiting_for_finalize',
     })
-    await expect(requireCustomerDownload(pool, access, 'single')).rejects.toMatchObject({ statusCode: 403, code: 'download.notAllowed' })
+    await expect(requireCustomerDownload(pool, access, 'single')).rejects.toMatchObject({ statusCode: 403, code: 'download.waitingForFinalize' })
 
     const photo = (await listAlbumPhotos(pool, access)).items[0]!
     await setPhotoSelection(pool, access, photo.id, true, 0)
@@ -61,6 +61,6 @@ describe('customer download capabilities under RLS', () => {
     expect((await getAlbumOverview(pool, access)).download).toMatchObject({
       canSingle: false, canSelected: false, reason: 'waiting_for_finalize',
     })
-    await expect(requireCustomerDownload(pool, access, 'selected')).rejects.toMatchObject({ statusCode: 403, code: 'download.notAllowed' })
+    await expect(requireCustomerDownload(pool, access, 'selected')).rejects.toMatchObject({ statusCode: 403, code: 'download.waitingForFinalize' })
   })
 })

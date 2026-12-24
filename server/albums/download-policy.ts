@@ -69,7 +69,8 @@ export async function requireCustomerDownload(pool: ConnectionPool, access: Albu
   if (!permitted) {
     throw new StudioOperationError(capabilities.reason === 'waiting_for_finalize'
       ? 'Studio chỉ cho tải sau khi chốt vòng chọn hiện tại'
-      : 'Studio chưa cho phép tải ảnh này', 403, 'download.notAllowed')
+      : 'Studio chưa cho phép tải ảnh này', 403,
+      capabilities.reason === 'waiting_for_finalize' ? 'download.waitingForFinalize' : 'download.notAllowed')
   }
   return capabilities
 }
