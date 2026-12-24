@@ -149,6 +149,8 @@ export function buildAnalyticsEvent(input: AnalyticsEvent): BuiltAnalyticsEvent 
     if (required[name]?.some(key => event[key] === undefined)) return null
     if (name === 'file_match_completed' && !standalone && (event.version_number === undefined || event.cycle === undefined)) return null
     if (!preAlbum.has(name) && !standalone && !validIdentity) return null
+    // Each way of sharing has one channel.
+    if (name === 'album_shared' && event.share_channel !== (event.share_method === 'native' ? 'system_sheet' : 'copy_link')) return null
     const params: Record<string, string | number> = {}
     if (validIdentity && !standalone) params.album_id = identity
     const allowed = [...(fields[name] ?? []), 'screen_name', ...(standalone ? [] : ['actor_type', 'cycle'])]

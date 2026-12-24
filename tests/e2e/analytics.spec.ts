@@ -171,6 +171,13 @@ for (const clipboardOk of [true, false]) {
     await expect.poll(async () => (await events(page, 'album_shared')).length).toBe(before + 1)
     const shares = await events(page, 'album_shared')
     expect(shares.at(-1)).toEqual(['event', 'album_shared', expect.objectContaining({ album_id: analytics.albumId, screen_name: 'album_create', share_method: 'native', share_content: 'message', share_channel: 'system_sheet' })])
+    // A message with the link edited out of it shares no album, by either route.
+    await page.getByLabel('Lời nhắn gửi khách').fill('Ảnh cưới xong rồi nhé')
+    await page.getByRole('button', { name: 'Gửi cho khách', exact: true }).click()
+    await page.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: undefined }))
+    await page.getByRole('button', { name: 'Gửi cho khách', exact: true }).click()
+    if (clipboardOk) await expect(page.getByText('Đã sao chép lời nhắn.', { exact: true })).toBeVisible()
+    expect(await events(page, 'album_shared')).toHaveLength(before + 1)
     expect(JSON.stringify(shares)).not.toMatch(/token|Private title|\/album\/|\/guest\/|đã sẵn sàng/)
     expect(JSON.stringify(await commands(page))).not.toContain(workflowToken)
     const names = (await commands(page)).filter(call => call[0] === 'event').map(call => call[1])

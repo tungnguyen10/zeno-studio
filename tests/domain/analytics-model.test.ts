@@ -30,4 +30,10 @@ describe('safe GA4 metadata', () => {
     const native = { ...event, share_method: 'native', share_content: 'message', share_channel: 'system_sheet' } as const
     expect(buildAnalyticsEvent(native)?.params).toEqual({ album_id: analytics.albumId, share_method: 'native', share_content: 'message', share_channel: 'system_sheet' })
   })
+
+  it('rejects a share method paired with the other channel', () => {
+    const event = { name: 'album_shared', share_content: 'message', analytics: { albumId: `alb_${'a'.repeat(64)}` } } as const
+    expect(buildAnalyticsEvent({ ...event, share_method: 'clipboard', share_channel: 'system_sheet' })).toBeNull()
+    expect(buildAnalyticsEvent({ ...event, share_method: 'native', share_channel: 'copy_link' })).toBeNull()
+  })
 })

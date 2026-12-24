@@ -49,21 +49,23 @@ let sharing = false
 async function share() {
   if (sharing) return
   const message = text.value
+  // A message with the link edited out of it shares no album, so it is not reported as one.
+  const withLink = message.includes(props.link)
   reset('message')
   reset('customer')
   if (typeof navigator.share === 'function') {
     sharing = true
     try {
       await navigator.share({ text: message })
-      emit('shared', 'message', 'system')
+      if (withLink) emit('shared', 'message', 'system')
       return
     } catch (cause) {
       // Closing the sheet is a choice, not a failure. Anything else falls back to copying.
       if (cause instanceof DOMException && cause.name === 'AbortError') return
     } finally { sharing = false }
   }
-  copiedWithLink.value = message.includes(props.link)
-  if (await copy(message, 'message')) emit('shared', 'message', 'clipboard')
+  copiedWithLink.value = withLink
+  if (await copy(message, 'message') && withLink) emit('shared', 'message', 'clipboard')
 }
 
 async function copyLink() {
