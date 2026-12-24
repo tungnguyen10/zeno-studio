@@ -1,9 +1,11 @@
 import type { AnalyticsIdentity } from '~~/shared/domain/analytics'
 import { trackAnalyticsEvent } from '~/lib/analytics-events'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { localFilterError, translateFilterText, type FilterText } from '~/lib/local-filter-error'
 import { excludeUnderPaths, matchLocalPhotos, unknownExtensionSummary, type MatchOptions, type PhotoMatchResult } from '~~/shared/domain/file-matching'
 import { ambiguousFolderOptions, applyFolderPreference, keepValidResolutions, resolutionKey, skipRemaining, SKIP_RESOLUTION } from '~~/shared/domain/ambiguous-resolution'
-import { destinationCollisionKey, parseDestinationPath } from '~~/shared/domain/destination-path'
+import { destinationCollisionKey, destinationConflicts, LocalFilterError, parseDestinationPath } from '~~/shared/domain/destination-path'
 import { buildFilterReports, type FilterManifestItem, type FilterReportEntry } from '~~/shared/domain/local-filter-reports'
 import { scanDirectory, type IndexedFile } from '~~/app/services/local-filter/directoryScanner'
 import { destinationFiles, openRelativeDestination } from '~~/app/services/local-filter/destination'
@@ -47,6 +49,9 @@ export interface PreviousCopy { copied: number; skipped: number; failed: number;
 
 export function useLocalPhotoFilter(options: LocalFilterOptions) {
   const { mode, reportMatch, storageKey } = options
+  const { t } = useI18n()
+  /** Call from a template or a `computed`, so text already shown follows a language change. */
+  const say = (text: FilterText) => translateFilterText(t, text)
   const currentManifest = () => toValue(options.manifest)
   const supported = ref(false)
   const source = shallowRef<FileSystemDirectoryHandle | null>(null)
@@ -68,14 +73,15 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
   const resolutions = ref<Record<string, string>>({})
   const outputNames = ref<Record<string, string>>({})
   const existingPaths = shallowRef<Set<string>>(new Set())
-  const scanWarnings = shallowRef<string[]>([])
+  const scanWarnings = shallowRef<FilterText[]>([])
   const scanCount = ref(0)
   const phase = ref<'setup' | 'scanning' | 'preview' | 'copying' | 'result'>('setup')
   const isCopying = () => phase.value === 'copying'
-  const message = ref('')
+  /** Sentences read one after another; empty when there is nothing to say. */
+  const message = shallowRef<FilterText[]>([])
   /** 'error' messages describe a problem (announced as alerts); 'info' messages report progress. */
   const messageTone = ref<'info' | 'error'>('info')
-  const reportError = ref('')
+  const reportError = shallowRef<FilterText | null>(null)
   const previousCopy: Ref<PreviousCopy | null> = ref(null)
   const outcomes = shallowRef<CopyOutcome[]>([])
   const progressName = ref('')
@@ -103,11 +109,11 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
       if (!rememberedTouched) remembered.value = entry
     })
   })
-  const destinationLabel = computed(() => destinationMode.value === 'picker' ? externalDestination.value?.name ?? 'Chưa chọn thư mục' : destinationMode.value === 'auto' ? 'RAW/SELECTED' : `RAW/${relativePath.value.replaceAll('\\', '/')}`)
-  const pathError = computed(() => {
-    if (destinationMode.value !== 'relative') return ''
-    try { parseDestinationPath(relativePath.value); return '' }
-    catch (error) { return error instanceof Error ? error.message : 'Đường dẫn không hợp lệ' }
+  const destinationLabel = computed(() => destinationMode.value === 'picker' ? externalDestination.value?.name ?? t('filter.destination.none') : destinationMode.value === 'auto' ? 'RAW/SELECTED' : `RAW/${relativePath.value.replaceAll('\\', '/')}`)
+  const pathError = computed<FilterText | null>(() => {
+    if (destinationMode.value !== 'relative') return null
+    try { parseDestinationPath(relativePath.value); return null }
+    catch (error) { return localFilterError(error, 'filter.error.path') }
   })
 
   const selected = computed<Selected[]>(() => {
@@ -149,21 +155,9 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
     }
     return [...byPath.values()]
   })
-  const conflicts = computed(() => {
-    const names = new Map<string, string>()
-    const found: string[] = []
-    for (const item of planned.value) {
-      try { parseDestinationPath(item.outputPath) }
-      catch { found.push(`${item.outputPath}: tên đích không hợp lệ`); continue }
-      const key = destinationCollisionKey(item.outputPath)
-      if (names.has(key) && names.get(key) !== item.sourcePath) found.push(`${item.outputPath}: nhiều file cùng tên đích`)
-      else if (existingPaths.value.has(key)) found.push(`${item.outputPath}: đã có ở đích`)
-      names.set(key, item.sourcePath)
-    }
-    return found
-  })
-  const blockingConflicts = computed(() => conflicts.value.filter(item => !item.endsWith(': đã có ở đích')))
-  const existingConflicts = computed(() => conflicts.value.filter(item => item.endsWith(': đã có ở đích')))
+  const conflicts = computed(() => destinationConflicts(planned.value, existingPaths.value))
+  const blockingConflicts = computed(() => conflicts.value.filter(item => item.kind !== 'exists'))
+  const existingConflicts = computed(() => conflicts.value.filter(item => item.kind === 'exists'))
   const skippedUnknown = computed(() => preview.value?.skippedUnknown ?? [])
   const unknownSummary = computed(() => preview.value ? unknownExtensionSummary(preview.value) : [])
   const folderOptions: ComputedRef<Array<{ folder: string; resolves: number }>> = computed(() => preview.value ? ambiguousFolderOptions(preview.value.ambiguous) : [])
@@ -176,8 +170,10 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
     cancelled: outcomes.value.filter(item => item.status === 'cancelled').length,
   }))
 
-  function info(text: string) { message.value = text; messageTone.value = 'info' }
-  function fail(text: string) { message.value = text; messageTone.value = 'error' }
+  function info(text: FilterText) { message.value = [text]; messageTone.value = 'info' }
+  function fail(text: FilterText) { message.value = [text]; messageTone.value = 'error' }
+
+  const failure = (key: string, cause: unknown): FilterText => ({ key, reason: localFilterError(cause, 'filter.reason.unknown') })
 
   /** Applies a preferred folder; returns how many photos it assigned. */
   function resolveByFolder(folder: string): number {
@@ -245,7 +241,7 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
 
   // The remembered folder cannot be used any more: drop it and fall back to the normal picker.
   async function cannotReopen(name: string) {
-    fail(`Không mở lại được thư mục ${name}, hãy chọn lại.`)
+    fail({ key: 'filter.message.cannotReopen', params: { name } })
     await forgetSource()
   }
 
@@ -255,7 +251,7 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
     try {
       const chosen = await picker({ mode: readOnly ? 'read' : 'readwrite' })
       await useSource(chosen, readOnly)
-    } catch (error) { if (!(error instanceof DOMException && error.name === 'AbortError')) fail(error instanceof Error ? error.message : 'Không chọn được thư mục RAW') }
+    } catch (error) { if (!(error instanceof DOMException && error.name === 'AbortError')) fail(localFilterError(error, 'filter.error.chooseSource')) }
   }
 
   async function reuseSource() {
@@ -272,7 +268,7 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
     try { await useSource(entry.handle, entry.mode === 'read', true) }
     catch (error) {
       if (isPermissionError(error)) await cannotReopen(entry.handle.name)
-      else fail(error instanceof Error ? error.message : 'Không mở được thư mục RAW')
+      else fail(localFilterError(error, 'filter.error.openSource'))
     }
   }
 
@@ -280,20 +276,20 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
   // Write access for a destination inside the folder is requested by the Copy click (ensureSourceWritable).
   async function useDroppedHandle(handle: FileSystemHandle | null) {
     if (phase.value === 'copying' || phase.value === 'scanning') return
-    if (handle?.kind !== 'directory') { fail('Hãy thả cả thư mục chứa ảnh gốc.'); return }
-    const denied = `Chưa được cấp quyền dùng thư mục ${handle.name}.`
+    if (handle?.kind !== 'directory') { fail({ key: 'filter.message.dropFolder' }); return }
+    const denied: FilterText = { key: 'filter.message.dropDenied', params: { name: handle.name } }
     const permissionHandle = handle as PermissionHandle
     try {
       let state = await permissionHandle.queryPermission?.({ mode: 'read' })
       if (state !== 'granted') state = await permissionHandle.requestPermission?.({ mode: 'read' })
       if (state !== 'granted') { fail(denied); return }
       await useSource(handle as FileSystemDirectoryHandle, sourceReadOnly.value)
-    } catch (error) { fail(isPermissionError(error) ? denied : error instanceof Error ? error.message : 'Không dùng được thư mục vừa thả') }
+    } catch (error) { fail(isPermissionError(error) ? denied : localFilterError(error, 'filter.error.useDropped')) }
   }
 
   function rejectMultipleDrop() {
     if (phase.value === 'copying' || phase.value === 'scanning') return
-    fail('Chỉ thả một thư mục chứa ảnh gốc.')
+    fail({ key: 'filter.message.dropOne' })
   }
 
   // Must be the first await of the Copy click so the browser can show its prompt. requestPermission resolves
@@ -310,10 +306,10 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
     if (!picker) return
     try {
       const chosen = await picker({ mode: 'readwrite' })
-      if (source.value && await chosen.isSameEntry(source.value)) throw new Error('Hãy chọn thư mục đích khác RAW hoặc dùng path con.')
+      if (source.value && await chosen.isSameEntry(source.value)) throw new LocalFilterError('destination.sameAsSource')
       externalDestination.value = chosen
       destinationMode.value = 'picker'
-    } catch (error) { if (!(error instanceof DOMException && error.name === 'AbortError')) fail(error instanceof Error ? error.message : 'Không chọn được thư mục đích') }
+    } catch (error) { if (!(error instanceof DOMException && error.name === 'AbortError')) fail(localFilterError(error, 'filter.error.chooseDestination')) }
   }
 
   // Reads the disk only; matching happens in rematch().
@@ -326,7 +322,7 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
     archiveResult()
     phase.value = 'scanning'
     scanCount.value = 0
-    info('Đang quét tên file…')
+    info({ key: 'filter.message.scanning' })
     try {
       const result = await scanDirectory(source.value, { signal: current.signal, onProgress: count => { scanCount.value = count } })
       if (current.signal.aborted) throw new DOMException('Scan stopped', 'AbortError')
@@ -334,9 +330,9 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
       indexed.value = result.files
       scanWarnings.value = result.warnings
       outputNames.value = {}
-      reportError.value = ''
+      reportError.value = null
       pendingReport = true
-      info(`Đã quét ${scanCount.value} mục.`)
+      info({ key: 'filter.message.scanned', params: { count: scanCount.value } })
       rematchQueued = false
       await runMatch()
       while (rematchQueued && scanController === current) {
@@ -352,13 +348,13 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
         source.value = null
         phase.value = 'setup'
         if (gone && remembered.value && (gone === remembered.value.handle || await remembered.value.handle.isSameEntry(gone).catch(() => false))) await cannotReopen(gone.name)
-        else fail(`Không tìm thấy thư mục ${gone?.name ?? 'RAW'}, hãy chọn lại.`)
+        else fail({ key: 'filter.message.folderGone', params: { name: gone?.name ?? 'RAW' } })
         return
       }
       const aborted = error instanceof DOMException && error.name === 'AbortError'
       phase.value = aborted && preview.value ? 'preview' : 'setup'
-      if (aborted) info('Đã dừng quét.')
-      else fail(error instanceof Error ? error.message : 'Không quét được RAW.')
+      if (aborted) info({ key: 'filter.message.scanStopped' })
+      else fail(localFilterError(error, 'filter.error.scan'))
       // Options changed during the scan: the restored preview was built with the old ones.
       if (rematchQueued && preview.value) { rematchQueued = false; void rematch() }
     }
@@ -378,7 +374,7 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
       const manifest = currentManifest()
       trackAnalyticsEvent({ name: 'file_match_completed', context: 'album', analytics: manifest.analytics, version_number: manifest.versionNumber, cycle: manifest.cycle, screen_name: 'file_filter', ...counts })
       if (reportMatch) void reportMatch({ matchedCount: counts.matched_count, missingCount: counts.missing_count, ambiguousCount: counts.ambiguous_count })
-        .catch(() => { reportError.value = 'Đối chiếu đã xong nhưng chưa ghi được số liệu thống kê.' })
+        .catch(() => { reportError.value = { key: 'filter.message.statsFailed' } })
     } else {
       trackAnalyticsEvent({ name: 'file_match_completed', context: 'standalone', screen_name: 'file_filter', ...counts })
     }
@@ -421,7 +417,7 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
     if (phase.value === 'copying') { rematchAfterCopy = true; return }
     if (phase.value === 'scanning') { rematchQueued = true; return }
     try { await runMatch() }
-    catch (error) { fail(`Không so khớp được: ${error instanceof Error ? error.message : 'lỗi không xác định'}`) }
+    catch (error) { fail(failure('filter.message.matchFailed', error)) }
   }
   watch([() => currentManifest().items, fileType, matchBy, customExtensions, destinationMode, relativePath, externalDestination], () => { void rematch() })
 
@@ -448,7 +444,7 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
     existingPaths.value = await inspectExisting()
   }
   watch([resolutions, outputNames, includeSidecar, preserveFolders], () => {
-    if (phase.value === 'preview') void refreshConflicts().catch(error => { fail(`Không kiểm tra được thư mục đích: ${error instanceof Error ? error.message : 'lỗi không xác định'}`) })
+    if (phase.value === 'preview') void refreshConflicts().catch(error => { fail(failure('filter.message.checkFailed', error)) })
   }, { deep: true })
 
   function reportEntries(): FilterReportEntry[] {
@@ -456,13 +452,13 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
     const outcomeByPath = new Map(outcomes.value.map(item => [item.sourcePath, item]))
     for (const item of selected.value) {
       const outcome = outcomeByPath.get(item.file.path)
-      result.push({ photoId: item.photoId, sourcePath: item.file.path, outputPath: outcome?.outputPath ?? '', status: outcome?.status ?? 'cancelled', reason: outcome?.reason ?? '' })
+      result.push({ photoId: item.photoId, sourcePath: item.file.path, outputPath: outcome?.outputPath ?? '', status: outcome?.status ?? 'cancelled', reason: outcome?.reason ? say(outcome.reason) : '' })
     }
     for (const item of preview.value?.missing ?? []) result.push({ photoId: item.photoId, sourcePath: '', outputPath: '', status: 'missing', reason: '' })
     for (const item of preview.value?.ambiguous ?? []) {
-      if (resolutions.value[resolutionKey(item)] === SKIP_RESOLUTION) result.push({ photoId: item.photoId, sourcePath: '', outputPath: '', status: 'ambiguous', reason: 'Đã bỏ qua file mơ hồ' })
+      if (resolutions.value[resolutionKey(item)] === SKIP_RESOLUTION) result.push({ photoId: item.photoId, sourcePath: '', outputPath: '', status: 'ambiguous', reason: say({ key: 'filter.code.report.ambiguousSkipped' }) })
     }
-    for (const item of preview.value?.skippedUnknown ?? []) result.push({ photoId: item.photoId, sourcePath: item.file.path, outputPath: '', status: 'skipped', reason: 'bỏ qua vì đã có RAW' })
+    for (const item of preview.value?.skippedUnknown ?? []) result.push({ photoId: item.photoId, sourcePath: item.file.path, outputPath: '', status: 'skipped', reason: say({ key: 'filter.code.report.unknownSkipped' }) })
     return result
   }
   const reports = computed(() => {
@@ -478,19 +474,22 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
         ? await writeFilterReports(lastDestination, 0, finishedReports, ['report'])
         : await writeFilterReports(lastDestination, (matchedManifest.value ?? currentManifest()).versionNumber, finishedReports)
     }
-    catch (error) { fail(`${message.value} Báo cáo chưa ghi được vào đích: ${error instanceof Error ? error.message : 'lỗi không xác định'}. Có thể tải báo cáo từ trang.`) }
+    catch (error) {
+      message.value = [...message.value, failure('filter.message.reportNotWritten', error)]
+      messageTone.value = 'error'
+    }
   }
 
   async function runCopy(retry = false) {
     if (!source.value || !preview.value || unresolved.value || blockingConflicts.value.length || pathError.value) return
-    if (sourceReadOnly.value && destinationMode.value !== 'picker') { fail('Nguồn chỉ đọc: chọn thư mục đích khác.'); return }
+    if (sourceReadOnly.value && destinationMode.value !== 'picker') { fail({ key: 'filter.message.sourceReadOnly' }); return }
     if (destinationMode.value !== 'picker') {
       const writable = await ensureSourceWritable(source.value).catch(() => false)
-      if (!writable) { fail(`Cần quyền ghi vào thư mục ${source.value.name} để tạo thư mục đích. Hãy cho phép hoặc chọn "Thư mục khác".`); return }
+      if (!writable) { fail({ key: 'filter.message.needWrite', params: { name: source.value.name } }); return }
     }
     if (!retry) {
       try { await refreshConflicts() }
-      catch (error) { fail(`Không kiểm tra được thư mục đích: ${error instanceof Error ? error.message : 'lỗi không xác định'}`); return }
+      catch (error) { fail(failure('filter.message.checkFailed', error)); return }
     }
     const candidates = retry ? lastPlan.filter(item => outcomes.value.some(outcome => outcome.id === item.id && ['failed', 'cancelled'].includes(outcome.status))) : planned.value
     if (!candidates.length) return
@@ -499,16 +498,16 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
     rematchAfterCopy = false
     try {
       const destination = retry ? lastDestination : destinationMode.value === 'picker' ? externalDestination.value : await openRelativeDestination(source.value, destinationMode.value === 'auto' ? 'SELECTED' : relativePath.value, true)
-      if (!destination) throw new Error('Chưa chọn thư mục đích')
+      if (!destination) throw new LocalFilterError('destination.notChosen')
       lastDestination = destination
       if (!retry) { lastPlan = [...candidates]; previousCopy.value = null; finishedReports = null }
       if (!retry) await writeOutputMarker(destination)
       const newOutcomes = await copyLocalFiles(candidates, destination, { signal: copyController.signal, onCurrent: item => { progressName.value = item.outputPath }, onProgress: current => { outcomes.value = retry ? [...outcomes.value.filter(old => !current.some(next => next.id === old.id)), ...current] : current } })
       outcomes.value = retry ? [...outcomes.value.filter(old => !newOutcomes.some(next => next.id === old.id)), ...newOutcomes] : newOutcomes
       phase.value = 'result'
-      info(`Đã copy ${copyCounts.value.copied} file; bỏ qua ${copyCounts.value.skipped}; lỗi ${copyCounts.value.failed}.`)
+      info({ key: 'filter.message.copied', params: { copied: copyCounts.value.copied, skipped: copyCounts.value.skipped, failed: copyCounts.value.failed } })
       await writeReports()
-    } catch (error) { phase.value = 'preview'; fail(error instanceof Error ? error.message : 'Không thể copy') }
+    } catch (error) { phase.value = 'preview'; fail(localFilterError(error, 'filter.error.copy')) }
     if (rematchAfterCopy) { rematchAfterCopy = false; await rematch() }
   }
 
@@ -528,7 +527,7 @@ export function useLocalPhotoFilter(options: LocalFilterOptions) {
   if (import.meta.client) window.addEventListener('beforeunload', beforeUnload)
   onBeforeUnmount(() => { scanController?.abort(); copyController?.abort(); if (import.meta.client) window.removeEventListener('beforeunload', beforeUnload) })
 
-  return { supported, source, sourceReadOnly, remembered, externalDestination, destinationMode, relativePath, destinationLabel, pathError,
+  return { say, supported, source, sourceReadOnly, remembered, externalDestination, destinationMode, relativePath, destinationLabel, pathError,
     fileType, matchBy, customExtensions, includeSidecar, preserveFolders, preview, resolutions, outputNames, conflicts, blockingConflicts, existingConflicts, selected, planned, unresolved,
     matchedPhotoCount, scanWarnings, scanCount, phase, message, messageTone, reportError, outcomes, copyCounts, progressName, writtenReports,
     skippedUnknown, unknownSummary, folderOptions, indexedCount, previousCopy,

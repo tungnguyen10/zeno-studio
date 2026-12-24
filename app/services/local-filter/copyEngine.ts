@@ -1,4 +1,5 @@
-import { parseDestinationPath } from '~~/shared/domain/destination-path'
+import { localFilterError, type FilterText } from '~~/app/lib/local-filter-error'
+import { LocalFilterError, parseDestinationPath } from '~~/shared/domain/destination-path'
 
 export interface CopyJobItem {
   id: string
@@ -8,7 +9,7 @@ export interface CopyJobItem {
   handle: FileSystemFileHandle
 }
 export type CopyStatus = 'copied' | 'skipped' | 'failed' | 'partial' | 'cancelled'
-export interface CopyOutcome extends Omit<CopyJobItem, 'handle'> { status: CopyStatus; reason: string }
+export interface CopyOutcome extends Omit<CopyJobItem, 'handle'> { status: CopyStatus; reason: FilterText | null }
 type PermissionHandle = { queryPermission?: (options: { mode: 'read' | 'readwrite' }) => Promise<PermissionState> }
 
 export async function copyLocalFiles(
@@ -18,16 +19,16 @@ export async function copyLocalFiles(
   const outcomes: CopyOutcome[] = []
   for (const item of plan) {
     if (options.signal?.aborted) {
-      outcomes.push({ id: item.id, requested: item.requested, sourcePath: item.sourcePath, outputPath: item.outputPath, status: 'cancelled', reason: 'Đã dừng trước khi copy' })
+      outcomes.push({ id: item.id, requested: item.requested, sourcePath: item.sourcePath, outputPath: item.outputPath, status: 'cancelled', reason: { key: 'filter.code.copy.stopped' } })
       continue
     }
     let created = false
     let status: CopyStatus = 'copied'
-    let reason = ''
+    let reason: FilterText | null = null
     try {
       options.onCurrent?.(item)
-      if (await (item.handle as PermissionHandle).queryPermission?.({ mode: 'read' }) === 'denied') throw new Error('Không có quyền đọc file nguồn')
-      if (await (destination as PermissionHandle).queryPermission?.({ mode: 'readwrite' }) === 'denied') throw new Error('Không có quyền ghi thư mục đích')
+      if (await (item.handle as PermissionHandle).queryPermission?.({ mode: 'read' }) === 'denied') throw new LocalFilterError('source.noRead')
+      if (await (destination as PermissionHandle).queryPermission?.({ mode: 'readwrite' }) === 'denied') throw new LocalFilterError('destination.noWrite')
       const parts = parseDestinationPath(item.outputPath)
       const name = parts.pop()!
       let folder = destination
@@ -35,20 +36,20 @@ export async function copyLocalFiles(
       try {
         await folder.getFileHandle(name)
         status = 'skipped'
-        reason = 'File đích đã tồn tại'
+        reason = { key: 'filter.code.copy.exists' }
       } catch (error) {
         if (!(error instanceof DOMException) || error.name !== 'NotFoundError') throw error
         const source = await item.handle.getFile()
         const target = await folder.getFileHandle(name, { create: true })
         created = true
-        if (await item.handle.isSameEntry?.(target)) throw new Error('Nguồn và đích là cùng một file')
+        if (await item.handle.isSameEntry?.(target)) throw new LocalFilterError('copy.sameFile')
         const writer = await target.createWritable()
         await source.stream().pipeTo(writer)
-        if ((await target.getFile()).size !== source.size) throw new Error('Kích thước file đích không khớp')
+        if ((await target.getFile()).size !== source.size) throw new LocalFilterError('copy.sizeMismatch')
       }
     } catch (error) {
       status = created ? 'partial' : 'failed'
-      reason = error instanceof Error ? error.message : 'Không thể copy file'
+      reason = localFilterError(error, 'filter.code.copy.failed')
     }
     outcomes.push({ id: item.id, requested: item.requested, sourcePath: item.sourcePath, outputPath: item.outputPath, status, reason })
     options.onProgress?.([...outcomes])
