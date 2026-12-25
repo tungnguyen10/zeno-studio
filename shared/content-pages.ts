@@ -18,9 +18,16 @@ export interface ContentPageEntry {
   related: string[]
 }
 
+const GUIDES: readonly ContentPageEntry[] = [
+  { path: '/guides/share-google-drive-folder', key: 'share-google-drive-folder', kind: 'guide', published: '2026-12-25', updated: '2026-12-25', cta: '/create', related: ['ask-clients-to-pick-photos', 'google-drive-gallery'] },
+  { path: '/guides/ask-clients-to-pick-photos', key: 'ask-clients-to-pick-photos', kind: 'guide', published: '2026-12-25', updated: '2026-12-25', cta: '/create', related: ['share-google-drive-folder', 'photo-selection'] },
+]
+
 export const CONTENT_PAGES: readonly ContentPageEntry[] = [
-  { path: '/features/photo-selection', key: 'photo-selection', kind: 'feature', published: '2026-12-25', updated: '2026-12-25', cta: '/create', related: ['google-drive-gallery', 'file-filter'] },
-  { path: '/features/google-drive-gallery', key: 'google-drive-gallery', kind: 'feature', published: '2026-12-25', updated: '2026-12-25', cta: '/create', related: ['photo-selection', 'file-filter'] },
+  { path: '/features/photo-selection', key: 'photo-selection', kind: 'feature', published: '2026-12-25', updated: '2026-12-25', cta: '/create', related: ['ask-clients-to-pick-photos', 'google-drive-gallery', 'file-filter'] },
+  { path: '/features/google-drive-gallery', key: 'google-drive-gallery', kind: 'feature', published: '2026-12-25', updated: '2026-12-25', cta: '/create', related: ['photo-selection', 'share-google-drive-folder'] },
+  { path: '/guides', key: 'guides', kind: 'index', published: '2026-12-25', updated: '2026-12-25', cta: '/create', related: GUIDES.map(guide => guide.key) },
+  ...GUIDES,
 ]
 
 /** The text below the file filter. The tool's page is in `PUBLIC_PAGES`, so it is not listed above. */

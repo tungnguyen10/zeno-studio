@@ -29,6 +29,7 @@ const linkClass = 'focus-ring inline-flex min-h-11 items-center rounded hover:te
             <li><NuxtLink :to="localePath('/tools/file-filter')" :class="linkClass">{{ t('common.footer.filter') }}</NuxtLink></li>
             <li><NuxtLink :to="localePath('/features/photo-selection')" :class="linkClass">{{ t('common.footer.selection') }}</NuxtLink></li>
             <li><NuxtLink :to="localePath('/features/google-drive-gallery')" :class="linkClass">{{ t('common.footer.drive') }}</NuxtLink></li>
+            <li><NuxtLink :to="localePath('/guides')" :class="linkClass">{{ t('content.guides') }}</NuxtLink></li>
             <li><a href="mailto:info@zenocorp.vn" :class="linkClass">info@zenocorp.vn</a></li>
             <li><a href="tel:0782788880" :class="linkClass">078 278 8880</a></li>
           </ul>

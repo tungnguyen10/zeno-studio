@@ -1,0 +1,78 @@
+{
+  "heading": "How to ask clients to pick photos, with a message to copy",
+  "answer": "Tell the client three things in one message: how many photos to pick, by which date, and how to mark them. Send one link they can open on their phone, and ask for a short note only where something needs changing.",
+  "sections": [
+    {
+      "id": "decide",
+      "title": "Decide two things first",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "The number. Use the number of edited photos in the package and say what happens with extra ones. In Zeno you can set it as the most photos to pick.",
+            "The date. Give a real date rather than “when you can”, and connect it to delivery: the edit starts once the selection is in."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "message",
+      "title": "A message you can copy",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Replace the parts in square brackets. It works in a chat app or by email."
+        },
+        {
+          "type": "message",
+          "text": "Hi [client’s name],\n\nYour photos from [date of the shoot] are ready to look through: [album link]\n\nPlease tap the heart on the [number] photos you’d like us to edit, by [deadline]. If something needs retouching, open that photo and leave a short note.\n\nSend me a message when you’re done and we’ll start editing. Thank you!"
+        }
+      ]
+    },
+    {
+      "id": "notes",
+      "title": "What makes a note useful",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "“Make it nicer” leaves you guessing. A good note names one place and one change: “brighten the faces”, “remove the man on the left”, “crop closer”. If you give the client an example, the notes you get back will be clearer."
+        },
+        {
+          "type": "image",
+          "image": {
+            "name": "client-note",
+            "alt": "A phone showing one photo with a note field that says “Brighten the face” and quick suggestions below it.",
+            "caption": "In Zeno the client writes the note on the photo itself, with suggestions to tap."
+          }
+        }
+      ]
+    },
+    {
+      "id": "problems",
+      "title": "When it doesn’t go to plan",
+      "blocks": [
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "The client can’t get down to the number",
+              "a": "Ask them to heart everything they like first, then open their picks and remove photos from that shorter list. In an album with no set limit, they can go over and trim afterwards."
+            },
+            {
+              "q": "The date has passed",
+              "a": "Send the same link again with the new delivery date. Check that the album is still open: an album made without an account lasts 15 or 30 days."
+            },
+            {
+              "q": "Several people want to choose",
+              "a": "Everyone with the same link works on one shared list. Agree who has the final say before you send it."
+            },
+            {
+              "q": "They want to change something after sending the list",
+              "a": "That’s fine until you finalize. Tell them when you’ll start editing, so late changes are rare."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "heading": "Cách chia sẻ thư mục ảnh Google Drive bằng đường link",
+  "answer": "Mở cửa sổ chia sẻ của thư mục, đổi “Quyền truy cập chung” từ “Bị hạn chế” sang “Bất kỳ ai có đường liên kết”, giữ vai trò “Người xem” rồi sao chép link. Khách mở xem được ngay, không cần tài khoản Google.",
+  "sections": [
+    {
+      "id": "before",
+      "title": "Trước khi chia sẻ",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "Mỗi khách một thư mục riêng. Chia sẻ thư mục là chia sẻ mọi thứ bên trong, kể cả thư mục con.",
+            "Bỏ ra ngoài những ảnh không muốn khách thấy. Ai được chuyển tiếp link cũng mở được.",
+            "Nếu định tạo album Zeno từ thư mục này, hãy để ảnh nằm trực tiếp trong đó. Ảnh trong thư mục con không được lấy."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "steps",
+      "title": "Chia sẻ thư mục trên máy tính",
+      "blocks": [
+        {
+          "type": "steps",
+          "items": [
+            {
+              "title": "Mở cửa sổ chia sẻ",
+              "body": "Trong Google Drive, chọn thư mục rồi bấm “Chia sẻ”."
+            },
+            {
+              "title": "Cho người có link được mở",
+              "body": "Ở mục “Quyền truy cập chung”, bấm mũi tên xuống và đổi “Bị hạn chế” thành “Bất kỳ ai có đường liên kết”."
+            },
+            {
+              "title": "Giữ vai trò “Người xem”",
+              "body": "Người xem chỉ xem ảnh, không sửa, thêm hay xóa được gì."
+            },
+            {
+              "title": "Sao chép link",
+              "body": "Bấm “Sao chép đường liên kết” rồi bấm “Xong”. Link có dạng drive.google.com/drive/folders/…"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "check",
+      "title": "Thử trước khi gửi",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Mở một cửa sổ ẩn danh, nơi bạn chưa đăng nhập Google, rồi dán link vào. Thấy ảnh là khách cũng thấy. Nếu Google đòi đăng nhập hoặc xin quyền thì thư mục vẫn đang bị hạn chế."
+        }
+      ]
+    },
+    {
+      "id": "problems",
+      "title": "Lỗi hay gặp",
+      "blocks": [
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Khách báo phải “Yêu cầu quyền truy cập”",
+              "a": "“Quyền truy cập chung” vẫn là “Bị hạn chế”, hoặc bạn gửi nhầm link của thư mục khác. Đổi lại cài đặt, sao chép link lần nữa rồi thử trong cửa sổ ẩn danh."
+            },
+            {
+              "q": "Không thấy hoặc không chọn được “Bất kỳ ai có đường liên kết”",
+              "a": "Tài khoản công ty hoặc trường học có thể chặn chia sẻ ra ngoài. Hỏi người quản lý tài khoản Google của bạn, hoặc dùng thư mục ở tài khoản khác."
+            },
+            {
+              "q": "Zeno báo không có ảnh",
+              "a": "Nhiều khả năng ảnh đang nằm trong thư mục con. Chuyển ảnh ra thư mục đã chia sẻ, hoặc chia sẻ chính thư mục con đó và dùng link của nó."
+            },
+            {
+              "q": "Zeno không nhận link",
+              "a": "Kiểm tra xem đó có phải link thư mục không: địa chỉ phải có chữ “folders”, không phải link của một tấm ảnh."
+            },
+            {
+              "q": "Muốn ngừng chia sẻ thì làm sao?",
+              "a": "Đổi “Quyền truy cập chung” về “Bị hạn chế”. Ảnh trong album Zeno tạo từ thư mục đó cũng sẽ không hiện được nữa."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

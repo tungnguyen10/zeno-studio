@@ -8,5 +8,20 @@
     "title": "Google Driveの写真をお客様に選んでもらう — Zeno Studio",
     "description": "Google Driveにある写真を、そのままお客様が選べるアルバムに。共有フォルダーのリンクを貼り付けるだけで、再アップロードは不要。元の写真はご自身のDriveに残ります。",
     "link": "Google Driveアルバム"
+  },
+  "guides": {
+    "title": "写真スタジオ向けガイド — Zeno Studio",
+    "description": "写真スタジオ向けの短い実用ガイド。Driveフォルダーの共有、お客様への写真選びの依頼、RAWファイルの抽出、選択の確定までを説明します。",
+    "link": "ガイド"
+  },
+  "share-google-drive-folder": {
+    "title": "Google Driveの写真フォルダーを共有する方法 — Zeno Studio",
+    "description": "Google Driveの写真フォルダーを、お客様がアクセス権をリクエストせずに開けるように共有する方法。設定手順、送る前の確認、よくあるトラブルの直し方を説明します。",
+    "link": "Driveの写真フォルダーを共有する"
+  },
+  "ask-clients-to-pick-photos": {
+    "title": "写真選びをお客様に依頼する方法と文例 — Zeno Studio",
+    "description": "お客様に写真をスムーズに選んでもらうための依頼方法。枚数と期限の決め方、LINEでそのまま使える文例、わかりやすいメモのもらい方を紹介します。",
+    "link": "写真選びをお客様に依頼する"
   }
 }

@@ -8,5 +8,20 @@
     "title": "Gửi album ảnh từ Google Drive cho khách chọn — Zeno Studio",
     "description": "Ảnh đã nằm trên Google Drive? Dán link thư mục là có album để khách xem và chọn trên điện thoại. Ảnh gốc vẫn ở Drive của bạn, không phải tải lên lần nữa.",
     "link": "Album từ Google Drive"
+  },
+  "guides": {
+    "title": "Hướng dẫn cho studio ảnh — Zeno Studio",
+    "description": "Các bài hướng dẫn ngắn cho studio ảnh: chia sẻ thư mục Drive, nhờ khách chọn ảnh, tìm đúng file RAW và chốt danh sách cần chỉnh.",
+    "link": "Hướng dẫn"
+  },
+  "share-google-drive-folder": {
+    "title": "Cách chia sẻ thư mục ảnh Google Drive — Zeno Studio",
+    "description": "Chia sẻ thư mục ảnh Google Drive để khách mở được ngay, không phải xin quyền: cách đặt đúng, cách thử trước khi gửi và cách sửa các lỗi hay gặp.",
+    "link": "Chia sẻ thư mục ảnh Drive"
+  },
+  "ask-clients-to-pick-photos": {
+    "title": "Cách nhờ khách chọn ảnh nhanh, kèm tin nhắn mẫu — Zeno Studio",
+    "description": "Muốn khách chọn ảnh nhanh hơn: chốt số lượng và hạn chọn, nhắn một tin rõ ràng, xin ghi chú dễ hiểu. Có sẵn tin nhắn mẫu gửi qua Zalo để sao chép.",
+    "link": "Nhờ khách chọn ảnh"
   }
 }

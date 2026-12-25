@@ -7,7 +7,7 @@ import { LOCALE_TAGS, splitLocalePath } from '~~/shared/i18n/locale'
 import { formatDate } from '~~/shared/i18n/format'
 import { ORGANIZATION, SITE_OG_IMAGE } from '~~/shared/site'
 
-// A feature page or a guide, for every entry of the registry: see `pages:extend` in nuxt.config.ts.
+// A feature page, a guide or the list of guides, for every entry of the registry: see `pages:extend` in nuxt.config.ts.
 const entry = contentPage(splitLocalePath(useRoute().path).path)!
 const isGuide = entry.kind === 'guide'
 const { t } = useI18n()
@@ -72,15 +72,16 @@ const action = entry.cta === '/create' ? 'create' : 'filter'
           <h1 class="[&:lang(ja)]:[word-break:auto-phrase] text-[1.875rem] font-semibold leading-[1.15] tracking-[-.03em] text-balance break-words sm:text-[2.625rem]">{{ content.body.heading }}</h1>
           <p v-if="isGuide" class="mt-3 text-sm text-muted">{{ ORGANIZATION.name }} · <time :datetime="entry.updated">{{ t('content.updated', { date: updated }) }}</time></p>
           <p class="mt-4 text-[1.0625rem] leading-[1.7] text-pretty sm:text-lg">{{ content.body.answer }}</p>
-          <div v-if="!isGuide" class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div v-if="entry.kind === 'feature'" class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
             <UiButton :to="localePath(entry.cta)">{{ t(`content.${action}`) }}</UiButton>
             <p class="text-sm text-muted">{{ t(`content.${action}Note`) }}</p>
           </div>
         </header>
-        <ContentSections :sections="content.body.sections" class="mt-10 sm:mt-14" />
+        <ContentRelatedPages v-if="entry.kind === 'index'" index :pages="content.related" class="mt-10" />
+        <ContentSections v-else :sections="content.body.sections" class="mt-10 sm:mt-14" />
       </article>
 
-      <ContentRelatedPages :pages="content.related" class="mt-12 border-t border-line-strong pt-8 lg:mt-0 lg:pt-12" />
+      <ContentRelatedPages v-if="entry.kind !== 'index'" :pages="content.related" class="mt-12 border-t border-line-strong pt-8 lg:mt-0 lg:pt-12" />
 
       <div class="mt-10 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-3xl bg-tint p-5 sm:mt-12 sm:p-7">
         <UiButton :to="localePath(entry.cta)">{{ t(`content.${action}`) }}</UiButton>

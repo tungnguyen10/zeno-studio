@@ -17,9 +17,9 @@ export default defineNuxtConfig({
       }
     },
     'pages:extend'(pages) {
-      for (const { path, key, kind } of CONTENT_PAGES) {
-        const screen = kind === 'index' ? 'GuideIndexPage' : 'ContentPage'
-        pages.push({ name: `content-${key}`, path, file: fileURLToPath(new URL(`./app/content/${screen}.vue`, import.meta.url)) })
+      const file = fileURLToPath(new URL('./app/content/ContentPage.vue', import.meta.url))
+      for (const { path, key } of CONTENT_PAGES) {
+        pages.push({ name: `content-${key}`, path, file })
       }
       for (const page of pages) {
         if (!LOCALIZED_PATHS.includes(page.path)) continue

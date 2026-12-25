@@ -39,7 +39,7 @@ const isPhone = (name: keyof typeof CONTENT_IMAGES) => CONTENT_IMAGES[name].heig
             <figcaption class="mt-2 text-sm text-pretty text-muted">{{ block.image.caption }}</figcaption>
           </figure>
 
-          <p v-else-if="block.type === 'message'" class="mt-4 max-w-[68ch] whitespace-pre-line rounded-2xl border border-line bg-white p-4 leading-[1.7] sm:p-5">{{ block.text }}</p>
+          <ContentSampleMessage v-else-if="block.type === 'message'" :text="block.text" />
 
           <!-- Wide tables scroll in their own box, which the keyboard can reach. -->
           <div v-else-if="block.type === 'table'" role="region" tabindex="0" :aria-labelledby="section.id" class="focus-ring mt-5 overflow-x-auto rounded-2xl border border-line bg-white">

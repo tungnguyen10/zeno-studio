@@ -8,5 +8,20 @@
     "title": "Turn a Google Drive folder into a client gallery — Zeno Studio",
     "description": "Keep your originals in Google Drive and give clients a clean album to choose from. Paste a shared folder link and send the album in minutes.",
     "link": "Google Drive albums"
+  },
+  "guides": {
+    "title": "Guides for photo studios — Zeno Studio",
+    "description": "Short, practical guides for photo studios: share a Drive folder, ask clients to pick photos, find the RAW files and finalize the selection.",
+    "link": "Guides"
+  },
+  "share-google-drive-folder": {
+    "title": "How to share a Google Drive photo folder — Zeno Studio",
+    "description": "Share a Google Drive photo folder so clients can open it without asking for access: the exact settings, a quick test and fixes for common errors.",
+    "link": "Share a Drive photo folder"
+  },
+  "ask-clients-to-pick-photos": {
+    "title": "How to ask clients to pick photos — Zeno Studio",
+    "description": "Get photo selections back faster: decide the number and deadline, send a clear message and ask for notes you can use. Includes a message to copy.",
+    "link": "Ask clients to pick photos"
   }
 }
