@@ -147,6 +147,11 @@ for (const locale of LOCALES) {
   test(`content pages in ${locale} fit every width and large text`, async ({ page }) => {
     for (const { path } of CONTENT_PAGES) {
       await open(page, at(path, locale))
+      // Fonts differ between devices: spaced-out letters stand in for a wider one, which once pushed an address past the edge.
+      await page.setViewportSize({ width: 320, height: 900 })
+      await page.evaluate(() => { document.querySelector('main')!.style.letterSpacing = '.06em' })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} at 320px in a wide font`).toBeLessThanOrEqual(320)
+      await page.evaluate(() => { document.querySelector('main')!.style.letterSpacing = '' })
       for (const [width, fontSize] of [[320, 100], [320, 200], [390, 100], [768, 100], [1440, 100]] as const) {
         await page.setViewportSize({ width, height: 900 })
         await page.evaluate(size => { document.documentElement.style.fontSize = `${size}%` }, fontSize)

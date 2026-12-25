@@ -9,7 +9,7 @@ const isPhone = (name: keyof typeof CONTENT_IMAGES) => CONTENT_IMAGES[name].heig
 </script>
 
 <template>
-  <div class="space-y-10 sm:space-y-12 lg:space-y-0">
+  <div class="break-words space-y-10 sm:space-y-12 lg:space-y-0">
     <section v-for="section in sections" :key="section.id" :aria-labelledby="section.id" class="min-w-0 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-14 lg:border-t lg:border-line-strong lg:py-12">
       <h2 :id="section.id" class="[&:lang(ja)]:[word-break:auto-phrase] scroll-mt-24 text-xl font-semibold tracking-[-.015em] text-balance break-words sm:text-2xl">{{ section.title }}</h2>
       <div class="min-w-0 lg:[&>:first-child]:mt-0">
