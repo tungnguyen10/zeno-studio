@@ -1,5 +1,4 @@
-import { loadContent } from '~~/i18n/content'
-import { contentPage } from '~~/shared/content-pages'
+import { FILE_FILTER_CONTENT, contentPage } from '~~/shared/content-pages'
 import { localeRouteStatus, splitLocalePath, type Locale } from '~~/shared/i18n/locale'
 
 export default defineNuxtRouteMiddleware(async (to) => {
@@ -20,8 +19,11 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   const contents = usePageContentState()
   async function loadPageContent(locale: Locale) {
+    // Loaded on demand, so the pages without such text, the client album above all, do not download the loader.
+    if (!contentPage(path) && path !== FILE_FILTER_CONTENT.path) return
     const key = pageContentKey(locale, to.path)
     if (contents.value[key]) return
+    const { loadContent } = await import('~~/i18n/content')
     const content = await loadContent(locale, path)
     if (content) contents.value = { ...contents.value, [key]: content }
   }
@@ -41,7 +43,11 @@ export default defineNuxtRouteMiddleware(async (to) => {
     const marker = reloadMarker()
     reloadNuxtApp({ path: to.fullPath })
     // An unchanged marker means the reload was skipped as a likely loop: move on in the current language instead.
-    if (marker && marker === reloadMarker()) return
+    if (marker && marker === reloadMarker()) {
+      if (!contentPage(path) || contents.value[pageContentKey(useAppLocale().locale.value, to.path)]) return
+      // A content page has nothing to show without its text. The server sends the text with the page, so this cannot loop.
+      window.location.assign(to.fullPath)
+    }
     // Left unsettled, never aborted: after Back or Forward an abort makes the router step through history
     // again to undo it, which cancels the reload that is under way.
     return new Promise<never>(() => {})

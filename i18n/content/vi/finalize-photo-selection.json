@@ -4,14 +4,15 @@
   "sections": [
     {
       "id": "before",
-      "title": "Kiểm tra ba điều trước đã",
+      "title": "Kiểm tra trước khi chốt",
       "blocks": [
         {
           "type": "list",
           "items": [
             "Khách chọn xong thật chưa? Zeno không tự báo cho studio, nên hãy dặn khách nhắn một tiếng khi xong.",
             "Số ảnh có khớp gói không? Chuyện chọn dư nên thống nhất trước khi chỉnh, đừng để sau.",
-            "Ghi chú có rõ không? Chỗ nào mơ hồ thì hỏi ngay lúc khách còn nhớ ảnh."
+            "Ghi chú có rõ không? Chỗ nào mơ hồ thì hỏi ngay lúc khách còn nhớ ảnh.",
+            "Album còn hạn không? Album hết hạn thì không chốt được nữa, và 30 ngày sau ngày hết hạn, Zeno xóa album."
           ]
         }
       ]
@@ -60,11 +61,11 @@
             },
             {
               "q": "Sau khi bạn đã chốt",
-              "a": "Bấm “Mở vòng chọn mới”. Vòng mới bắt đầu từ những tấm trong bộ chốt trước nên khách chỉ sửa chỗ cần đổi. Sau đó bạn rà và chốt lại."
+              "a": "Mở menu “Thao tác khác” (⋯) rồi chọn “Mở vòng chọn mới”. Vòng mới bắt đầu từ những tấm trong bộ chốt trước nên khách chỉ sửa chỗ cần đổi. Sau đó bạn rà và chốt lại."
             },
             {
-              "q": "Danh sách cũ có mất không?",
-              "a": "Không. Mỗi lần chốt, Zeno tạo một phiên bản mới và giữ lại các phiên bản trước."
+              "q": "Có xem lại được danh sách trước không?",
+              "a": "Màn kết quả chỉ hiện phiên bản mới nhất. Nếu có thể cần lại danh sách đầu, hãy xuất ra trước khi chốt lần nữa."
             }
           ]
         }

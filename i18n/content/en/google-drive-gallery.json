@@ -96,11 +96,11 @@
             },
             {
               "q": "Can clients download the originals from the album?",
-              "a": "Only if you turn it on. Downloads are off in a new album. Turning them off in Zeno doesn’t change who can open the Drive folder itself."
+              "a": "Yes, unless you turn it off. In a new album, clients can download single photos and the ones they picked, but not the whole album at once. Change this under “Original download permissions” before you send the link. It doesn’t change who can open the Drive folder itself."
             },
             {
               "q": "What happens when the album expires?",
-              "a": "The client link stops working. Your Drive folder is not touched."
+              "a": "The client link stops working and you can no longer finalize. Zeno deletes the album, with its picks and notes, 30 days later, so finalize and export the list before the end date. Your Drive folder is not touched."
             }
           ]
         }

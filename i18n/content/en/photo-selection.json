@@ -68,7 +68,7 @@
           "items": [
             "Everyone who opens the same client link shares one selection. A couple can choose together, but Zeno does not keep a separate list for each person.",
             "Anyone who has the link can open the album, so send it only to your client.",
-            "A quick album stays open for 15 or 30 days. After that the client link stops working. Your originals stay in your Drive.",
+            "An album stays open for 15 or 30 days. After that the client link stops working and you can no longer finalize. Zeno deletes the album, with its picks and notes, another 30 days later. Your originals stay in your Drive.",
             "Zeno does not message you when a client is done. The client can send you a ready-written message from the album."
           ]
         }
@@ -87,7 +87,7 @@
             },
             {
               "q": "Can a client change their mind?",
-              "a": "Yes, until you finalize. After that you can reopen the album if you want them to choose again."
+              "a": "Yes, until you finalize. After that you can open a new selection round if you want them to choose again."
             },
             {
               "q": "Can they say what to retouch?",

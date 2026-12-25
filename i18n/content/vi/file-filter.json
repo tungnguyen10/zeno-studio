@@ -22,7 +22,7 @@
       "blocks": [
         {
           "type": "text",
-          "text": "Dùng Chrome hoặc Edge trên máy tính Mac hay Windows. Safari, Firefox và trình duyệt điện thoại chưa cho trang web truy cập thư mục theo cách công cụ này cần."
+          "text": "Dùng Chrome hoặc Edge trên máy tính Mac hay Windows. Công cụ cần trình duyệt cho phép trang web mở thư mục và lưu file vào đó; Safari và Firefox chưa hỗ trợ."
         }
       ]
     },

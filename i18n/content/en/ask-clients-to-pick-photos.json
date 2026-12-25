@@ -60,7 +60,7 @@
             },
             {
               "q": "The date has passed",
-              "a": "Send the same link again with the new delivery date. Check that the album is still open: an album made without an account lasts 15 or 30 days."
+              "a": "Send the same link again with the new delivery date. Check that the album is still open: an album lasts 15 or 30 days."
             },
             {
               "q": "Several people want to choose",

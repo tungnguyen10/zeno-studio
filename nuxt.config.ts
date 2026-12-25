@@ -13,7 +13,7 @@ export default defineNuxtConfig({
     // Dynamic chunks are prefetched by default, which would download every language, and every guide, on every page.
     'build:manifest'(manifest) {
       for (const [source, chunk] of Object.entries(manifest)) {
-        if (source.includes('i18n/locales/') || source.includes('i18n/content/')) chunk.prefetch = chunk.preload = false
+        if (source.includes('i18n/locales/') || source.includes('i18n/content')) chunk.prefetch = chunk.preload = false
       }
     },
     'pages:extend'(pages) {

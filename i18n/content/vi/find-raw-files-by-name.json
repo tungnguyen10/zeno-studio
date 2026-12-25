@@ -33,7 +33,7 @@
             },
             {
               "title": "Xem những tên cần kiểm tra",
-              "body": "Mục thiếu là tên không tìm thấy file RAW. Mục trùng tên là tên có nhiều file, bạn chọn file đúng."
+              "body": "“Thiếu” là những tên không tìm ra file RAW. “Mơ hồ” là những tên có nhiều file, bạn chọn file đúng."
             },
             {
               "title": "Copy",

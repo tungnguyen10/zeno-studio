@@ -68,7 +68,7 @@
           "items": [
             "Mọi người mở cùng một link sẽ dùng chung một danh sách chọn. Cô dâu và chú rể chọn cùng nhau được, nhưng Zeno không tách riêng danh sách của từng người.",
             "Ai có link cũng mở được album, nên chỉ gửi cho đúng khách.",
-            "Album tạo nhanh mở trong 15 hoặc 30 ngày. Hết hạn thì link của khách ngừng hoạt động, còn ảnh gốc vẫn nằm trong Drive của bạn.",
+            "Album mở trong 15 hoặc 30 ngày. Hết hạn thì link của khách ngừng hoạt động và bạn không chốt được nữa. Sau 30 ngày tiếp theo, Zeno xóa album cùng lựa chọn và ghi chú. Ảnh gốc vẫn nằm trong Drive của bạn.",
             "Zeno không tự nhắn cho bạn khi khách chọn xong. Trong album có sẵn lời nhắn để khách gửi báo studio."
           ]
         }

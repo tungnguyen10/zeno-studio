@@ -67,7 +67,10 @@ test('the comparison table scrolls in its own box on a small phone', async ({ pa
   await expect(table).toHaveAccessibleName(/\S/)
   await table.focus()
   await expect(table).toBeFocused()
-  await page.keyboard.press('ArrowRight')
-  await expect.poll(() => table.evaluate(element => element.scrollLeft)).toBeGreaterThan(0)
+  // WebKit drops a key pressed while the page is still jumping to the focused table, so press again as a person would.
+  await expect.poll(async () => {
+    await page.keyboard.press('ArrowRight')
+    return table.evaluate(element => element.scrollLeft)
+  }).toBeGreaterThan(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
 })

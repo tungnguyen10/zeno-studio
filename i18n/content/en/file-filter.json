@@ -22,7 +22,7 @@
       "blocks": [
         {
           "type": "text",
-          "text": "Use Chrome or Edge on a Mac or Windows computer. Safari, Firefox and phone browsers can’t give a web page access to a folder in the way this tool needs."
+          "text": "Use Chrome or Edge on a Mac or Windows computer. The tool needs a browser that lets a web page open a folder and save files into it, which Safari and Firefox don’t."
         }
       ]
     },

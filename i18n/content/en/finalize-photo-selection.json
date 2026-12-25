@@ -4,14 +4,15 @@
   "sections": [
     {
       "id": "before",
-      "title": "Check three things first",
+      "title": "Check these things first",
       "blocks": [
         {
           "type": "list",
           "items": [
             "Is the client really done? Zeno doesn’t notify you, so ask them to message you when they finish.",
             "Does the number fit the package? Agree on extra photos before you start editing, not after.",
-            "Are the notes clear? Ask about anything vague while the client still has the photos in mind."
+            "Are the notes clear? Ask about anything vague while the client still has the photos in mind.",
+            "Is there time left? You can’t finalize an album that has expired, and Zeno deletes the album 30 days after its end date."
           ]
         }
       ]
@@ -60,11 +61,11 @@
             },
             {
               "q": "After you finalize",
-              "a": "Press “Open a new selection round”. It starts from the photos in the last final set, so the client only changes what they need to. Then review and finalize again."
+              "a": "Open the “More actions” menu (⋯) and choose “Open a new selection round”. It starts from the photos in the last final set, so the client only changes what they need to. Then review and finalize again."
             },
             {
-              "q": "Is the first list lost?",
-              "a": "No. Each time you finalize, Zeno makes a new version and keeps the earlier ones."
+              "q": "Can I see the first list again?",
+              "a": "The results screen shows only the latest version. If you may need the first list again, export it before you finalize a second time."
             }
           ]
         }

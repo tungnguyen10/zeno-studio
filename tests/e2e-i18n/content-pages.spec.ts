@@ -101,6 +101,15 @@ test('a missing content file reloads the target page', async ({ page }) => {
   await expectPage(page, SELECTION, 'en')
 })
 
+test('a link to a content page still works when that reload was already tried', async ({ page }) => {
+  await page.route(/content.*photo-selection/, route => route.abort())
+  await open(page, '/create')
+  await page.evaluate(path => sessionStorage.setItem('nuxt:reload', JSON.stringify({ path, expires: Date.now() + 60_000 })), SELECTION)
+  await page.getByRole('contentinfo').locator(`a[href="${SELECTION}"]`).click()
+  await expect(page).toHaveURL(SELECTION)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(pageContent(SELECTION, 'en').body.heading)
+})
+
 test('near-miss addresses do not exist', async ({ request }) => {
   for (const path of ['/guides/unknown', '/vi/guides/unknown', '/features/unknown', '/JA/features/photo-selection', '/features/Photo-Selection', '/vi/features/Photo-Selection']) {
     expect((await request.get(path)).status(), path).toBe(404)

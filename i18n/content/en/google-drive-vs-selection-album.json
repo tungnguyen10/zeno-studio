@@ -56,12 +56,12 @@
             [
               "Downloading originals",
               "Available from the folder",
-              "Off until you allow it"
+              "On in a new album; you can turn it off"
             ],
             [
               "Time limit",
               "Until you stop sharing",
-              "15 or 30 days when made without an account"
+              "15 or 30 days"
             ]
           ]
         },

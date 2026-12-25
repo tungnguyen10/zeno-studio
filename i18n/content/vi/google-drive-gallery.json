@@ -96,11 +96,11 @@
             },
             {
               "q": "Khách có tải được ảnh gốc từ album không?",
-              "a": "Chỉ khi bạn bật. Album mới mặc định tắt quyền tải. Tắt trong Zeno không thay đổi việc ai mở được chính thư mục Drive."
+              "a": "Có, trừ khi bạn tắt. Ở album mới, khách tải được từng tấm và những tấm đã chọn, chưa tải được cả album một lần. Muốn đổi, vào “Quyền tải ảnh gốc” trước khi gửi link. Cài đặt này không thay đổi việc ai mở được chính thư mục Drive."
             },
             {
               "q": "Album hết hạn thì sao?",
-              "a": "Link của khách ngừng hoạt động. Thư mục Drive của bạn giữ nguyên."
+              "a": "Link của khách ngừng hoạt động và bạn không chốt được nữa. Sau 30 ngày, Zeno xóa album cùng lựa chọn và ghi chú, nên hãy chốt và xuất danh sách trước ngày hết hạn. Thư mục Drive của bạn giữ nguyên."
             }
           ]
         }

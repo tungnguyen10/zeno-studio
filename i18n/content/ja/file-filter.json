@@ -22,7 +22,7 @@
       "blocks": [
         {
           "type": "text",
-          "text": "MacまたはWindowsパソコンのChromeかEdgeをお使いください。Safari、Firefox、スマホのブラウザは、このツールに必要なフォルダーへのアクセスに対応していません。"
+          "text": "MacまたはWindowsパソコンのChromeかEdgeをお使いください。このツールには、Webページからフォルダーを開いてファイルを保存できるブラウザが必要です。SafariとFirefoxは対応していません。"
         }
       ]
     },
