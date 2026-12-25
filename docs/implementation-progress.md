@@ -124,3 +124,15 @@ Theo [plan](./superpowers/plans/2026-12-24-results-and-filter.md), Task 2, trên
 - **Chưa làm:** tiếng Nhật chưa có người duyệt; chưa chạy copy trên ổ thật (chỉ filesystem giả lập).
 
 Kiểm chứng tại máy ngày 24/12: `npm run typecheck`, `npm run build` đạt; Vitest 82 file/565 test; E2E Chromium 337 đạt, 51 bỏ qua; `test:e2e:i18n` Chromium và WebKit 270 đạt, 2 bỏ qua; `test:e2e:analytics` 51 đạt, 1 bỏ qua. Chưa chạy `mobile-chrome` và các bài live Neon/Drive.
+
+## Trang tìm kiếm và bài hướng dẫn — 25/12/2026
+
+Theo [spec](./superpowers/specs/2026-12-25-search-content-design.md) và [plan](./superpowers/plans/2026-12-25-search-content.md), trên branch `feat/search-content`, chưa deploy.
+
+- **Đã chạy được (en/vi/ja):** `/features/photo-selection`, `/features/google-drive-gallery`, `/guides` và năm bài hướng dẫn; phần giải thích cách khớp file ở `/tools/file-filter`; ảnh chụp màn hình thật theo từng ngôn ngữ; tin nhắn mẫu có nút sao chép; breadcrumb và dữ liệu có cấu trúc `BreadcrumbList`/`Article`. Sitemap có 33 URL. `/studio` không còn trong sitemap.
+- **Dung lượng (bản build, gzip, so với `main`):** trang album khách thêm 0,2 KB HTML và 1,8 KB JavaScript, không chứa chữ của các trang này; trang chủ thêm 0,3 KB và 1,9 KB; `/tools/file-filter` thêm 2,4 KB và 5,7 KB.
+- **Sửa sau review:** nội dung nói đúng mặc định tải ảnh gốc (album mới **bật** tải từng ảnh và ảnh đã chọn), hạn album, việc xóa 30 ngày sau khi hết hạn và việc màn kết quả chỉ hiện phiên bản mới nhất; `tests/domain/content-facts.test.ts` giữ các điểm này khớp với migration và tên nút.
+- **Chưa làm:** chưa có người Nhật đọc duyệt bản tiếng Nhật; chưa đo Lighthouse, chưa thử thiết bị thật và trình đọc màn hình. Việc của chủ dự án trước và sau khi deploy nằm ở [vercel-deployment.md](./vercel-deployment.md#trang-tìm-kiếm-và-bài-hướng-dẫn).
+- **Có sẵn từ trước:** ở màn 320px với cỡ chữ 200%, thanh đầu trang rộng hơn màn hình trên mọi trang công khai.
+
+Kiểm chứng tại máy ngày 25/12, sau khi sửa theo review: `npm run typecheck`, `npm run build` đạt; Vitest 89 file/595 test; E2E Chromium 417 đạt, 51 bỏ qua; `test:e2e:i18n` Chromium 219 đạt; WebKit 215 đạt, 3 bỏ qua, 1 lỗi (bài test bảng so sánh bấm phím quá sớm; đã sửa test, chạy lại 20/20); `test:e2e:analytics` 51 đạt, 1 bỏ qua. Chưa chạy `mobile-chrome` và các bài live Neon/Drive.

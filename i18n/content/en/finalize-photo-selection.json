@@ -1,0 +1,89 @@
+{
+  "heading": "How to review and finalize a client’s photo selection",
+  "answer": "Wait until the client says they’re done, check the number and the notes, then finalize. In Zeno, finalizing locks the picks and keeps that list and its notes as a version, so everyone edits from the same list.",
+  "sections": [
+    {
+      "id": "before",
+      "title": "Check these things first",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "Is the client really done? Zeno doesn’t notify you, so ask them to message you when they finish.",
+            "Does the number fit the package? Agree on extra photos before you start editing, not after.",
+            "Are the notes clear? Ask about anything vague while the client still has the photos in mind.",
+            "Is there time left? You can’t finalize an album that has expired, and Zeno deletes the album 30 days after its end date."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "steps",
+      "title": "Review and finalize",
+      "blocks": [
+        {
+          "type": "steps",
+          "items": [
+            {
+              "title": "Open the album in your studio view",
+              "body": "“Client’s picks” shows what was chosen, and “With notes” shows only the photos with a request."
+            },
+            {
+              "title": "Adjust the set if you agreed to",
+              "body": "Tap a photo to leave it out or put it back. Use “All” to add one the client didn’t mark."
+            },
+            {
+              "title": "Finalize",
+              "body": "Press “Finalize … photos” and confirm. The client can no longer change the picks."
+            }
+          ]
+        },
+        {
+          "type": "image",
+          "image": {
+            "name": "results",
+            "alt": "The results screen listing each finalized photo with its note and filename.",
+            "caption": "What you see after finalizing: each photo with its note and exact filename."
+          }
+        }
+      ]
+    },
+    {
+      "id": "changes",
+      "title": "If the client changes their mind",
+      "blocks": [
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Before you finalize",
+              "a": "They can open the same link and change their picks and notes."
+            },
+            {
+              "q": "After you finalize",
+              "a": "Open the “More actions” menu (⋯) and choose “Open a new selection round”. It starts from the photos in the last final set, so the client only changes what they need to. Then review and finalize again."
+            },
+            {
+              "q": "Can I see the first list again?",
+              "a": "The results screen shows only the latest version. If you may need the first list again, export it before you finalize a second time."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "next",
+      "title": "Move on to editing",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "“Copy file names” gives you the list to paste into a message or your editing software.",
+            "“Export” saves the list, and the notes with it, for whoever does the retouching.",
+            "“Find original files” matches the list with a folder on your computer and copies the originals, RAW included."
+          ]
+        }
+      ]
+    }
+  ]
+}

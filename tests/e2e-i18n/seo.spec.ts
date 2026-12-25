@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { CONTENT_PAGES } from '../../shared/content-pages'
 
 const albumPath = '/album/11111111-1111-4111-8111-111111111111'
 const head = (html: string) => html.match(/<(?:meta|link)\b[^>]*>/g) ?? []
@@ -37,7 +38,21 @@ test('the sitemap lists every public page in every language', async ({ request, 
   expect(listed).toEqual([
     '/', '/vi', '/ja',
     '/create', '/vi/create', '/ja/create',
-    '/studio',
     '/tools/file-filter', '/vi/tools/file-filter', '/ja/tools/file-filter',
+    ...CONTENT_PAGES.flatMap(({ path }) => [path, `/vi${path}`, `/ja${path}`]),
   ].map(path => `${origin}${path}`))
+})
+
+test('llms.txt links every language of a public page and /studio once', async ({ request, baseURL }) => {
+  const origin = new URL(baseURL!).origin
+  const body = await (await request.get('/llms.txt')).text()
+  const links = [...body.matchAll(/^- \[[^\]]+\]\(([^)]+)\): /gm)].map(match => match[1])
+  for (const path of ['/', '/vi', '/ja', '/vi/create', '/ja/tools/file-filter', '/studio']) {
+    expect(links.filter(link => link === `${origin}${path}`), path).toHaveLength(1)
+  }
+  for (const heading of ['### English', '### Tiếng Việt', '### 日本語']) expect(body).toContain(heading)
+})
+
+test('/studio stays indexable', async ({ request }) => {
+  expect((await request.get('/studio')).headers()['x-robots-tag']).toBeUndefined()
 })

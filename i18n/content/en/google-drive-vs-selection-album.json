@@ -1,0 +1,103 @@
+{
+  "heading": "Google Drive folder or selection album: which should you send?",
+  "answer": "Send a Drive folder when the client only needs to view or download finished photos. Send a selection album when they have to choose: picks and notes stay on the photos, and you get a list of file names. The two work together, because a Zeno album reads its photos from Drive.",
+  "sections": [
+    {
+      "id": "short",
+      "title": "The short version",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "Delivering finished photos: a Drive folder is enough.",
+            "Choosing two or three photos: a folder and a chat message will do.",
+            "Choosing dozens of photos, with requests for some of them: use a selection album."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "compare",
+      "title": "Side by side",
+      "blocks": [
+        {
+          "type": "table",
+          "head": [
+            "Compared on",
+            "Google Drive folder",
+            "Zeno album"
+          ],
+          "rows": [
+            [
+              "Opening it",
+              "A link, no account needed if the folder is shared with anyone who has the link",
+              "A link, no account needed"
+            ],
+            [
+              "Choosing photos",
+              "The client writes file names in a message",
+              "The client taps the heart on each photo"
+            ],
+            [
+              "Retouching requests",
+              "Written separately, next to a file name",
+              "Written on the photo itself"
+            ],
+            [
+              "What you get back",
+              "Messages to sort through",
+              "A list of file names and notes"
+            ],
+            [
+              "Changes",
+              "A new message each time",
+              "The list updates until you finalize it"
+            ],
+            [
+              "Downloading originals",
+              "Available from the folder",
+              "On in a new album; you can turn it off"
+            ],
+            [
+              "Time limit",
+              "Until you stop sharing",
+              "15 or 30 days"
+            ]
+          ]
+        },
+        {
+          "type": "image",
+          "image": {
+            "name": "client-gallery",
+            "alt": "A client’s phone showing a wedding album with hearts on the picked photos and a counter of 5 of 30 chosen.",
+            "caption": "What your client sees: tap a heart to pick, and the bar below keeps count."
+          }
+        }
+      ]
+    },
+    {
+      "id": "choose",
+      "title": "Using both",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Upload the photos to a Drive folder, share it with anyone who has the link, then paste that link into Zeno. Send the client only the album link. When the edit is done, deliver the finished photos in a separate Drive folder."
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": "Know before you choose",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "A Zeno album shows the photos that were in the folder when you created it. Photos added later don’t appear.",
+            "The Drive folder has to stay shared while the album is in use.",
+            "Zeno isn’t a backup. The originals stay in your Drive, so look after them there."
+          ]
+        }
+      ]
+    }
+  ]
+}

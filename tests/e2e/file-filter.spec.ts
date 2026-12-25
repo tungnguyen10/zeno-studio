@@ -77,12 +77,15 @@ test('names pasted while a scan is held produce one correct match', async ({ pag
   await expect(page.getByText(/Đang quét \d+ mục/)).toBeVisible()
   await page.getByLabel('Tên file cần tìm').fill('A.JPG\nB.JPG\nC.JPG')
   await page.waitForTimeout(500)
-  await expect(page.getByText('Không tìm thấy')).toHaveCount(0)
+  // With its dot, the text is a row of the results and not the question under the tool.
+  const missing = page.getByText('· Không tìm thấy')
+  await expect(missing).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Copy / })).toHaveCount(0)
   await page.evaluate(() => (window as unknown as { __releaseScan: () => void }).__releaseScan())
   await expect(page.getByText('B.JPG')).toBeVisible()
   await expect(page.getByText('C.JPG')).toBeVisible()
   await expect(page.getByText('A.JPG')).toHaveCount(0)
+  await expect(missing).toHaveCount(2)
   await expect(page.getByText('1 ảnh khớp', { exact: false })).toBeVisible()
 })
 

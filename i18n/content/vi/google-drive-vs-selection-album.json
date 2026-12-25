@@ -1,0 +1,103 @@
+{
+  "heading": "Gửi thư mục Google Drive hay album chọn ảnh?",
+  "answer": "Khách chỉ cần xem hoặc tải ảnh đã xong thì gửi thư mục Drive. Khách phải chọn ảnh thì gửi album: lựa chọn và ghi chú nằm ngay trên ảnh, còn studio nhận được danh sách tên file. Hai cách này đi cùng nhau, vì album Zeno lấy ảnh từ chính Drive của bạn.",
+  "sections": [
+    {
+      "id": "short",
+      "title": "Nói ngắn gọn",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "Giao ảnh đã chỉnh xong: thư mục Drive là đủ.",
+            "Chỉ chọn hai, ba tấm: gửi thư mục rồi nhắn tin cũng được.",
+            "Chọn vài chục tấm, có tấm cần chỉnh riêng: dùng album chọn ảnh."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "compare",
+      "title": "Đặt cạnh nhau",
+      "blocks": [
+        {
+          "type": "table",
+          "head": [
+            "Điểm so sánh",
+            "Thư mục Google Drive",
+            "Album Zeno"
+          ],
+          "rows": [
+            [
+              "Mở xem",
+              "Mở bằng link, không cần tài khoản nếu thư mục chia sẻ cho bất kỳ ai có link",
+              "Mở bằng link, không cần tài khoản"
+            ],
+            [
+              "Chọn ảnh",
+              "Khách chép tên file vào tin nhắn",
+              "Khách thả tim từng tấm"
+            ],
+            [
+              "Nhờ chỉnh riêng",
+              "Viết riêng, kèm tên file",
+              "Ghi ngay trên tấm ảnh"
+            ],
+            [
+              "Studio nhận được",
+              "Các tin nhắn phải lọc lại",
+              "Danh sách tên file kèm ghi chú"
+            ],
+            [
+              "Khách đổi ý",
+              "Mỗi lần đổi lại thêm tin nhắn",
+              "Danh sách tự cập nhật tới khi bạn chốt"
+            ],
+            [
+              "Tải ảnh gốc",
+              "Tải được từ thư mục",
+              "Album mới bật sẵn, bạn tắt được"
+            ],
+            [
+              "Thời hạn",
+              "Tới khi bạn ngừng chia sẻ",
+              "15 hoặc 30 ngày"
+            ]
+          ]
+        },
+        {
+          "type": "image",
+          "image": {
+            "name": "client-gallery",
+            "alt": "Màn hình điện thoại của khách với album cưới, các tấm đã chọn có tim và thanh đếm 5/30 ảnh.",
+            "caption": "Khách thấy thế này: chạm tim để chọn, thanh bên dưới đếm số ảnh."
+          }
+        }
+      ]
+    },
+    {
+      "id": "choose",
+      "title": "Dùng cả hai",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Đưa ảnh lên một thư mục Drive, chia sẻ cho bất kỳ ai có link rồi dán link đó vào Zeno. Chỉ gửi khách link album. Chỉnh xong thì giao ảnh hoàn thiện bằng một thư mục Drive khác."
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": "Nên biết trước",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "Album Zeno hiện những ảnh có trong thư mục lúc tạo. Ảnh thêm vào sau không xuất hiện.",
+            "Thư mục Drive phải được chia sẻ suốt thời gian dùng album.",
+            "Zeno không phải nơi sao lưu. Ảnh gốc vẫn nằm trong Drive của bạn, nhớ giữ cẩn thận ở đó."
+          ]
+        }
+      ]
+    }
+  ]
+}

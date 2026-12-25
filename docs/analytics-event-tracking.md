@@ -67,12 +67,13 @@ Script chỉ in tên cấu hình thiếu/sai; không gọi Google/Neon và khôn
 
 ## Cấu hình GA4 thủ công
 
-1. Giữ Enhanced Measurement tắt và page_view thủ công, send_page_view=false.
-2. Đăng ký custom dimensions event scope: environment, taxonomy_version, creation_flow, actor_type, screen_name, entry_point, source_method, share_method, share_content, share_channel, photo_count_bucket, error_code, error_category, outcome, context, surface. Phải đăng ký environment trước khi dùng report admin mới; report lỗi cấu hình phải được xử lý rõ, không fallback sang dữ liệu không lọc.
-3. Không đăng ký album_id/attempt_id/event_id thành custom dimension; giữ event parameters cho BigQuery. Không dùng album_id làm GA4 User-ID.
-4. Mark key events: album_created, album_published, album_shared, selection_finalized. Ghi counting method trong evidence; số key events không thay distinct album KPI.
-5. Cấu hình internal/developer traffic filters sau khi kiểm tra traffic đã đánh dấu đúng. Không loại toàn bộ actor studio vì đây là khách hàng sử dụng sản phẩm.
-6. Lưu chứng cứ Tag Assistant/DebugView của cả thành công/lỗi, thứ tự events và một page_view mỗi navigation; QA mock không thay xác nhận GA4 nhận event.
+1. Trang nội dung (`shared/content-pages.ts`) gửi page_view với đường dẫn không tiền tố ngôn ngữ; mỗi trang mới cần một dòng trong `pages` của `app/lib/analytics-model.ts`, thiếu thì `tests/domain/analytics-content-pages.test.ts` báo lỗi. Đường dẫn lạ thành `/other`.
+2. Giữ Enhanced Measurement tắt và page_view thủ công, send_page_view=false.
+3. Đăng ký custom dimensions event scope: environment, taxonomy_version, creation_flow, actor_type, screen_name, entry_point, source_method, share_method, share_content, share_channel, photo_count_bucket, error_code, error_category, outcome, context, surface. Phải đăng ký environment trước khi dùng report admin mới; report lỗi cấu hình phải được xử lý rõ, không fallback sang dữ liệu không lọc.
+4. Không đăng ký album_id/attempt_id/event_id thành custom dimension; giữ event parameters cho BigQuery. Không dùng album_id làm GA4 User-ID.
+5. Mark key events: album_created, album_published, album_shared, selection_finalized. Ghi counting method trong evidence; số key events không thay distinct album KPI.
+6. Cấu hình internal/developer traffic filters sau khi kiểm tra traffic đã đánh dấu đúng. Không loại toàn bộ actor studio vì đây là khách hàng sử dụng sản phẩm.
+7. Lưu chứng cứ Tag Assistant/DebugView của cả thành công/lỗi, thứ tự events và một page_view mỗi navigation; QA mock không thay xác nhận GA4 nhận event.
 
 Admin analytics chỉ query environment=production ở totals/daily/pages/events. Lịch sử thiếu environment không được tự suy thành Production; các tên event cũ được giữ nhưng coverage thay đổi từ release v2. Không tự backfill dữ liệu thiếu ID/context.
 

@@ -2,6 +2,8 @@
 
 Approved direction, 2026-12-04 (Asia/Ho_Chi_Minh). Source: owner-provided consolidated implementation package. This is the canonical implementation plan; execution evidence lives in [Phase 0](./phase-0-stabilization.md). Existing product, Homepage V4 and analytics contracts remain authoritative. Approval of direction is not evidence of implementation or release readiness.
 
+> **Update 2026-12-25:** the scope of Phases 1, 3 and 4 is replaced by the [search content design](../superpowers/specs/2026-12-25-search-content-design.md): two feature pages, the file filter explanation and five guides, in English, Vietnamese and Japanese. The marketing events of Phase 2 and the measurement of Phase 6 are not part of it.
+
 ## Objective and constraints
 
 Increase discovery, activation and completed selection workflows for Vietnamese photographers. Measure outcomes; make no Google or AI ranking promises. Preserve Nuxt 4, Nitro, Neon, npm/lockfile, Homepage V4, analytics `zeno_v2` and the existing workflow.

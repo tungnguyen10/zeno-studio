@@ -1,0 +1,92 @@
+{
+  "heading": "Cách tìm file RAW từ danh sách tên ảnh JPG",
+  "answer": "Ảnh JPG và file RAW gốc của nó thường trùng tên, chỉ khác đuôi: DSC_0412.JPG và DSC_0412.ARW. Dán danh sách tên JPG vào công cụ lọc file, chọn thư mục chứa RAW, công cụ sẽ copy đúng những file trùng tên sang thư mục mới.",
+  "sections": [
+    {
+      "id": "before",
+      "title": "Cần chuẩn bị gì",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "Danh sách tên file khách chọn, mỗi dòng một tên hoặc cách nhau bằng dấu phẩy, chấm phẩy.",
+            "Thư mục chứa file RAW trên máy tính hoặc ổ cứng rời. Thư mục con cũng được quét.",
+            "Chrome hoặc Edge trên máy Mac hay Windows."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "steps",
+      "title": "Đối chiếu và copy",
+      "blocks": [
+        {
+          "type": "steps",
+          "items": [
+            {
+              "title": "Dán danh sách",
+              "body": "Mở công cụ lọc file rồi dán tên ảnh vào. Tên lặp lại được bỏ bớt."
+            },
+            {
+              "title": "Chọn thư mục chứa RAW",
+              "body": "Bấm chọn thư mục ảnh gốc hoặc kéo thả thư mục vào. Quét xong là công cụ đối chiếu luôn."
+            },
+            {
+              "title": "Xem những tên cần kiểm tra",
+              "body": "“Thiếu” là những tên không tìm ra file RAW. “Mơ hồ” là những tên có nhiều file, bạn chọn file đúng."
+            },
+            {
+              "title": "Copy",
+              "body": "File được copy vào thư mục SELECTED nằm trong thư mục nguồn, trừ khi bạn chọn chỗ khác. File gốc vẫn nằm nguyên chỗ cũ."
+            }
+          ]
+        },
+        {
+          "type": "image",
+          "image": {
+            "name": "file-filter",
+            "alt": "Công cụ lọc file hiện bốn ảnh đã khớp với file RAW và một ảnh không tìm thấy.",
+            "caption": "Mỗi tên JPG đi kèm file RAW tìm được. Tên bị thiếu nằm ngay đầu danh sách."
+          }
+        }
+      ]
+    },
+    {
+      "id": "problems",
+      "title": "Khi tên không khớp",
+      "blocks": [
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Ảnh JPG đã bị đổi tên lúc xuất",
+              "a": "Công cụ so theo tên, nên DSC_0412-edit.jpg hay Cuoi-001.jpg sẽ không tìm ra DSC_0412.ARW. Xin lại số gốc, hoặc xuất lại ảnh và giữ nguyên tên."
+            },
+            {
+              "q": "Một tên nằm ở hai thư mục",
+              "a": "Hay gặp khi chụp hai máy, hoặc khi máy ảnh đánh số lại từ đầu. Chọn file đúng cho từng ảnh, hoặc ưu tiên một thư mục cho tất cả."
+            },
+            {
+              "q": "Thiếu file RAW",
+              "a": "Kiểm tra xem đã chọn thư mục của cả buổi chụp, đủ mọi thẻ nhớ chưa. Cũng có thể tấm đó chỉ chụp JPG. Bạn copy được danh sách tên thiếu."
+            },
+            {
+              "q": "Danh sách lấy từ tin nhắn, lẫn cả chữ khác",
+              "a": "Chỉ giữ lại tên file. Chữ thừa trên cùng một dòng sẽ bị tính vào tên và không khớp được."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "without",
+      "title": "Tìm bằng tay thì sao",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Chỉ vài tấm thì gõ từng số vào ô tìm kiếm của Finder hay File Explorer là đủ nhanh. Lên tới vài chục tên thì rất dễ sót, lúc đó đối chiếu cả danh sách một lần sẽ nhẹ hơn nhiều."
+        }
+      ]
+    }
+  ]
+}

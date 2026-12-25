@@ -12,6 +12,8 @@
     "create": "Tạo album",
     "studio": "Studio",
     "filter": "Lọc file",
+    "selection": "Khách chọn ảnh",
+    "drive": "Album từ Google Drive",
     "taxId": "MST {id}",
     "privacy": "Bảo mật",
     "terms": "Điều khoản"

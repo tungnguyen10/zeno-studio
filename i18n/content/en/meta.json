@@ -1,0 +1,42 @@
+{
+  "photo-selection": {
+    "title": "Online photo selection for clients — Zeno Studio",
+    "description": "Send one link and let clients pick photos on their phone, with a note on each one. You get exact filenames to edit instead of guesses from chat.",
+    "link": "Client photo selection"
+  },
+  "google-drive-gallery": {
+    "title": "Turn a Google Drive folder into a client gallery — Zeno Studio",
+    "description": "Keep your originals in Google Drive and give clients a clean album to choose from. Paste a shared folder link and send the album in minutes.",
+    "link": "Google Drive albums"
+  },
+  "guides": {
+    "title": "Guides for photo studios — Zeno Studio",
+    "description": "Short, practical guides for photo studios: share a Drive folder, ask clients to pick photos, find the RAW files and finalize the selection.",
+    "link": "Guides"
+  },
+  "share-google-drive-folder": {
+    "title": "How to share a Google Drive photo folder — Zeno Studio",
+    "description": "Share a Google Drive photo folder so clients can open it without asking for access: the exact settings, a quick test and fixes for common errors.",
+    "link": "Share a Drive photo folder"
+  },
+  "ask-clients-to-pick-photos": {
+    "title": "How to ask clients to pick photos — Zeno Studio",
+    "description": "Get photo selections back faster: decide the number and deadline, send a clear message and ask for notes you can use. Includes a message to copy.",
+    "link": "Ask clients to pick photos"
+  },
+  "find-raw-files-by-name": {
+    "title": "Find RAW files from a list of JPG names — Zeno Studio",
+    "description": "Turn a client’s list of JPG names into a folder of matching RAW files: prepare the list, match it in your browser and sort out missing or repeated names.",
+    "link": "Find RAW files by JPG name"
+  },
+  "finalize-photo-selection": {
+    "title": "Review and finalize a client’s selection — Zeno Studio",
+    "description": "Check a client’s photo picks and notes, finalize the list to edit from, handle late changes and pass the file names on to your editor.",
+    "link": "Finalize a photo selection"
+  },
+  "google-drive-vs-selection-album": {
+    "title": "Drive folder or selection album? — Zeno Studio",
+    "description": "Should you send clients a Google Drive folder or a photo selection album? Compare how each handles choosing, notes, file names and delivery.",
+    "link": "Drive folder or selection album?"
+  }
+}

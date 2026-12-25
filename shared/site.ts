@@ -20,13 +20,15 @@ export const ORGANIZATION = {
 export interface PublicPage {
   path: string
   key: 'home' | 'create' | 'studio' | 'fileFilter'
+  /** `false` keeps an indexable page out of the sitemap: `/studio` is mostly a sign-in screen. */
+  sitemap?: false
 }
 
 // Only pages that are safe to index; private/token routes are excluded on purpose.
 export const PUBLIC_PAGES: PublicPage[] = [
   { path: '/', key: 'home' },
   { path: '/create', key: 'create' },
-  { path: '/studio', key: 'studio' },
+  { path: '/studio', key: 'studio', sitemap: false },
   { path: '/tools/file-filter', key: 'fileFilter' },
 ]
 

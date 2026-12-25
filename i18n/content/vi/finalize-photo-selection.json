@@ -1,0 +1,89 @@
+{
+  "heading": "Cách rà và chốt danh sách ảnh khách chọn",
+  "answer": "Đợi khách báo đã chọn xong, kiểm tra số lượng và ghi chú rồi mới chốt. Trong Zeno, chốt là khóa lựa chọn của khách và giữ danh sách cùng ghi chú thành một phiên bản, nên cả studio cùng làm theo một danh sách.",
+  "sections": [
+    {
+      "id": "before",
+      "title": "Kiểm tra trước khi chốt",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "Khách chọn xong thật chưa? Zeno không tự báo cho studio, nên hãy dặn khách nhắn một tiếng khi xong.",
+            "Số ảnh có khớp gói không? Chuyện chọn dư nên thống nhất trước khi chỉnh, đừng để sau.",
+            "Ghi chú có rõ không? Chỗ nào mơ hồ thì hỏi ngay lúc khách còn nhớ ảnh.",
+            "Album còn hạn không? Album hết hạn thì không chốt được nữa, và 30 ngày sau ngày hết hạn, Zeno xóa album."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "steps",
+      "title": "Rà và chốt",
+      "blocks": [
+        {
+          "type": "steps",
+          "items": [
+            {
+              "title": "Mở album ở phía studio",
+              "body": "“Khách đã chọn” là những tấm khách chọn, “Có ghi chú” chỉ hiện tấm khách nhờ chỉnh riêng."
+            },
+            {
+              "title": "Sửa bộ ảnh nếu hai bên đã thống nhất",
+              "body": "Bấm vào ảnh để bỏ ra hoặc thêm lại. Vào “Tất cả” để thêm tấm khách chưa chọn."
+            },
+            {
+              "title": "Chốt",
+              "body": "Bấm “Chốt … ảnh” rồi xác nhận. Từ lúc này khách không đổi lựa chọn được nữa."
+            }
+          ]
+        },
+        {
+          "type": "image",
+          "image": {
+            "name": "results",
+            "alt": "Màn hình kết quả liệt kê từng ảnh đã chốt kèm ghi chú và tên file.",
+            "caption": "Studio thấy sau khi chốt: từng tấm ảnh, điều cần chỉnh và đúng tên file."
+          }
+        }
+      ]
+    },
+    {
+      "id": "changes",
+      "title": "Khi khách đổi ý",
+      "blocks": [
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Trước khi bạn chốt",
+              "a": "Khách mở lại đúng link đó, sửa lựa chọn và ghi chú bình thường."
+            },
+            {
+              "q": "Sau khi bạn đã chốt",
+              "a": "Mở menu “Thao tác khác” (⋯) rồi chọn “Mở vòng chọn mới”. Vòng mới bắt đầu từ những tấm trong bộ chốt trước nên khách chỉ sửa chỗ cần đổi. Sau đó bạn rà và chốt lại."
+            },
+            {
+              "q": "Có xem lại được danh sách trước không?",
+              "a": "Màn kết quả chỉ hiện phiên bản mới nhất. Nếu có thể cần lại danh sách đầu, hãy xuất ra trước khi chốt lần nữa."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "next",
+      "title": "Chuyển sang chỉnh ảnh",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "“Copy tên file” cho bạn danh sách để dán vào tin nhắn hoặc phần mềm chỉnh ảnh.",
+            "“Xuất danh sách / ghi chú” để gửi cả tên file lẫn ghi chú cho người chỉnh.",
+            "“Lọc ảnh gốc” đối chiếu danh sách với thư mục trên máy và copy ảnh gốc, kể cả RAW."
+          ]
+        }
+      ]
+    }
+  ]
+}

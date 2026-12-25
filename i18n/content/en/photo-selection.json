@@ -1,0 +1,105 @@
+{
+  "heading": "Let clients pick their photos on their phone",
+  "answer": "Zeno Studio turns a Google Drive folder into an album your client opens from a link. They tap a heart on the photos they want, add notes for retouching, and you see the exact filenames to edit. Clients need no account and no app.",
+  "sections": [
+    {
+      "id": "problem",
+      "title": "Why picking photos over chat takes so long",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "A client writes “the one where the bride is laughing, near the end”. You open the folder, find six photos that fit, send them back and wait. Repeat that for forty photos and the shoot is delayed before any editing starts."
+        },
+        {
+          "type": "text",
+          "text": "The work is slow because a description is not a filename. When the client taps the photo itself, there is nothing left to guess."
+        }
+      ]
+    },
+    {
+      "id": "steps",
+      "title": "How it works",
+      "blocks": [
+        {
+          "type": "steps",
+          "items": [
+            {
+              "title": "Paste your Google Drive folder link",
+              "body": "Share the photo folder by link, paste the link into Zeno and name the album. You can also set the most photos a client may pick."
+            },
+            {
+              "title": "Send the album to your client",
+              "body": "Zeno drafts a message with the link. Share it through any chat app or email, or show the QR code."
+            },
+            {
+              "title": "Your client hearts photos and leaves notes",
+              "body": "They open the link on their phone, tap hearts and write what to retouch on the photos they picked. Every change saves by itself."
+            },
+            {
+              "title": "You check and finalize",
+              "body": "Review the picks, add or remove photos if needed, then finalize. The list is locked, and you can copy the filenames or export the notes."
+            }
+          ]
+        },
+        {
+          "type": "image",
+          "image": {
+            "name": "client-gallery",
+            "alt": "A client’s phone showing a wedding album with hearts on the picked photos and a counter of 5 of 30 chosen.",
+            "caption": "What your client sees: tap a heart to pick, and the bar below keeps count."
+          }
+        },
+        {
+          "type": "image",
+          "image": {
+            "name": "results",
+            "alt": "The results screen listing each finalized photo with its note and filename.",
+            "caption": "What you see after finalizing: each photo with its note and exact filename."
+          }
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": "Good to know before you send it",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "Everyone who opens the same client link shares one selection. A couple can choose together, but Zeno does not keep a separate list for each person.",
+            "Anyone who has the link can open the album, so send it only to your client.",
+            "An album stays open for 15 or 30 days. After that the client link stops working and you can no longer finalize. Zeno deletes the album, with its picks and notes, another 30 days later. Your originals stay in your Drive.",
+            "Zeno does not message you when a client is done. The client can send you a ready-written message from the album."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "faq",
+      "title": "Frequently asked questions",
+      "blocks": [
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Does my client need an account or an app?",
+              "a": "No. The album opens in the phone’s browser from the link you send."
+            },
+            {
+              "q": "Can a client change their mind?",
+              "a": "Yes, until you finalize. After that you can open a new selection round if you want them to choose again."
+            },
+            {
+              "q": "Can they say what to retouch?",
+              "a": "Yes. Each picked photo can have its own note, and the note stays with that filename in your results."
+            },
+            {
+              "q": "Is it free?",
+              "a": "Yes. You can create an album without an account."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

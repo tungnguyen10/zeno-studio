@@ -1,4 +1,6 @@
 import tailwindcss from '@tailwindcss/vite'
+import { fileURLToPath } from 'node:url'
+import { CONTENT_PAGES } from './shared/content-pages'
 import { LOCALES, LOCALIZED_PATHS } from './shared/i18n/locale'
 
 export default defineNuxtConfig({
@@ -8,15 +10,19 @@ export default defineNuxtConfig({
   devtools: { enabled: process.env.ZENO_DEVTOOLS !== 'off' },
   modules: ['@pinia/nuxt'],
   hooks: {
-    // Dynamic chunks are prefetched by default, which would download every language on every page.
+    // Dynamic chunks are prefetched by default, which would download every language, and every guide, on every page.
     'build:manifest'(manifest) {
       for (const [source, chunk] of Object.entries(manifest)) {
-        if (source.includes('i18n/locales/')) chunk.prefetch = chunk.preload = false
+        if (source.includes('i18n/locales/') || source.includes('i18n/content')) chunk.prefetch = chunk.preload = false
       }
     },
     'pages:extend'(pages) {
+      const file = fileURLToPath(new URL('./app/content/ContentPage.vue', import.meta.url))
+      for (const { path, key } of CONTENT_PAGES) {
+        pages.push({ name: `content-${key}`, path, file })
+      }
       for (const page of pages) {
-        if (!(LOCALIZED_PATHS as readonly string[]).includes(page.path)) continue
+        if (!LOCALIZED_PATHS.includes(page.path)) continue
         // Every prefix is registered because the enabled list is read at runtime; the middleware rejects the rest.
         page.alias = LOCALES.map(locale => `/${locale}${page.path === '/' ? '' : page.path}`)
         // Without a fixed key a language change remounts the page and loses what was typed.

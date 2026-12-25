@@ -1,0 +1,88 @@
+{
+  "heading": "How to share a Google Drive photo folder with a link",
+  "answer": "Open the folder’s Share window, change “General access” from “Restricted” to “Anyone with the link”, keep the role as “Viewer”, then copy the link. Clients can then open the photos without a Google account.",
+  "sections": [
+    {
+      "id": "before",
+      "title": "Before you share",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "Make one folder per client. Sharing a folder gives access to everything inside it, including subfolders.",
+            "Leave out photos the client shouldn’t see. Anyone the link is forwarded to can open the folder too.",
+            "If you’ll turn the folder into a Zeno album, put the photos directly in it. Photos in subfolders are not included."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "steps",
+      "title": "Share the folder on a computer",
+      "blocks": [
+        {
+          "type": "steps",
+          "items": [
+            {
+              "title": "Open the Share window",
+              "body": "In Google Drive, select the folder and click “Share”."
+            },
+            {
+              "title": "Open the link to everyone who has it",
+              "body": "Under “General access”, click the down arrow and change “Restricted” to “Anyone with the link”."
+            },
+            {
+              "title": "Keep the role as “Viewer”",
+              "body": "Viewers can look at the photos but can’t change, add or delete anything."
+            },
+            {
+              "title": "Copy the link",
+              "body": "Click “Copy link”, then “Done”. The link looks like drive.google.com/drive/folders/…"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "check",
+      "title": "Check it before you send it",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Open a private or incognito window, where you’re not signed in to Google, and paste the link. If you see the photos, your client will too. If Google asks you to sign in or request access, the folder is still restricted."
+        }
+      ]
+    },
+    {
+      "id": "problems",
+      "title": "Common problems",
+      "blocks": [
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "The client sees “Request access”",
+              "a": "“General access” is still “Restricted”, or the link belongs to a different folder. Change the setting, copy the link again and test it in a private window."
+            },
+            {
+              "q": "“Anyone with the link” is missing or can’t be selected",
+              "a": "A work or school account may block sharing outside the organization. Ask the person who manages your Google account, or use a folder in another account."
+            },
+            {
+              "q": "Zeno says there are no photos",
+              "a": "The photos are probably in a subfolder. Move them into the folder you shared, or share the subfolder itself and use its link."
+            },
+            {
+              "q": "Zeno doesn’t accept the link",
+              "a": "Check that it’s the link of the folder, with “folders” in the address, not of a single photo."
+            },
+            {
+              "q": "How do I stop sharing?",
+              "a": "Change “General access” back to “Restricted”. Photos in a Zeno album made from that folder will stop loading too."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

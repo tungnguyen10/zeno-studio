@@ -119,3 +119,19 @@ Bản thích ứng event tracking ngày 10/11/2026 có [taxonomy và checklist r
 - Chưa cấu hình BigQuery/export trong thay đổi code này. End-to-end nối Studio–Khách theo album và lịch sử North Star dài hạn thuộc P1.
 
 Không tạo fixture album Production chỉ để QA và không gửi test tự động vào property Production. Release/deploy vẫn là thao tác vận hành riêng.
+
+## Trang tìm kiếm và bài hướng dẫn
+
+Áp dụng khi deploy nhánh `feat/search-content`. Không cần biến môi trường hay migration mới. `NUXT_PUBLIC_LOCALES` phải là `en,vi,ja` thì các trang `/vi/...` và `/ja/...` mới có; `NUXT_PUBLIC_SITE_URL` phải là `https://studio.zenocorp.vn`.
+
+Trước khi deploy, chủ dự án:
+
+1. Kiểm [chính sách bảo mật](https://www.zenocorp.vn/privacy): lần kiểm gần nhất ghi trong tài liệu này vẫn là nội dung giữ chỗ, mà mọi trang mới đều dẫn tới đó.
+2. Ghi mốc so sánh: số lượt hiển thị và lượt nhấp 28 ngày gần nhất trong Search Console, nếu đã có.
+
+Sau khi deploy:
+
+1. Mở thử `/guides`, `/vi/guides`, `/ja/guides` và `/sitemap.xml` (33 URL); `/guides/khong-co` phải trả 404.
+2. Xác minh tên miền trong [Google Search Console](https://search.google.com/search-console) và [Bing Webmaster Tools](https://www.bing.com/webmasters), rồi gửi `https://studio.zenocorp.vn/sitemap.xml` ở cả hai nơi.
+3. Dùng URL Inspection cho `/ja/features/photo-selection` và `/vi/features/photo-selection`: Google phải thấy đúng ngôn ngữ và canonical trỏ về chính trang đó.
+4. Xem lại sau 28 ngày: từ khóa theo quốc gia Nhật Bản và Việt Nam, các trang có hiển thị nhưng ít người nhấp.

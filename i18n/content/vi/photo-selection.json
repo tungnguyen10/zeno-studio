@@ -1,0 +1,105 @@
+{
+  "heading": "Cho khách chọn ảnh online, ngay trên điện thoại",
+  "answer": "Zeno Studio biến thư mục Google Drive thành album mà khách mở bằng một đường link. Khách thả tim những tấm muốn lấy, ghi chú chỗ cần chỉnh, còn studio thấy đúng tên file để làm. Khách không cần tài khoản, cũng không phải cài app.",
+  "sections": [
+    {
+      "id": "problem",
+      "title": "Vì sao chọn ảnh qua tin nhắn lại lâu",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Khách nhắn: “Lấy tấm cô dâu cười, gần cuối á em”. Bạn mở thư mục, thấy sáu tấm đều giống, gửi lại rồi chờ khách trả lời. Làm vậy với bốn mươi tấm thì chưa chỉnh được ảnh nào đã trễ hẹn."
+        },
+        {
+          "type": "text",
+          "text": "Lâu là vì lời tả không phải tên file. Khi khách chạm thẳng vào tấm ảnh, bạn không còn gì phải đoán."
+        }
+      ]
+    },
+    {
+      "id": "steps",
+      "title": "Cách làm",
+      "blocks": [
+        {
+          "type": "steps",
+          "items": [
+            {
+              "title": "Dán link thư mục Google Drive",
+              "body": "Bật chia sẻ thư mục ảnh bằng liên kết, dán link vào Zeno rồi đặt tên album. Bạn có thể đặt số ảnh tối đa khách được chọn."
+            },
+            {
+              "title": "Gửi album cho khách",
+              "body": "Zeno soạn sẵn lời nhắn kèm link. Bạn gửi qua Zalo, Messenger, hoặc đưa khách quét mã QR."
+            },
+            {
+              "title": "Khách thả tim và ghi chú",
+              "body": "Khách mở link trên điện thoại, chạm tim để chọn và ghi điều cần chỉnh vào từng tấm đã chọn. Mọi thay đổi tự lưu."
+            },
+            {
+              "title": "Bạn kiểm tra và chốt",
+              "body": "Xem lại ảnh khách chọn, thêm hoặc bỏ nếu cần rồi chốt. Danh sách được khóa lại, bạn sao chép tên file hoặc xuất ghi chú để bắt đầu chỉnh."
+            }
+          ]
+        },
+        {
+          "type": "image",
+          "image": {
+            "name": "client-gallery",
+            "alt": "Màn hình điện thoại của khách với album cưới, các tấm đã chọn có tim và thanh đếm 5/30 ảnh.",
+            "caption": "Khách thấy thế này: chạm tim để chọn, thanh bên dưới đếm số ảnh."
+          }
+        },
+        {
+          "type": "image",
+          "image": {
+            "name": "results",
+            "alt": "Màn hình kết quả liệt kê từng ảnh đã chốt kèm ghi chú và tên file.",
+            "caption": "Studio thấy sau khi chốt: từng tấm ảnh, điều cần chỉnh và đúng tên file."
+          }
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": "Cần biết trước khi gửi",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "Mọi người mở cùng một link sẽ dùng chung một danh sách chọn. Cô dâu và chú rể chọn cùng nhau được, nhưng Zeno không tách riêng danh sách của từng người.",
+            "Ai có link cũng mở được album, nên chỉ gửi cho đúng khách.",
+            "Album mở trong 15 hoặc 30 ngày. Hết hạn thì link của khách ngừng hoạt động và bạn không chốt được nữa. Sau 30 ngày tiếp theo, Zeno xóa album cùng lựa chọn và ghi chú. Ảnh gốc vẫn nằm trong Drive của bạn.",
+            "Zeno không tự nhắn cho bạn khi khách chọn xong. Trong album có sẵn lời nhắn để khách gửi báo studio."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "faq",
+      "title": "Câu hỏi thường gặp",
+      "blocks": [
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Khách có cần tài khoản hay cài app không?",
+              "a": "Không. Album mở ngay trong trình duyệt điện thoại từ link bạn gửi."
+            },
+            {
+              "q": "Khách đổi ý thì sao?",
+              "a": "Khách đổi được cho tới khi bạn chốt. Chốt rồi mà muốn khách chọn lại, bạn mở vòng chọn mới."
+            },
+            {
+              "q": "Khách ghi yêu cầu chỉnh sửa được không?",
+              "a": "Được. Mỗi tấm đã chọn có ghi chú riêng, và ghi chú đi kèm đúng tên file đó trong kết quả."
+            },
+            {
+              "q": "Có mất phí không?",
+              "a": "Không. Bạn tạo được album mà không cần đăng nhập."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

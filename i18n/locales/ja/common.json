@@ -12,6 +12,8 @@
     "create": "アルバムを作成",
     "studio": "スタジオ",
     "filter": "ファイルを照合",
+    "selection": "お客様の写真選び",
+    "drive": "Google Driveアルバム",
     "taxId": "税番号 {id}",
     "privacy": "プライバシー",
     "terms": "利用規約"

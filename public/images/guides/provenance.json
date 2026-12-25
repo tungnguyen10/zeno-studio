@@ -1,0 +1,5 @@
+{
+  "source": "Screenshots of Zeno Studio made by `npm run capture:guides` (tests/capture/guide-images.spec.ts).",
+  "photos": "The homepage sample photos; origin and licence are in public/images/demo/provenance.json.",
+  "data": "Album names, filenames and notes are made up. No customer data is shown."
+}

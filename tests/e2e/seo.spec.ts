@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { CONTENT_PAGES } from '../../shared/content-pages'
 import { PUBLIC_PAGES } from '../../shared/site'
 
 // Vietnamese alone is what production runs: these are the values search engines already hold.
 const SEARCH_DATA = {
-  '/': ['Zeno Studio — Tạo album, chọn ảnh và lọc file', 'Zeno Studio giúp studio tạo album từ Google Drive, để khách chọn ảnh và ghi chú trên điện thoại, rồi xuất danh sách và lọc file RAW/JPEG trên máy.'],
+  '/': ['Cho khách chọn ảnh online và lọc file RAW/JPEG — Zeno Studio', 'Zeno Studio giúp studio tạo album từ Google Drive, để khách chọn ảnh và ghi chú trên điện thoại, rồi xuất danh sách và lọc file RAW/JPEG trên máy.'],
   '/create': ['Tạo album nhanh — Zeno Studio', 'Tạo album chọn ảnh từ folder Google Drive trong vài phút, không cần đăng nhập. Nhận link gửi khách và link quản trị riêng.'],
   '/studio': ['Không gian studio — Zeno Studio', 'Quản lý album, thành viên, lựa chọn của khách và các phiên bản đã chốt ở cùng một nơi.'],
   '/tools/file-filter': ['Lọc file ảnh RAW/JPEG trên máy — Zeno Studio', 'Dán danh sách tên ảnh khách đã chọn, tìm file RAW/JPEG trong thư mục trên máy và copy sang thư mục đích ngay trong trình duyệt.'],
@@ -41,7 +42,7 @@ test('sitemap lists exactly the public pages', async ({ request, baseURL }) => {
   const body = await (await request.get('/sitemap.xml')).text()
   const listedUrls = [...body.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1])
   const origin = new URL(baseURL!).origin
-  expect(listedUrls).toEqual(PUBLIC_PAGES.map(page => `${origin}${page.path}`))
+  expect(listedUrls).toEqual([...PUBLIC_PAGES.filter(page => page.sitemap !== false), ...CONTENT_PAGES].map(page => `${origin}${page.path}`))
 })
 
 test('llms.txt summarises the product', async ({ request }) => {

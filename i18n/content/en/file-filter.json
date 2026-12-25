@@ -1,0 +1,73 @@
+{
+  "heading": "How file matching works",
+  "answer": "The file filter takes a list of photo names, looks for those files in a folder on your computer and copies them to a new folder. It runs entirely in your browser, so no photo is uploaded.",
+  "sections": [
+    {
+      "id": "matching",
+      "title": "What counts as a match",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "By default the tool compares names without the extension and looks for RAW files, so DSC_0412.JPG in your list finds DSC_0412.ARW in your folder. Upper and lower case don’t matter, and subfolders are searched too."
+        },
+        {
+          "type": "text",
+          "text": "Under “Advanced options” you can match full filenames, look for JPEG or RAW + JPEG, choose your own extensions, copy .xmp sidecars and keep the source folder structure."
+        }
+      ]
+    },
+    {
+      "id": "browsers",
+      "title": "Which browser to use",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Use Chrome or Edge on a Mac or Windows computer. The tool needs a browser that lets a web page open a folder and save files into it, which Safari and Firefox don’t."
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": "What it does and doesn’t do",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "It only copies. Your source files are never moved, changed or deleted.",
+            "Files go into a folder named SELECTED inside the source folder, unless you choose another destination.",
+            "A file that already exists at the destination is skipped, not overwritten.",
+            "When two folders hold the same name, you choose the file, prefer one folder, or skip it.",
+            "A file renamed after export, such as DSC_0412-edit.jpg, doesn’t match DSC_0412.ARW."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "faq",
+      "title": "Frequently asked questions",
+      "blocks": [
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Where can the list of names come from?",
+              "a": "Anywhere: a finalized Zeno album, a chat message or a spreadsheet. Put one name per line, or separate them with commas or semicolons."
+            },
+            {
+              "q": "Which RAW formats are recognized?",
+              "a": "Common ones such as CR2, CR3, NEF, ARW, RAF, DNG, ORF and RW2. A file with an extension the tool doesn’t know is marked so you can check it."
+            },
+            {
+              "q": "What happens to photos that aren’t found?",
+              "a": "They’re listed as missing and skipped when you copy. You can copy that list or download a CSV report."
+            },
+            {
+              "q": "Do I need an account?",
+              "a": "No. Open the page and start."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

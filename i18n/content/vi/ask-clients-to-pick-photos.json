@@ -1,0 +1,78 @@
+{
+  "heading": "Cách nhờ khách chọn ảnh nhanh, kèm tin nhắn mẫu",
+  "answer": "Nói rõ ba điều trong cùng một tin nhắn: chọn bao nhiêu tấm, chọn trước ngày nào và đánh dấu bằng cách nào. Gửi một link mở được trên điện thoại, và chỉ xin ghi chú ở những tấm thật sự cần chỉnh riêng.",
+  "sections": [
+    {
+      "id": "decide",
+      "title": "Chốt trước hai điều",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "Số lượng. Lấy theo số ảnh chỉnh sửa trong gói, và nói trước nếu chọn dư thì tính thế nào. Trong Zeno, bạn đặt được số ảnh tối đa khách chọn.",
+            "Hạn chọn. Ghi hẳn một ngày thay vì “khi nào rảnh chị chọn nha”, và gắn với ngày giao: chọn xong thì studio mới bắt đầu chỉnh."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "message",
+      "title": "Tin nhắn mẫu",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Thay các phần trong ngoặc vuông rồi gửi qua Zalo, Messenger hay email đều được."
+        },
+        {
+          "type": "message",
+          "text": "Chào anh/chị [tên khách],\n\nStudio gửi anh/chị album ảnh buổi chụp ngày [ngày chụp]: [link album]\n\nAnh/chị mở link rồi thả tim giúp em [số lượng] tấm muốn chỉnh, trước ngày [hạn chọn] nhé. Tấm nào cần chỉnh riêng, anh/chị mở tấm đó và ghi chú vài chữ giúp em.\n\nChọn xong anh/chị nhắn em một tiếng để studio bắt đầu chỉnh. Em cảm ơn ạ!"
+        }
+      ]
+    },
+    {
+      "id": "notes",
+      "title": "Ghi chú thế nào thì dễ làm",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "“Chỉnh cho đẹp nha em” thì vẫn phải đoán. Ghi chú tốt chỉ ra một chỗ và một việc: “làm sáng mặt”, “xóa người bên trái”, “cắt cận hơn”. Đưa khách một ví dụ trước, ghi chú nhận về sẽ rõ hơn nhiều."
+        },
+        {
+          "type": "image",
+          "image": {
+            "name": "client-note",
+            "alt": "Điện thoại mở một tấm ảnh với ô ghi chú “Làm sáng khuôn mặt” và các gợi ý nhanh bên dưới.",
+            "caption": "Trong Zeno, khách ghi chú ngay trên tấm ảnh và có sẵn gợi ý để chạm."
+          }
+        }
+      ]
+    },
+    {
+      "id": "problems",
+      "title": "Khi mọi thứ không như ý",
+      "blocks": [
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Khách chọn hoài không xuống được đủ số",
+              "a": "Bảo khách cứ thả tim hết những tấm thích, sau đó mở mục ảnh đã chọn và bỏ bớt từ danh sách ngắn đó. Album không đặt giới hạn thì khách chọn dư trước rồi lọc sau được."
+            },
+            {
+              "q": "Quá hạn mà khách chưa chọn",
+              "a": "Gửi lại đúng link đó kèm ngày giao mới. Nhớ kiểm tra album còn mở không: mỗi album chỉ mở 15 hoặc 30 ngày."
+            },
+            {
+              "q": "Nhiều người cùng muốn chọn",
+              "a": "Ai mở cùng link cũng chọn chung một danh sách. Nên thống nhất ai là người quyết định trước khi gửi."
+            },
+            {
+              "q": "Khách gửi danh sách rồi lại muốn đổi",
+              "a": "Vẫn đổi được cho tới khi bạn chốt. Báo trước ngày bắt đầu chỉnh thì khách sẽ ít đổi muộn hơn."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
