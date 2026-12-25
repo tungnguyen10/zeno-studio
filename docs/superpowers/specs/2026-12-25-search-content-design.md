@@ -1,6 +1,6 @@
 # Tìm kiếm và nội dung cho studio Việt – Nhật
 
-Ngày: 25/12/2026. Trạng thái: chờ chủ dự án duyệt.
+Ngày: 25/12/2026. Trạng thái: chủ dự án đã duyệt, kèm hai quyết định cùng ngày: bản Nhật mở cùng lúc, không chờ người ngoài duyệt; tạo album từ Drive đã chạy trên production.
 
 Bản này thay Phase 1, 3 và 4 của [Master Plan V2](../../search-ai-visibility/master-plan-v2.md) về thứ tự, danh sách trang và ngôn ngữ. Các ràng buộc về riêng tư và trung thực trong kế hoạch đó vẫn giữ.
 
@@ -108,14 +108,19 @@ Các trang dùng lại header, footer, token màu và component đang có, thi�
 - Ảnh chụp màn hình lấy từ giao diện thật với ảnh demo đã có quyền dùng, mỗi ngôn ngữ một bộ, có alt, chú thích và kích thước cố định.
 - Chưa có dữ liệu lượng tìm kiếm. Cách gọi trong tiêu đề tiếng Việt và Nhật chọn theo cách nói tự nhiên, rồi sửa khi Search Console có số liệu.
 
-### Duyệt và mở từng ngôn ngữ
+### Tiếng Nhật và việc mở trang
 
-Mỗi trang ghi rõ ngôn ngữ nào đã phát hành. Bản Anh và Việt phải đủ thì trang mới được mở; bản Nhật mở sau khi có người thành thạo tiếng Nhật đọc duyệt. Với ngôn ngữ chưa phát hành:
+Ba ngôn ngữ mở cùng lúc; trang chưa đủ cả ba bản thì chưa phát hành. Trang chưa phát hành trả 404 và không xuất hiện trong sitemap, `hreflang`, `llms.txt` hay link nào.
 
-- URL trả 404 thật; sitemap, `hreflang`, `llms.txt` và các link không nhắc tới bản đó.
-- Bộ chọn ngôn ngữ trên trang đó chỉ hiện các bản đã có; gợi ý đổi ngôn ngữ cũng vậy.
+Agent viết bản Nhật ở mức chuyên nghiệp, theo quyết định của chủ dự án:
 
-Các trang công khai đang có được coi là đã phát hành ở cả ba ngôn ngữ. Khi `NUXT_PUBLIC_LOCALES` chỉ bật `vi`, các trang mới nằm ở đường dẫn không tiền tố như những trang hiện nay.
+- Viết thẳng bằng tiếng Nhật từ ý của trang, không dịch từng câu từ bản Việt hay Anh.
+- Dùng một bảng thuật ngữ chung, khớp với chữ đang có trong `i18n/locales/ja`; tên nút phải đúng như trên giao diện.
+- Giọng lịch sự です・ます, theo cách nói của studio ảnh Nhật.
+- Soát lại một lượt riêng sau khi viết: nghĩa, thuật ngữ, độ tự nhiên và mọi khẳng định về sản phẩm.
+- Ghi trong tài liệu tiến độ rằng bản Nhật chưa có người bản xứ đọc.
+
+Khi `NUXT_PUBLIC_LOCALES` chỉ bật `vi`, các trang mới nằm ở đường dẫn không tiền tố như những trang hiện nay.
 
 ## Kỹ thuật
 
@@ -136,7 +141,7 @@ Dữ liệu có cấu trúc, chỉ mô tả điều đang hiện trên trang:
 
 Không hứa Google sẽ hiện kết quả dạng đặc biệt. `/create` là biểu mẫu, không cần thêm loại nào.
 
-`llms.txt` liệt kê trang theo từng ngôn ngữ đã phát hành, gồm các bài hướng dẫn. Đây là phần bổ trợ; phần chính cho AI vẫn là nội dung rõ ràng trong HTML.
+`llms.txt` liệt kê trang đã phát hành theo từng ngôn ngữ đang bật, gồm các bài hướng dẫn. Đây là phần bổ trợ; phần chính cho AI vẫn là nội dung rõ ràng trong HTML.
 
 Sitemap thêm `lastmod` cho trang có ngày cập nhật thật. `/studio` bỏ khỏi sitemap vì là màn đăng nhập, nhưng vẫn cho index để người tìm tên Zeno mở được và vẫn có trong `llms.txt`.
 
@@ -144,22 +149,21 @@ Sitemap thêm `lastmod` cho trang có ngày cập nhật thật. `/studio` bỏ 
 
 | Đợt | Phạm vi | Xong khi |
 | --- | --- | --- |
-| 1. Nền | Danh sách trang có trạng thái theo ngôn ngữ, cách tải nội dung riêng, sitemap, `llms.txt`, dữ liệu có cấu trúc của trang lọc file, tiêu đề trang chủ | Trang hiện tại không đổi hành vi ngoài các điểm trên |
-| 2. Trang theo nhu cầu | Hai trang tính năng, phần viết thêm của trang lọc file, link footer | Anh và Việt mở được; Nhật sẵn sàng để duyệt |
+| 1. Nền | Danh sách trang có trạng thái phát hành, cách tải nội dung riêng, sitemap, `llms.txt`, dữ liệu có cấu trúc của trang lọc file, tiêu đề trang chủ | Trang hiện tại không đổi hành vi ngoài các điểm trên |
+| 2. Trang theo nhu cầu | Hai trang tính năng, phần viết thêm của trang lọc file, link footer | Cả ba ngôn ngữ mở được, bản Nhật đã qua lượt soát riêng |
 | 3. Hướng dẫn | `/guides` và 5 bài | Như đợt 2; mọi bước trong bài đã được làm thử |
 
 ## Kiểm tra
 
-- Domain: đường dẫn không trùng, link liên quan trỏ tới trang có thật, ngôn ngữ đã phát hành có đủ nội dung và ngày.
-- Trình duyệt: HTML từ server có đúng một `h1`, canonical, `hreflang`, meta và dữ liệu có cấu trúc; bản chưa phát hành trả 404; đổi ngôn ngữ và quay lại hoạt động; bố cục ở 320, 390, 768 và 1440px.
+- Domain: đường dẫn không trùng, link liên quan trỏ tới trang có thật, trang đã phát hành có đủ nội dung ở cả ba ngôn ngữ và có ngày.
+- Trình duyệt: HTML từ server có đúng một `h1`, canonical, `hreflang`, meta và dữ liệu có cấu trúc; trang chưa phát hành trả 404; đổi ngôn ngữ và quay lại hoạt động; bố cục ở 320, 390, 768 và 1440px.
 - Dung lượng: dữ liệu của trang `/album/*` không chứa nội dung trang mới.
 - Chạy lại typecheck, Vitest, build, E2E Chromium, E2E đa ngôn ngữ và analytics.
 
 ## Điều kiện trước khi đưa lên production
 
-1. Tạo album từ Drive phải hoạt động trên production. Tài liệu triển khai còn ghi cổng Drive đang tắt nhưng có thể đã cũ; cần xác nhận trước khi mở trang mời tạo album.
-2. Kiểm nội dung [chính sách bảo mật](https://www.zenocorp.vn/privacy); tài liệu trong repo ghi trang này còn nội dung giữ chỗ.
-3. Có người duyệt tiếng Nhật trước khi mở từng trang `/ja` mới.
+1. Kiểm nội dung [chính sách bảo mật](https://www.zenocorp.vn/privacy); tài liệu trong repo ghi trang này còn nội dung giữ chỗ.
+2. Bản Nhật đã qua lượt soát riêng.
 
 ## Việc của chủ dự án
 
