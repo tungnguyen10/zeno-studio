@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import en from '../../i18n/locales/en/home.json'
+import ja from '../../i18n/locales/ja/home.json'
+import vi from '../../i18n/locales/vi/home.json'
 import { loadContent } from '../../i18n/content'
 import { CONTENT_PAGES, contentPage } from '../../shared/content-pages'
 import { LOCALES, isLocalizedPath } from '../../shared/i18n/locale'
+
+const home = { en, vi, ja }
 
 /** Paths of empty or whitespace-only strings. */
 function blankStrings(value: unknown, path = ''): string[] {
@@ -42,6 +47,15 @@ describe('content pages', () => {
       expect(content.related, page.key).toHaveLength(page.related.length)
       if (locale !== 'en') expect(content.body.answer, page.key).not.toBe(reference.body.answer)
     }
+  })
+
+  it.each(LOCALES)('explains the file filter in %s without repeating its search data', async (locale) => {
+    const content = (await loadContent(locale, '/tools/file-filter'))!
+    const reference = (await loadContent('en', '/tools/file-filter'))!
+    expect(blankStrings(content)).toEqual([])
+    expect(content.meta).toMatchObject(home[locale].pages.fileFilter)
+    expect(content.body.sections.map(section => section.id)).toEqual(reference.body.sections.map(section => section.id))
+    if (locale !== 'en') expect(content.body.answer).not.toBe(reference.body.answer)
   })
 
   it('has no content for other paths', async () => {

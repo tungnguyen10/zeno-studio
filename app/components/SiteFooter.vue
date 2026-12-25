@@ -14,7 +14,7 @@ const linkClass = 'focus-ring inline-flex min-h-11 items-center rounded hover:te
   <footer class="border-t border-line text-sm text-muted">
     <div class="mx-auto pb-[max(1.5rem,env(safe-area-inset-bottom))]" :class="containerClass">
       <div class="flex flex-col gap-4 py-6 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1">
           <NuxtLink :to="localePath('/')" :aria-label="t('common.header.home')" class="focus-ring -ml-1 flex min-h-11 items-center rounded-lg px-1 text-ink">
             <BrandLogo />
           </NuxtLink>
@@ -27,11 +27,13 @@ const linkClass = 'focus-ring inline-flex min-h-11 items-center rounded hover:te
             <li><NuxtLink :to="localePath('/create')" :class="linkClass">{{ t('common.footer.create') }}</NuxtLink></li>
             <li><NuxtLink to="/studio" :class="linkClass">{{ t('common.footer.studio') }}</NuxtLink></li>
             <li><NuxtLink :to="localePath('/tools/file-filter')" :class="linkClass">{{ t('common.footer.filter') }}</NuxtLink></li>
+            <li><NuxtLink :to="localePath('/features/photo-selection')" :class="linkClass">{{ t('common.footer.selection') }}</NuxtLink></li>
+            <li><NuxtLink :to="localePath('/features/google-drive-gallery')" :class="linkClass">{{ t('common.footer.drive') }}</NuxtLink></li>
             <li><a href="mailto:info@zenocorp.vn" :class="linkClass">info@zenocorp.vn</a></li>
             <li><a href="tel:0782788880" :class="linkClass">078 278 8880</a></li>
           </ul>
         </nav>
-        <LocaleSwitch />
+        <LocaleSwitch class="shrink-0" />
       </div>
       <div class="flex flex-col gap-1 border-t border-line pt-3 text-xs sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <p class="py-2">© 2026 {{ ORGANIZATION.legalName }} · {{ t('common.footer.taxId', { id: ORGANIZATION.taxId }) }}</p>

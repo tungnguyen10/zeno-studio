@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import en from '../../i18n/locales/en/filter.json' with { type: 'json' }
 import ja from '../../i18n/locales/ja/filter.json' with { type: 'json' }
 import vi from '../../i18n/locales/vi/filter.json' with { type: 'json' }
+import { pageContent } from '../support/page-content'
 
 const copy = { en, vi, ja }
 type Language = keyof typeof copy
@@ -170,4 +171,50 @@ test.describe('on a phone', () => {
       return !element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
     }).map(element => element.textContent!.trim()))).toEqual([])
   })
+})
+
+for (const language of ['en', 'vi', 'ja'] as const) {
+  test(`explains the tool below it in ${language}`, async ({ page, request }) => {
+    const { body } = pageContent('/tools/file-filter', language)
+    const html = await (await request.get(PATHS[language])).text()
+    const graph = JSON.parse(html.match(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/)![1]!)['@graph']
+    expect(graph.map((node: { '@type': string }) => node['@type'])).toEqual(['WebApplication'])
+    expect(html.replace(/<script\b[\s\S]*?<\/script>/g, '')).toContain(body.sections[0]!.title)
+    expect(html.match(/<h1\b/g)).toHaveLength(1)
+
+    await open(page, language)
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      const tool = (await page.getByLabel(copy[language].panel.names.label).boundingBox())!
+      const text = (await page.getByRole('heading', { name: body.sections[0]!.title }).boundingBox())!
+      expect(text.y, `${width}px`).toBeGreaterThan(tool.y + tool.height)
+    }
+  })
+}
+
+test('the copy bar does not cover the text below it', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'WebKit has no folder picker')
+  await mockFolders(page)
+  await open(page, 'en')
+  await page.getByLabel(en.panel.names.label).fill('A.JPG')
+  await page.getByRole('button', { name: en.source.choose, exact: true }).click()
+  const button = page.getByRole('button', { name: fill(en.action.copy, { count: 1 }).replace('files', 'file') })
+  await expect(button).toBeVisible()
+  const { sections } = pageContent('/tools/file-filter', 'en').body
+  const heading = page.getByRole('heading', { name: sections.at(-1)!.title })
+  await heading.evaluate(element => element.scrollIntoView({ block: 'end' }))
+  const covered = await heading.evaluate((element) => {
+    const box = element.getBoundingClientRect()
+    const top = document.elementFromPoint(box.left + 4, box.top + box.height / 2)
+    return !element.contains(top) && top !== element
+  })
+  expect(covered).toBe(false)
+})
+
+test('changing the language keeps the typed names and changes the text below', async ({ page }) => {
+  await open(page, 'en')
+  await page.getByLabel(en.panel.names.label).fill('A.JPG')
+  await choose(page, 'ja')
+  await expect(page.getByLabel(ja.panel.names.label)).toHaveValue('A.JPG')
+  await expect(page.getByRole('heading', { name: pageContent('/tools/file-filter', 'ja').body.sections[0]!.title })).toBeVisible()
 })

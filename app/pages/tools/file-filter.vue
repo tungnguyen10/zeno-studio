@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { webApplicationNode } from '~/lib/structured-data'
+import { LOCALE_TAGS } from '~~/shared/i18n/locale'
 import { publicPage } from '~~/shared/site'
 
 const { t } = useI18n()
@@ -7,6 +10,19 @@ const { key: pageKey } = publicPage('/tools/file-filter')
 const pageTitle = () => t(`home.pages.${pageKey}.title`)
 const pageDescription = () => t(`home.pages.${pageKey}.description`)
 useSeoMeta({ title: pageTitle, description: pageDescription, ogTitle: pageTitle, ogDescription: pageDescription })
+
+const { locale, localePath } = useAppLocale()
+const siteUrl = useSiteUrl()
+useHead({
+  script: computed(() => [{
+    type: 'application/ld+json',
+    innerHTML: JSON.stringify({
+      '@context': 'https://schema.org',
+      '@graph': [webApplicationNode({ url: `${siteUrl}${localePath('/tools/file-filter')}`, name: t('filter.page.title'), description: pageDescription(), inLanguage: LOCALE_TAGS[locale.value] })],
+    }),
+  }]),
+})
+const content = usePageContent()
 
 // The step cards carry the how-to; these are the guarantees users ask about before trusting the tool with originals.
 const FACTS = [
@@ -32,6 +48,14 @@ const FACTS = [
       </ul>
 
       <LocalFilterPanel mode="standalone" storage-key="standalone" />
+
+      <!-- After the panel, not inside it: its copy bar sticks to the bottom only as far as the panel goes. -->
+      <div v-if="content" class="mt-14 border-t border-line-strong pt-10 sm:mt-20 lg:pt-12">
+        <h2 class="[&:lang(ja)]:[word-break:auto-phrase] text-2xl font-semibold tracking-[-.02em] text-balance sm:text-3xl">{{ content.body.heading }}</h2>
+        <p class="mt-3 max-w-[68ch] leading-[1.7] text-pretty">{{ content.body.answer }}</p>
+        <ContentSections :sections="content.body.sections" class="mt-10 lg:mt-12" />
+        <ContentRelatedPages :pages="content.related" class="mt-12 border-t border-line-strong pt-8 lg:mt-0 lg:pt-12" />
+      </div>
     </main>
     <SiteFooter width="6xl" />
   </div>

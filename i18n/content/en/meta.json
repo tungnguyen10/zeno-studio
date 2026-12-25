@@ -3,5 +3,10 @@
     "title": "Online photo selection for clients — Zeno Studio",
     "description": "Send one link and let clients pick photos on their phone, with a note on each one. You get exact filenames to edit instead of guesses from chat.",
     "link": "Client photo selection"
+  },
+  "google-drive-gallery": {
+    "title": "Turn a Google Drive folder into a client gallery — Zeno Studio",
+    "description": "Keep your originals in Google Drive and give clients a clean album to choose from. Paste a shared folder link and send the album in minutes.",
+    "link": "Google Drive albums"
   }
 }

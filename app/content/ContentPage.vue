@@ -80,17 +80,7 @@ const action = entry.cta === '/create' ? 'create' : 'filter'
         <ContentSections :sections="content.body.sections" class="mt-10 sm:mt-14" />
       </article>
 
-      <aside v-if="content.related.length" aria-labelledby="related" class="mt-12 border-t border-line-strong pt-8 lg:mt-0 lg:pt-12">
-        <h2 id="related" class="text-xl font-semibold tracking-[-.015em]">{{ t('content.related') }}</h2>
-        <ul class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <li v-for="item in content.related" :key="item.path">
-            <NuxtLink :to="localePath(item.path)" class="focus-ring block h-full rounded-2xl border border-line bg-white p-4 transition-colors hover:border-brand sm:p-5">
-              <span class="font-semibold text-brand">{{ item.link }}</span>
-              <span class="mt-1 block text-sm leading-[1.6] text-pretty text-muted">{{ item.description }}</span>
-            </NuxtLink>
-          </li>
-        </ul>
-      </aside>
+      <ContentRelatedPages :pages="content.related" class="mt-12 border-t border-line-strong pt-8 lg:mt-0 lg:pt-12" />
 
       <div class="mt-10 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-3xl bg-tint p-5 sm:mt-12 sm:p-7">
         <UiButton :to="localePath(entry.cta)">{{ t(`content.${action}`) }}</UiButton>

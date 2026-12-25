@@ -1,0 +1,110 @@
+{
+  "heading": "Turn a Google Drive folder into a gallery clients can choose from",
+  "answer": "Paste the link of a shared Google Drive folder and Zeno Studio builds an album from the photos in it. Your client browses and picks in a phone-friendly gallery instead of a file list, while the originals stay in your Drive.",
+  "sections": [
+    {
+      "id": "why",
+      "title": "Why use the folder you already have",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "If your photos are already in Drive, you don’t upload the photos a second time or keep another copy in step: the album reads the images from your folder."
+        },
+        {
+          "type": "text",
+          "text": "Your client gets large photos, a heart button and a place for notes. You get a list of filenames that match the files in your folder."
+        }
+      ]
+    },
+    {
+      "id": "prepare",
+      "title": "Prepare the folder",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "Put the photos directly in the folder. Photos in subfolders are not included.",
+            "Share the folder as “Anyone with the link” with the “Viewer” role.",
+            "Finish uploading before you create the album. Photos added to the folder later don’t appear in it."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "steps",
+      "title": "Create the album",
+      "blocks": [
+        {
+          "type": "steps",
+          "items": [
+            {
+              "title": "Copy the folder link",
+              "body": "It looks like drive.google.com/drive/folders/… A link to a single photo won’t work."
+            },
+            {
+              "title": "Paste it into Zeno",
+              "body": "Name the album, choose 15 or 30 days, and set the most photos a client may pick if you need to."
+            },
+            {
+              "title": "Save your admin link first",
+              "body": "A quick album gives you two links. The private admin link is the only way back to an album that isn’t in an account, and it can’t be recovered if you lose it."
+            },
+            {
+              "title": "Send the client link",
+              "body": "Share the ready-written message, copy the link on its own, or show the QR code."
+            }
+          ]
+        },
+        {
+          "type": "image",
+          "image": {
+            "name": "create-form",
+            "alt": "The create album page with fields for the album name, Google Drive folder link, photo limit and duration, beside the sharing instructions.",
+            "caption": "Everything a quick album needs is on one page."
+          }
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": "Limits to plan for",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "Sharing by link means anyone who has the folder link can view the photos in Drive. Use a separate folder for each client, with only the photos you’re happy to share.",
+            "An album holds up to 10,000 photos.",
+            "If you stop sharing the folder or delete photos from it, they stop loading in the album."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "faq",
+      "title": "Frequently asked questions",
+      "blocks": [
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Does Zeno keep a copy of my photos?",
+              "a": "No. The originals stay in your Drive and the album shows them from there."
+            },
+            {
+              "q": "Can clients change or delete my files?",
+              "a": "Not with the “Viewer” role. They can only look at them."
+            },
+            {
+              "q": "Can clients download the originals from the album?",
+              "a": "Only if you turn it on. Downloads are off in a new album. Turning them off in Zeno doesn’t change who can open the Drive folder itself."
+            },
+            {
+              "q": "What happens when the album expires?",
+              "a": "The client link stops working. Your Drive folder is not touched."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "heading": "Công cụ lọc file khớp tên thế nào",
+  "answer": "Công cụ nhận danh sách tên ảnh, tìm đúng những file đó trong thư mục trên máy bạn rồi copy sang thư mục mới. Mọi việc chạy trong trình duyệt nên không có ảnh nào bị tải lên mạng.",
+  "sections": [
+    {
+      "id": "matching",
+      "title": "Thế nào là khớp",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Mặc định, công cụ so tên không tính đuôi và tìm file RAW. Vì vậy DSC_0412.JPG trong danh sách sẽ tìm ra DSC_0412.ARW trong thư mục. Chữ hoa hay thường đều được, và thư mục con cũng được quét."
+        },
+        {
+          "type": "text",
+          "text": "Trong “Tùy chọn nâng cao”, bạn có thể so tên file đầy đủ, tìm JPEG hoặc RAW + JPEG, tự nhập đuôi file, copy kèm sidecar .xmp và giữ cấu trúc thư mục nguồn."
+        }
+      ]
+    },
+    {
+      "id": "browsers",
+      "title": "Nên dùng trình duyệt nào",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Dùng Chrome hoặc Edge trên máy tính Mac hay Windows. Safari, Firefox và trình duyệt điện thoại chưa cho trang web truy cập thư mục theo cách công cụ này cần."
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": "Công cụ làm gì và không làm gì",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "Chỉ copy. File nguồn không bị di chuyển, sửa hay xóa.",
+            "File được đưa vào thư mục SELECTED nằm trong thư mục nguồn, trừ khi bạn chọn nơi khác.",
+            "File đã có ở thư mục đích sẽ được bỏ qua, không ghi đè.",
+            "Khi hai thư mục có cùng một tên, bạn chọn file, ưu tiên một thư mục, hoặc bỏ qua.",
+            "File đã đổi tên khi xuất, ví dụ DSC_0412-edit.jpg, sẽ không khớp với DSC_0412.ARW."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "faq",
+      "title": "Câu hỏi thường gặp",
+      "blocks": [
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Lấy danh sách tên ở đâu?",
+              "a": "Ở đâu cũng được: album Zeno đã chốt, tin nhắn của khách hay bảng tính. Mỗi tên một dòng, hoặc cách nhau bằng dấu phẩy, dấu chấm phẩy."
+            },
+            {
+              "q": "Nhận được những định dạng RAW nào?",
+              "a": "Các định dạng phổ biến như CR2, CR3, NEF, ARW, RAF, DNG, ORF và RW2. File có đuôi lạ sẽ được đánh dấu để bạn kiểm tra."
+            },
+            {
+              "q": "Ảnh không tìm thấy thì sao?",
+              "a": "Những ảnh đó nằm trong mục “Thiếu” và được bỏ qua khi copy. Bạn sao chép danh sách này hoặc tải báo cáo CSV."
+            },
+            {
+              "q": "Có cần tài khoản không?",
+              "a": "Không. Mở trang là dùng được."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

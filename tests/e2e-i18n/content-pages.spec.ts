@@ -133,3 +133,27 @@ test('the sitemap dates content pages and llms.txt lists them', async ({ request
     }
   }
 })
+
+for (const locale of LOCALES) {
+  test(`content pages in ${locale} fit every width and large text`, async ({ page }) => {
+    for (const { path } of CONTENT_PAGES) {
+      await open(page, at(path, locale))
+      for (const [width, fontSize] of [[320, 100], [320, 200], [390, 100], [768, 100], [1440, 100]] as const) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.evaluate(size => { document.documentElement.style.fontSize = `${size}%` }, fontSize)
+        const wide = await page.evaluate(() => {
+          const limit = document.documentElement.clientWidth
+          return [...document.querySelectorAll('main *')].filter(element => !element.closest('[role="region"]') && element.getBoundingClientRect().right > limit + 1).map(element => `${element.tagName} ${element.textContent!.trim().slice(0, 40)}`)
+        })
+        expect(wide, `${path} at ${width}px, text ${fontSize}%`).toEqual([])
+        // At 200% the shared header is already wider than 320px on every public page.
+        if (fontSize === 100) expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${path} at ${width}px`).toBeLessThanOrEqual(0)
+      }
+    }
+  })
+
+  test(`the footer links to both features in ${locale}`, async ({ request }) => {
+    const footer = (await (await request.get(at('/create', locale))).text()).match(/<footer[\s\S]*<\/footer>/)![0]
+    for (const path of ['/features/photo-selection', '/features/google-drive-gallery']) expect(footer).toContain(`href="${at(path, locale)}"`)
+  })
+}

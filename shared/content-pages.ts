@@ -19,8 +19,12 @@ export interface ContentPageEntry {
 }
 
 export const CONTENT_PAGES: readonly ContentPageEntry[] = [
-  { path: '/features/photo-selection', key: 'photo-selection', kind: 'feature', published: '2026-12-25', updated: '2026-12-25', cta: '/create', related: [] },
+  { path: '/features/photo-selection', key: 'photo-selection', kind: 'feature', published: '2026-12-25', updated: '2026-12-25', cta: '/create', related: ['google-drive-gallery', 'file-filter'] },
+  { path: '/features/google-drive-gallery', key: 'google-drive-gallery', kind: 'feature', published: '2026-12-25', updated: '2026-12-25', cta: '/create', related: ['photo-selection', 'file-filter'] },
 ]
+
+/** The text below the file filter. The tool's page is in `PUBLIC_PAGES`, so it is not listed above. */
+export const FILE_FILTER_CONTENT = { path: '/tools/file-filter', key: 'file-filter', related: ['photo-selection', 'google-drive-gallery'] }
 
 /** `path` has no language prefix. */
 export function contentPage(path: string): ContentPageEntry | undefined {

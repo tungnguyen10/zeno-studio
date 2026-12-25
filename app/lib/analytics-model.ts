@@ -9,6 +9,8 @@ const pages: Array<{ pattern: RegExp; path: string; title: string }> = [
   { pattern: /^\/$/, path: '/', title: 'Trang chủ' },
   { pattern: /^\/create$/, path: '/create', title: 'Tạo album' },
   { pattern: /^\/tools\/file-filter$/, path: '/tools/file-filter', title: 'Lọc file' },
+  { pattern: /^\/features\/photo-selection$/, path: '/features/photo-selection', title: 'Khách chọn ảnh' },
+  { pattern: /^\/features\/google-drive-gallery$/, path: '/features/google-drive-gallery', title: 'Album từ Google Drive' },
   { pattern: /^\/studio$/, path: '/studio', title: 'Studio' },
   { pattern: /^\/studio\/analytics$/, path: '/studio/analytics', title: 'Thống kê studio' },
   { pattern: /^\/admin\/analytics$/, path: '/admin/analytics', title: 'Thống kê nền tảng' },

@@ -3,5 +3,10 @@
     "title": "Cho khách chọn ảnh online trên điện thoại — Zeno Studio",
     "description": "Gửi một link để khách thả tim chọn ảnh và ghi chú chỗ cần chỉnh ngay trên điện thoại. Studio nhận đúng tên file, không phải dò từng tấm qua tin nhắn.",
     "link": "Cho khách chọn ảnh"
+  },
+  "google-drive-gallery": {
+    "title": "Gửi album ảnh từ Google Drive cho khách chọn — Zeno Studio",
+    "description": "Ảnh đã nằm trên Google Drive? Dán link thư mục là có album để khách xem và chọn trên điện thoại. Ảnh gốc vẫn ở Drive của bạn, không phải tải lên lần nữa.",
+    "link": "Album từ Google Drive"
   }
 }

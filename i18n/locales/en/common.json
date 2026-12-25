@@ -12,6 +12,8 @@
     "create": "Create album",
     "studio": "Studio",
     "filter": "Match files",
+    "selection": "Client photo selection",
+    "drive": "Google Drive albums",
     "taxId": "Tax ID {id}",
     "privacy": "Privacy",
     "terms": "Terms"

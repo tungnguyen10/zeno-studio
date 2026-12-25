@@ -1,0 +1,110 @@
+{
+  "heading": "Gửi album ảnh từ Google Drive cho khách chọn",
+  "answer": "Dán link thư mục Google Drive đã chia sẻ, Zeno Studio tạo album từ chính những tấm ảnh trong đó. Khách xem và chọn trong album dễ dùng trên điện thoại thay vì lướt danh sách file, còn ảnh gốc vẫn nằm trong Drive của bạn.",
+  "sections": [
+    {
+      "id": "why",
+      "title": "Vì sao nên dùng luôn thư mục sẵn có",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Nếu ảnh đã nằm trên Drive, bạn không phải tải lên lần thứ hai hay giữ thêm một bản nữa: album đọc ảnh ngay từ thư mục của bạn."
+        },
+        {
+          "type": "text",
+          "text": "Khách có ảnh lớn, nút thả tim và chỗ ghi chú. Bạn có danh sách tên file khớp với đúng file trong thư mục."
+        }
+      ]
+    },
+    {
+      "id": "prepare",
+      "title": "Chuẩn bị thư mục",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "Để ảnh nằm trực tiếp trong thư mục. Ảnh trong thư mục con không được lấy.",
+            "Chia sẻ thư mục ở chế độ “Bất kỳ ai có đường liên kết”, vai trò “Người xem”.",
+            "Tải ảnh lên cho xong rồi mới tạo album. Ảnh thêm vào thư mục sau đó không tự hiện trong album."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "steps",
+      "title": "Tạo album",
+      "blocks": [
+        {
+          "type": "steps",
+          "items": [
+            {
+              "title": "Sao chép link thư mục",
+              "body": "Link có dạng drive.google.com/drive/folders/… Link của một tấm ảnh lẻ sẽ không dùng được."
+            },
+            {
+              "title": "Dán vào Zeno",
+              "body": "Đặt tên album, chọn hạn 15 hoặc 30 ngày, và đặt số ảnh tối đa khách được chọn nếu cần."
+            },
+            {
+              "title": "Lưu link quản trị trước",
+              "body": "Album tạo nhanh cho bạn hai link. Khi album chưa nằm trong tài khoản, link quản trị là lối duy nhất để quay lại, và mất thì không lấy lại được."
+            },
+            {
+              "title": "Gửi link cho khách",
+              "body": "Gửi lời nhắn soạn sẵn, chỉ sao chép link, hoặc cho khách quét mã QR."
+            }
+          ]
+        },
+        {
+          "type": "image",
+          "image": {
+            "name": "create-form",
+            "alt": "Trang tạo album với ô tên album, link folder Drive, số ảnh tối đa và hạn album, bên cạnh là hướng dẫn chia sẻ.",
+            "caption": "Mọi thứ cần cho một album nhanh nằm trên một trang."
+          }
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": "Giới hạn cần tính trước",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "Chia sẻ bằng liên kết nghĩa là ai có link thư mục cũng xem được ảnh trên Drive. Nên tách mỗi khách một thư mục, chỉ để những ảnh bạn đồng ý cho xem.",
+            "Mỗi album chứa tối đa 10.000 ảnh.",
+            "Nếu bạn tắt chia sẻ hoặc xóa ảnh trong thư mục, ảnh đó sẽ không hiện được trong album nữa."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "faq",
+      "title": "Câu hỏi thường gặp",
+      "blocks": [
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Zeno có giữ bản sao ảnh của tôi không?",
+              "a": "Không. Ảnh gốc nằm trong Drive của bạn, album hiển thị ảnh từ đó."
+            },
+            {
+              "q": "Khách có sửa hay xóa được file không?",
+              "a": "Không, khi vai trò là “Người xem”. Khách chỉ xem được."
+            },
+            {
+              "q": "Khách có tải được ảnh gốc từ album không?",
+              "a": "Chỉ khi bạn bật. Album mới mặc định tắt quyền tải. Tắt trong Zeno không thay đổi việc ai mở được chính thư mục Drive."
+            },
+            {
+              "q": "Album hết hạn thì sao?",
+              "a": "Link của khách ngừng hoạt động. Thư mục Drive của bạn giữ nguyên."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
