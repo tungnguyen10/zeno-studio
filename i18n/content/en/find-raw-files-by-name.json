@@ -1,0 +1,92 @@
+{
+  "heading": "How to find RAW files from a list of JPG names",
+  "answer": "A JPG and the RAW file it came from normally share the same name before the extension: DSC_0412.JPG and DSC_0412.ARW. Paste the list of JPG names into the file filter, choose the folder with the RAW files, and it copies the matching ones to a new folder.",
+  "sections": [
+    {
+      "id": "before",
+      "title": "What you need",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "The list of file names your client chose, one per line or separated by commas or semicolons.",
+            "The folder with the RAW files on your computer or an external drive. Subfolders are searched too.",
+            "Chrome or Edge on a Mac or Windows computer."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "steps",
+      "title": "Match and copy the files",
+      "blocks": [
+        {
+          "type": "steps",
+          "items": [
+            {
+              "title": "Paste the list",
+              "body": "Open the file filter and paste the names. Repeated names are removed."
+            },
+            {
+              "title": "Choose the folder with the RAW files",
+              "body": "Click “Choose originals folder” or drag the folder in. The names are matched as soon as the scan finishes."
+            },
+            {
+              "title": "Check what needs attention",
+              "body": "“Missing” shows names with no RAW file. “Ambiguous” shows names found more than once, where you choose the file."
+            },
+            {
+              "title": "Copy",
+              "body": "The files go into a folder named SELECTED inside the source folder, unless you pick another place. Your originals stay where they are."
+            }
+          ]
+        },
+        {
+          "type": "image",
+          "image": {
+            "name": "file-filter",
+            "alt": "The file filter showing four matched photos with their RAW files and one photo that wasn’t found.",
+            "caption": "Each JPG name with the RAW file found for it. The missing one is listed first."
+          }
+        }
+      ]
+    },
+    {
+      "id": "problems",
+      "title": "When names don’t match",
+      "blocks": [
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "The JPG files were renamed when they were exported",
+              "a": "The filter compares names, so DSC_0412-edit.jpg or Wedding-001.jpg won’t find DSC_0412.ARW. Ask for the original numbers, or export again with the original names kept."
+            },
+            {
+              "q": "The same name is in two folders",
+              "a": "This happens with two cameras, or when the camera’s numbering starts again. Choose the right file for each photo, or prefer one folder for all of them."
+            },
+            {
+              "q": "A RAW file is missing",
+              "a": "Check that you chose the folder of the whole shoot, including every memory card. The photo may also have been taken as JPG only. You can copy the list of missing names."
+            },
+            {
+              "q": "The list came from a chat and has extra words",
+              "a": "Keep only the file names. Words left on the same line become part of the name, and it won’t match."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "without",
+      "title": "Doing it by hand",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "For a handful of photos, searching the folder for each number in Finder or File Explorer is quick enough. With a few dozen names it’s easy to skip one, and that’s where matching the whole list at once helps."
+        }
+      ]
+    }
+  ]
+}

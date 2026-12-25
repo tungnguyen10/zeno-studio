@@ -23,5 +23,20 @@
     "title": "写真選びをお客様に依頼する方法と文例 — Zeno Studio",
     "description": "お客様に写真をスムーズに選んでもらうための依頼方法。枚数と期限の決め方、LINEでそのまま使える文例、わかりやすいメモのもらい方を紹介します。",
     "link": "写真選びをお客様に依頼する"
+  },
+  "find-raw-files-by-name": {
+    "title": "JPGのファイル名からRAWを探す方法 — Zeno Studio",
+    "description": "お客様が選んだJPGのファイル名から、同じ名前のRAWファイルをまとめて探す方法。リストの準備、ブラウザでの照合、見つからない場合や同名ファイルの対処を説明します。",
+    "link": "JPGのファイル名からRAWを探す"
+  },
+  "finalize-photo-selection": {
+    "title": "お客様が選んだ写真を確認・確定する流れ — Zeno Studio",
+    "description": "お客様が選んだ写真とメモを確認し、編集する写真を確定するまでの流れ。確定後に変更を頼まれたときの対応と、編集担当へのファイル名の渡し方も説明します。",
+    "link": "選ばれた写真を確定する"
+  },
+  "google-drive-vs-selection-album": {
+    "title": "Driveフォルダーと写真選びアルバムの使い分け — Zeno Studio",
+    "description": "お客様に送るのはGoogle Driveのフォルダーか、写真選び用のアルバムか。写真の選び方、メモ、ファイル名の受け取り、納品の違いを比べて説明します。",
+    "link": "Driveとアルバムの使い分け"
   }
 }

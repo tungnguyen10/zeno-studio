@@ -23,5 +23,20 @@
     "title": "Cách nhờ khách chọn ảnh nhanh, kèm tin nhắn mẫu — Zeno Studio",
     "description": "Muốn khách chọn ảnh nhanh hơn: chốt số lượng và hạn chọn, nhắn một tin rõ ràng, xin ghi chú dễ hiểu. Có sẵn tin nhắn mẫu gửi qua Zalo để sao chép.",
     "link": "Nhờ khách chọn ảnh"
+  },
+  "find-raw-files-by-name": {
+    "title": "Tìm file RAW từ danh sách tên ảnh JPG — Zeno Studio",
+    "description": "Có danh sách tên ảnh JPG khách chọn, cần gom đúng file RAW: cách chuẩn bị danh sách, đối chiếu ngay trong trình duyệt và xử lý tên thiếu, tên trùng.",
+    "link": "Tìm file RAW theo tên JPG"
+  },
+  "finalize-photo-selection": {
+    "title": "Rà và chốt danh sách ảnh khách chọn — Zeno Studio",
+    "description": "Cách rà lại ảnh và ghi chú của khách, chốt danh sách để bắt đầu chỉnh, xử lý khi khách đổi ý và chuyển tên file cho người chỉnh ảnh.",
+    "link": "Chốt danh sách ảnh"
+  },
+  "google-drive-vs-selection-album": {
+    "title": "Gửi thư mục Drive hay album chọn ảnh? — Zeno Studio",
+    "description": "Nên gửi khách thư mục Google Drive hay album chọn ảnh? So sánh cách khách chọn, ghi chú, danh sách tên file studio nhận được và việc giao ảnh.",
+    "link": "Drive hay album chọn ảnh?"
   }
 }

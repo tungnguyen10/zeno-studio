@@ -59,3 +59,15 @@ test('a refused copy selects the sample message instead', async ({ page }) => {
   await expect(page.getByRole('main').getByRole('status')).toHaveText('Couldn’t copy. The message is selected, so copy it by hand.')
   expect((await page.evaluate(() => getSelection()!.toString())).trim()).toBe(messageOf('en'))
 })
+
+test('the comparison table scrolls in its own box on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await open(page, at('/guides/google-drive-vs-selection-album', 'ja'))
+  const table = page.getByRole('main').getByRole('region').filter({ has: page.getByRole('table') }).last()
+  await expect(table).toHaveAccessibleName(/\S/)
+  await table.focus()
+  await expect(table).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => table.evaluate(element => element.scrollLeft)).toBeGreaterThan(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+})

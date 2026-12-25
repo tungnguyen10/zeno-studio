@@ -23,5 +23,20 @@
     "title": "How to ask clients to pick photos — Zeno Studio",
     "description": "Get photo selections back faster: decide the number and deadline, send a clear message and ask for notes you can use. Includes a message to copy.",
     "link": "Ask clients to pick photos"
+  },
+  "find-raw-files-by-name": {
+    "title": "Find RAW files from a list of JPG names — Zeno Studio",
+    "description": "Turn a client’s list of JPG names into a folder of matching RAW files: prepare the list, match it in your browser and sort out missing or repeated names.",
+    "link": "Find RAW files by JPG name"
+  },
+  "finalize-photo-selection": {
+    "title": "Review and finalize a client’s selection — Zeno Studio",
+    "description": "Check a client’s photo picks and notes, finalize the list to edit from, handle late changes and pass the file names on to your editor.",
+    "link": "Finalize a photo selection"
+  },
+  "google-drive-vs-selection-album": {
+    "title": "Drive folder or selection album? — Zeno Studio",
+    "description": "Should you send clients a Google Drive folder or a photo selection album? Compare how each handles choosing, notes, file names and delivery.",
+    "link": "Drive folder or selection album?"
   }
 }
