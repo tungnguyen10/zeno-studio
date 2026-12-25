@@ -1,10 +1,16 @@
+import enContent from '~~/i18n/content/en/meta.json'
+import jaContent from '~~/i18n/content/ja/meta.json'
+import viContent from '~~/i18n/content/vi/meta.json'
 import en from '~~/i18n/locales/en/home.json'
 import ja from '~~/i18n/locales/ja/home.json'
 import vi from '~~/i18n/locales/vi/home.json'
+import type { ContentMeta } from '~~/i18n/content/types'
+import { CONTENT_PAGES } from '~~/shared/content-pages'
 import { LOCALE_LABELS, enabledLocales, isLocalizedPath, localePath } from '~~/shared/i18n/locale'
 import { FAQ_KEYS, FEATURE_KEYS, ORGANIZATION, PUBLIC_PAGES, SITE_NAME } from '~~/shared/site'
 
 const DICTIONARIES = { en, vi, ja }
+const CONTENT: Record<string, Record<string, ContentMeta>> = { en: enContent, vi: viContent, ja: jaContent }
 
 // Plain-language summary for AI assistants and answer engines (https://llmstxt.org).
 export default defineEventHandler((event) => {
@@ -31,6 +37,7 @@ export default defineEventHandler((event) => {
         // A page without localized URLs is listed once, with the default language.
         ...PUBLIC_PAGES.filter(({ path }) => locale === enabled[0] || isLocalizedPath(path))
           .map(({ path, key }) => `- [${pages[key].title}](${origin}${localePath(path, locale, enabled)}): ${pages[key].description}`),
+        ...CONTENT_PAGES.map(({ path, key }) => `- [${CONTENT[locale]![key]!.title}](${origin}${localePath(path, locale, enabled)}): ${CONTENT[locale]![key]!.description}`),
         '',
       ]
     }),

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { CONTENT_PAGES } from '../../shared/content-pages'
 
 const albumPath = '/album/11111111-1111-4111-8111-111111111111'
 const head = (html: string) => html.match(/<(?:meta|link)\b[^>]*>/g) ?? []
@@ -38,6 +39,7 @@ test('the sitemap lists every public page in every language', async ({ request, 
     '/', '/vi', '/ja',
     '/create', '/vi/create', '/ja/create',
     '/tools/file-filter', '/vi/tools/file-filter', '/ja/tools/file-filter',
+    ...CONTENT_PAGES.flatMap(({ path }) => [path, `/vi${path}`, `/ja${path}`]),
   ].map(path => `${origin}${path}`))
 })
 

@@ -1,0 +1,28 @@
+// Read by nuxt.config.ts, server routes and the client, so nothing is imported here.
+export type ContentKind = 'feature' | 'guide' | 'index'
+
+/**
+ * A public page made of text. Its words are `i18n/content/<locale>/<key>.json`, with the title and
+ * description in `meta.json`. List a page only once all three languages are written: a path that is
+ * not here does not exist.
+ */
+export interface ContentPageEntry {
+  path: string
+  key: string
+  kind: ContentKind
+  /** `YYYY-MM-DD`. Raise `updated` when the text changes; readers and the sitemap see it. */
+  published: string
+  updated: string
+  cta: '/create' | '/tools/file-filter'
+  /** Keys of other pages listed here, or `file-filter`. */
+  related: string[]
+}
+
+export const CONTENT_PAGES: readonly ContentPageEntry[] = [
+  { path: '/features/photo-selection', key: 'photo-selection', kind: 'feature', published: '2026-12-25', updated: '2026-12-25', cta: '/create', related: [] },
+]
+
+/** `path` has no language prefix. */
+export function contentPage(path: string): ContentPageEntry | undefined {
+  return CONTENT_PAGES.find(page => page.path === path)
+}

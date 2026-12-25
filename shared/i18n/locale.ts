@@ -1,3 +1,5 @@
+import { CONTENT_PAGES } from '../content-pages'
+
 // Imported by nuxt.config.ts, server routes and the client, so no Vue or Nuxt imports here.
 export const LOCALES = ['en', 'vi', 'ja'] as const
 export type Locale = typeof LOCALES[number]
@@ -6,7 +8,7 @@ export type LocaleContext = 'studio' | 'client'
 export const LOCALE_LABELS: Record<Locale, string> = { en: 'English', vi: 'Tiếng Việt', ja: '日本語' }
 export const LOCALE_TAGS: Record<Locale, string> = { en: 'en-US', vi: 'vi-VN', ja: 'ja-JP' }
 export const LOCALE_COOKIES: Record<LocaleContext, string> = { studio: 'zeno_lang_studio', client: 'zeno_lang_client' }
-export const LOCALIZED_PATHS = ['/', '/create', '/tools/file-filter'] as const
+export const LOCALIZED_PATHS: readonly string[] = ['/', '/create', '/tools/file-filter', ...CONTENT_PAGES.map(page => page.path)]
 /** Asked in the offered language, so it cannot come from the dictionary of the current one. */
 export const LOCALE_SUGGESTIONS: Record<Locale, { text: string; accept: string; dismiss: string }> = {
   en: { text: 'View this page in English?', accept: 'View in English', dismiss: 'Dismiss' },
@@ -52,11 +54,11 @@ export function splitLocalePath(path: string): { prefix: Locale | null; path: st
   const [, first, ...rest] = path.replace(/(.)\/$/, '$1').split('/')
   const prefix = isLocale(first) ? first : null
   const bare = `/${(prefix ? rest : [first, ...rest]).join('/')}`
-  return (LOCALIZED_PATHS as readonly string[]).includes(bare) ? { prefix, path: bare } : { prefix: null, path }
+  return LOCALIZED_PATHS.includes(bare) ? { prefix, path: bare } : { prefix: null, path }
 }
 
 export function isLocalizedPath(path: string): boolean {
-  return (LOCALIZED_PATHS as readonly string[]).includes(splitLocalePath(path).path)
+  return LOCALIZED_PATHS.includes(splitLocalePath(path).path)
 }
 
 export function localePath(path: string, locale: Locale, enabled: readonly Locale[]): string {

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { CONTENT_PAGES } from '../../shared/content-pages'
 import { PUBLIC_PAGES } from '../../shared/site'
 
 // Vietnamese alone is what production runs: these are the values search engines already hold.
@@ -41,7 +42,7 @@ test('sitemap lists exactly the public pages', async ({ request, baseURL }) => {
   const body = await (await request.get('/sitemap.xml')).text()
   const listedUrls = [...body.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1])
   const origin = new URL(baseURL!).origin
-  expect(listedUrls).toEqual(PUBLIC_PAGES.filter(page => page.sitemap !== false).map(page => `${origin}${page.path}`))
+  expect(listedUrls).toEqual([...PUBLIC_PAGES.filter(page => page.sitemap !== false), ...CONTENT_PAGES].map(page => `${origin}${page.path}`))
 })
 
 test('llms.txt summarises the product', async ({ request }) => {

@@ -12,6 +12,7 @@ const groups = {
   auth: (locale: Locale) => import(`./locales/${locale}/auth.json`),
   analytics: (locale: Locale) => import(`./locales/${locale}/analytics.json`),
   results: (locale: Locale) => import(`./locales/${locale}/results.json`),
+  content: (locale: Locale) => import(`./locales/${locale}/content.json`),
   filter: (locale: Locale) => import(`./locales/${locale}/filter.json`),
 }
 
