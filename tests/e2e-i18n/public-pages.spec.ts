@@ -19,12 +19,12 @@ const HOMES = [
     questions: ['Do clients need an account?', 'Where are the photos stored?', 'What if a client changes their mind?', 'Does file filtering upload my photos?'],
   },
   {
-    path: '/vi', lang: 'vi', tag: 'vi-VN', title: 'Zeno Studio — Tạo album, chọn ảnh và lọc file',
+    path: '/vi', lang: 'vi', tag: 'vi-VN', title: 'Cho khách chọn ảnh online và lọc file RAW/JPEG — Zeno Studio',
     description: 'Zeno Studio giúp studio tạo album từ Google Drive, để khách chọn ảnh và ghi chú trên điện thoại, rồi xuất danh sách và lọc file RAW/JPEG trên máy.',
     questions: ['Khách có cần tạo tài khoản không?', 'Ảnh được lưu ở đâu?', 'Khách đổi ý thì sao?', 'Lọc file có tải ảnh lên máy chủ không?'],
   },
   {
-    path: '/ja', lang: 'ja', tag: 'ja-JP', title: 'Zeno Studio — アルバム作成・写真選び・ファイル照合',
+    path: '/ja', lang: 'ja', tag: 'ja-JP', title: 'お客様の写真選びとRAW/JPEGの抽出をかんたんに — Zeno Studio',
     description: 'Google Driveからアルバムを作成。お客様はスマホで写真を選んでメモを添え、スタジオはパソコンで該当のRAW/JPEGを抽出できます。',
     questions: ['お客様はアカウントが必要ですか？', '写真はどこに保存されますか？', 'お客様が選び直したいときは？', 'ファイル照合で写真はアップロードされますか？'],
   },
@@ -39,7 +39,7 @@ for (const home of HOMES) {
     const meta = (key: string, value: string) => attr(tags.find(tag => attr(tag, key) === value), 'content')
 
     expect(html).toMatch(new RegExp(`<html[^>]*\\slang="${home.lang}"`))
-    expect(html).toContain(`<title>${home.title}</title>`)
+    expect(html.replaceAll('&#x2F;', '/')).toContain(`<title>${home.title}</title>`)
     expect(meta('name', 'description')).toBe(home.description)
     expect(meta('property', 'og:title')).toBe(home.title)
     expect(meta('property', 'og:description')).toBe(home.description)

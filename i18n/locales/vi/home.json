@@ -2,7 +2,7 @@
   "ogImageAlt": "Zeno Studio của Zeno Corp: tạo album, chọn ảnh và lọc file cho studio ảnh",
   "pages": {
     "home": {
-      "title": "Zeno Studio — Tạo album, chọn ảnh và lọc file",
+      "title": "Cho khách chọn ảnh online và lọc file RAW/JPEG — Zeno Studio",
       "description": "Zeno Studio giúp studio tạo album từ Google Drive, để khách chọn ảnh và ghi chú trên điện thoại, rồi xuất danh sách và lọc file RAW/JPEG trên máy."
     },
     "create": {

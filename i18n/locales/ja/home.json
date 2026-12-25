@@ -2,7 +2,7 @@
   "ogImageAlt": "Zeno Corp の Zeno Studio：写真スタジオ向けのアルバム作成・写真選び・ファイル照合",
   "pages": {
     "home": {
-      "title": "Zeno Studio — アルバム作成・写真選び・ファイル照合",
+      "title": "お客様の写真選びとRAW/JPEGの抽出をかんたんに — Zeno Studio",
       "description": "Google Driveからアルバムを作成。お客様はスマホで写真を選んでメモを添え、スタジオはパソコンで該当のRAW/JPEGを抽出できます。"
     },
     "create": {
