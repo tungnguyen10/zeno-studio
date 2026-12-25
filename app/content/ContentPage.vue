@@ -69,7 +69,7 @@ const action = entry.cta === '/create' ? 'create' : 'filter'
 
       <article>
         <header class="mt-3 max-w-3xl sm:mt-5">
-          <h1 class="text-[1.875rem] font-semibold leading-[1.15] tracking-[-.03em] text-balance break-words sm:text-[2.625rem]">{{ content.body.heading }}</h1>
+          <h1 class="[&:lang(ja)]:[word-break:auto-phrase] text-[1.875rem] font-semibold leading-[1.15] tracking-[-.03em] text-balance break-words sm:text-[2.625rem]">{{ content.body.heading }}</h1>
           <p v-if="isGuide" class="mt-3 text-sm text-muted">{{ ORGANIZATION.name }} · <time :datetime="entry.updated">{{ t('content.updated', { date: updated }) }}</time></p>
           <p class="mt-4 text-[1.0625rem] leading-[1.7] text-pretty sm:text-lg">{{ content.body.answer }}</p>
           <div v-if="!isGuide" class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -80,7 +80,7 @@ const action = entry.cta === '/create' ? 'create' : 'filter'
         <ContentSections :sections="content.body.sections" class="mt-10 sm:mt-14" />
       </article>
 
-      <aside v-if="content.related.length" aria-labelledby="related" class="mt-12 border-t border-line-strong pt-8 sm:mt-16">
+      <aside v-if="content.related.length" aria-labelledby="related" class="mt-12 border-t border-line-strong pt-8 lg:mt-0 lg:pt-12">
         <h2 id="related" class="text-xl font-semibold tracking-[-.015em]">{{ t('content.related') }}</h2>
         <ul class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <li v-for="item in content.related" :key="item.path">

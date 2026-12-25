@@ -29,7 +29,8 @@
     "test:drive-download": "node --env-file-if-exists=.env --import tsx tests/live/drive-download.ts",
     "measure:drive-downloads": "node --env-file-if-exists=.env --import tsx scripts/measure-drive-downloads.ts",
     "test:e2e:analytics": "playwright test --config playwright.analytics.config.ts --project=chromium",
-    "test:e2e:i18n": "playwright test --config playwright.i18n.config.ts"
+    "test:e2e:i18n": "playwright test --config playwright.i18n.config.ts",
+    "capture:guides": "playwright test --config playwright.capture.config.ts"
   },
   "dependencies": {
     "@neon/config": "^1.9.1",

@@ -40,6 +40,22 @@
               "body": "Review the picks, add or remove photos if needed, then finalize. The list is locked, and you can copy the filenames or export the notes."
             }
           ]
+        },
+        {
+          "type": "image",
+          "image": {
+            "name": "client-gallery",
+            "alt": "A client’s phone showing a wedding album with hearts on the picked photos and a counter of 5 of 30 chosen.",
+            "caption": "What your client sees: tap a heart to pick, and the bar below keeps count."
+          }
+        },
+        {
+          "type": "image",
+          "image": {
+            "name": "results",
+            "alt": "The results screen listing each finalized photo with its note and filename.",
+            "caption": "What you see after finalizing: each photo with its note and exact filename."
+          }
         }
       ]
     },

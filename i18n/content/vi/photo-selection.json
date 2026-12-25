@@ -40,6 +40,22 @@
               "body": "Xem lại ảnh khách chọn, thêm hoặc bỏ nếu cần rồi chốt. Danh sách được khóa lại, bạn sao chép tên file hoặc xuất ghi chú để bắt đầu chỉnh."
             }
           ]
+        },
+        {
+          "type": "image",
+          "image": {
+            "name": "client-gallery",
+            "alt": "Màn hình điện thoại của khách với album cưới, các tấm đã chọn có tim và thanh đếm 5/30 ảnh.",
+            "caption": "Khách thấy thế này: chạm tim để chọn, thanh bên dưới đếm số ảnh."
+          }
+        },
+        {
+          "type": "image",
+          "image": {
+            "name": "results",
+            "alt": "Màn hình kết quả liệt kê từng ảnh đã chốt kèm ghi chú và tên file.",
+            "caption": "Studio thấy sau khi chốt: từng tấm ảnh, điều cần chỉnh và đúng tên file."
+          }
         }
       ]
     },
