@@ -77,8 +77,13 @@ export async function setPhotoSelection(pool: ConnectionPool, access: AlbumAcces
     const isSelected = currentIds.has(photoId)
     if (list.version !== expectedVersion) return { cycle: album.current_cycle, changed: false, status: 'conflict', version: list.version, selected: isSelected, count: currentIds.size }
     if (selected === isSelected) return { cycle: album.current_cycle, changed: false, status: 'saved', version: list.version, selected, count: currentIds.size }
-    if (selected && !canSelectAnother(selectionLimit(album), currentIds.size)) {
-      return { cycle: album.current_cycle, changed: false, status: 'limit_reached', version: list.version, selected: false, count: currentIds.size }
+    if (selected) {
+      // Settings edits take the same list lock. Read the cap after acquiring it.
+      const latest = await client.query<LimitRow>('SELECT * FROM app_private.album_public_settings($1)', [access.albumId])
+      if (!latest.rows[0]) throw new StudioOperationError('Selection closed', 409, 'selection.closed')
+      if (!canSelectAnother(selectionLimit(latest.rows[0]), currentIds.size)) {
+        return { cycle: album.current_cycle, changed: false, status: 'limit_reached', version: list.version, selected: false, count: currentIds.size }
+      }
     }
     if (selected) await client.query('INSERT INTO selections (album_id, list_id, photo_id, selected_by) VALUES ($1, $2, $3, $4)', [access.albumId, list.id, photoId, participantId])
     else await client.query('DELETE FROM selections WHERE list_id = $1 AND photo_id = $2', [list.id, photoId])

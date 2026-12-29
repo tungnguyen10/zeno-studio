@@ -6,7 +6,7 @@ export const ERROR_CODES = [
   'studio.nameInvalid',
   'invite.emailInvalid', 'invite.invalid', 'invite.used', 'invite.wrongAccount', 'invite.notFound',
   'member.notFound',
-  'album.titleInvalid', 'album.limitInvalid', 'album.expiryInvalid', 'album.detailsInvalid',
+  'album.dateInvalid', 'album.limitBelowSelected', 'album.titleInvalid', 'album.limitInvalid', 'album.expiryInvalid', 'album.detailsInvalid',
   'album.notFound', 'album.expired', 'album.unavailable',
   'album.notPublished', 'album.publishBlocked', 'album.editLocked', 'album.deleteLocked', 'album.createLimited',
   'album.claimFailed',

@@ -245,6 +245,8 @@
   },
   "edit": {
     "title": "アルバムを編集",
+    "expiryDate": "有効期限（ベトナム時間）",
+    "selectedCount": "選択済み：{count}枚",
     "draftDescription": "これらの設定は公開時に適用されます。",
     "publishedDescription": "公開後に変更できるのはアルバム名だけです。",
     "limit": "選択数の制限",

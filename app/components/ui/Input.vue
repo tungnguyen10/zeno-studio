@@ -1,6 +1,6 @@
 <script setup lang="ts" generic="T extends string | number | undefined">
 withDefaults(defineProps<{
-  type?: 'text' | 'search' | 'email' | 'url' | 'password' | 'number'
+  type?: 'text' | 'search' | 'email' | 'url' | 'password' | 'number' | 'date'
   invalid?: boolean
 }>(), { type: 'text' })
 

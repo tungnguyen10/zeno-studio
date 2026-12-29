@@ -445,7 +445,7 @@ async function refreshAlbumState() {
       else await loadPhotos()
       void loadNotes()
     }
-  } else await loadSelection()
+  } else if (!focusPhoto.value || !selectionLoaded.value) await loadSelection()
 }
 
 async function loadOverview(token: string | null): Promise<Overview> {
@@ -493,7 +493,7 @@ async function enter() {
     }
     if (current() && import.meta.client) {
       pollTimer = setInterval(() => {
-        if (document.visibilityState === 'visible' && !busy.value && !pendingSelections.value && (!focusPhoto.value || !selectionLoaded.value)) void refreshAlbumState().catch(() => { status.value = SYNC_LOST })
+        if (document.visibilityState === 'visible' && !busy.value && !pendingSelections.value) void refreshAlbumState().catch(() => { status.value = SYNC_LOST })
       }, 4000)
     }
   } catch (cause) { if (current()) error.value = { cause, action: 'loadAlbum' } }

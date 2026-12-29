@@ -49,6 +49,23 @@ test('studio owner sorts, edits, archives, restores, and deletes drafts from the
   await expect(page.getByRole('row').filter({ hasText: 'Album mới' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Tùy chọn Zebra' }).click()
+  await page.route(`**/api/studio/${studioId}/albums/${publishedId}`, async route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: {
+      expiresAt, selectedCount: 2, settings: { limitKind: 'maximum', limitMax: 3, limitMin: null, durationDays: 15 },
+    } })
+    expect(route.request().postDataJSON()).toEqual({ title: 'Zebra', expiresOn: '2099-02-01', limit: { kind: 'maximum', count: 2 } })
+    return route.fulfill({ json: { ok: true } })
+  })
+  await page.getByRole('button', { name: 'Sửa album' }).click()
+  const publishedDialog = page.getByRole('dialog')
+  await expect(publishedDialog.locator('input[type=date]')).toHaveValue('2099-01-01')
+  await publishedDialog.locator('input[type=date]').fill('2099-02-01')
+  await publishedDialog.getByRole('spinbutton').fill('1')
+  await expect(publishedDialog.getByRole('button', { name: 'Lưu thay đổi' })).toBeDisabled()
+  await publishedDialog.getByRole('spinbutton').fill('2')
+  await publishedDialog.getByRole('button', { name: 'Lưu thay đổi' }).click()
+  await expect(publishedDialog).toBeHidden()
+  await page.getByRole('button', { name: 'Tùy chọn Zebra' }).click()
   await page.getByRole('button', { name: 'Lưu trữ', exact: true }).click()
   await expect(page.getByRole('row').filter({ hasText: 'Zebra' })).toHaveCount(0)
   await page.getByRole('button', { name: /Đã lưu trữ/ }).click()
@@ -118,4 +135,36 @@ test('studio owner deletes an expired album from the list and from its page', as
   // Deleting from the album page goes back to the list it was opened from.
   await expect(page).toHaveURL(new RegExp(`/studio\\?view=all&studio=${studioId}$`))
   expect(deleted).toEqual([publishedId, expiredId])
+})
+
+test('edits from the album page on mobile after a customer selects another photo', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const workspace = {
+    id: publishedId, title: 'Album mobile', status: 'PUBLISHED', currentCycle: 1, expiresAt, photoCount: 5, selectedCount: 1,
+    settings: { limitKind: 'maximum', limitMin: null, limitMax: 4, durationDays: 15 }, hasResults: false, previousCount: 0,
+  }
+  await page.route('**/api/auth/get-session', route => route.fulfill({ json: { user: { id: 'owner', name: 'Owner', email: 'owner@example.com', emailVerified: true }, session: { id: 'session', userId: 'owner' } } }))
+  await page.route('**/api/studio', route => route.fulfill({ json: { studios: [{ id: studioId, name: 'Studio', role: 'owner' }] } }))
+  const root = `**/api/studio/${studioId}/albums/${publishedId}`
+  await page.route(root + '/photos?*', route => route.fulfill({ json: { items: [], nextCursor: null, total: 5, selectedCount: 1 } }))
+  await page.route(root, route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: workspace })
+    const input = route.request().postDataJSON()
+    if (input.limit.count === 1) return route.fulfill({ status: 409, json: { data: { code: 'album.limitBelowSelected', selectedCount: 2 } } })
+    expect(input).toEqual({ title: workspace.title, limit: { kind: 'maximum', count: 2 } })
+    workspace.settings.limitMax = 2
+    return route.fulfill({ json: { ok: true } })
+  })
+  await page.goto(`/studio/albums/${publishedId}?studio=${studioId}`)
+  await page.getByRole('button', { name: 'Thao tác khác' }).click()
+  await page.getByRole('button', { name: 'Sửa album' }).click()
+  const dialog = page.getByRole('dialog')
+  const save = dialog.getByRole('button', { name: 'Lưu thay đổi' })
+  await dialog.getByRole('spinbutton').fill('1')
+  await save.click()
+  await expect(dialog.getByText('Khách đã chọn 2 ảnh')).toBeVisible()
+  await expect(save).toBeDisabled()
+  await dialog.getByRole('spinbutton').fill('2')
+  await save.click()
+  await expect(dialog).toBeHidden()
 })

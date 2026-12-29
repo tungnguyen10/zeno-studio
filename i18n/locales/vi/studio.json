@@ -245,6 +245,8 @@
   },
   "edit": {
     "title": "Sửa album",
+    "expiryDate": "Ngày hết hạn (giờ Việt Nam)",
+    "selectedCount": "Khách đã chọn {count} ảnh",
     "draftDescription": "Các cài đặt này sẽ áp dụng khi xuất bản.",
     "publishedDescription": "Sau khi xuất bản, bạn chỉ có thể đổi tên album.",
     "limit": "Giới hạn chọn",
