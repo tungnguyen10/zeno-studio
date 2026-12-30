@@ -10,14 +10,16 @@ export default defineEventHandler(async event => {
   const user = await requireStudioUser(event)
   const studioId = studioIdParam(event)
   const albumId = albumIdParam(event)
-  const body = await readBody<{ title?: unknown; expiresInDays?: unknown; limit?: SelectionLimit } | null>(event)
+  const body = await readBody<{ title?: unknown; expiresOn?: unknown; expiresInDays?: unknown; limit?: SelectionLimit } | null>(event)
   if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.title !== 'string' ||
-    Object.keys(body).some(key => !['title', 'expiresInDays', 'limit'].includes(key))) {
+    (body.expiresOn !== undefined && typeof body.expiresOn !== 'string') ||
+    Object.keys(body).some(key => !['title', 'expiresOn', 'expiresInDays', 'limit'].includes(key))) {
     throw apiError(400, 'album.detailsInvalid', 'Thông tin album không hợp lệ')
   }
   await studioApi(() => updateStudioAlbum(getAppPool(), studioId, user.id, albumId, {
     title: body.title as string,
     ...(body.expiresInDays !== undefined ? { expiresInDays: body.expiresInDays as 15 | 30 } : {}),
+    ...(typeof body.expiresOn === 'string' ? { expiresOn: body.expiresOn } : {}),
     ...(body.limit !== undefined ? { limit: body.limit } : {}),
   }))
   setHeader(event, 'cache-control', 'no-store')

@@ -9,6 +9,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('customer opens album, saves a selection and an independent note', async ({ page }) => {
+  let limitMax = 5
   let selected = false
   let version = 0
   let note = ''
@@ -31,7 +32,7 @@ test('customer opens album, saves a selection and an independent note', async ({
     if (path.endsWith('/access')) return json({ album: {
       id: albumId, title: 'Album mẫu', status: 'PUBLISHED', expiresAt: '2030-01-01T00:00:00Z',
       joined: true, canJoin: false,
-      settings: { limitKind: 'maximum', limitMin: null, limitMax: 5 },
+      settings: { limitKind: 'maximum', limitMin: null, limitMax },
     } })
     if (path.endsWith('/photos')) return json({ items: [{ id: photoId, sourceFileId: 'drive-file-a', filename: 'Ảnh A.JPG', width: 800, height: 1000, status: 'READY', sortOrder: 0, selected: false }], nextCursor: null, total: 1, selectedCount: 0 })
     if (path.endsWith('/selection') && request.method() === 'GET') return json({ version, selectedPhotoIds: selected ? [photoId] : [] })
@@ -73,6 +74,10 @@ test('customer opens album, saves a selection and an independent note', async ({
   await expect(page.getByRole('button', { name: 'Lưu ghi chú' })).toHaveCount(0)
   await expect(page.getByRole('status').filter({ hasText: 'Đã lưu ghi chú' })).toBeVisible()
   expect(note).toBe('Chỉnh sáng')
+  limitMax = 8
+  await page.waitForResponse(response => response.url().endsWith('/access') && response.request().method() === 'GET')
+  await page.keyboard.press('Escape')
+  await expect(page.getByText('1/8 ảnh đã chọn')).toBeVisible()
 })
 
 test('shows an explicit failure in the gallery and Focus when Drive images fail', async ({ page }) => {

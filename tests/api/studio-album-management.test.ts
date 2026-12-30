@@ -29,6 +29,12 @@ describe('studio album update HTTP boundary', () => {
     expect(mocks.update).not.toHaveBeenCalled()
   })
 
+  it('accepts the published expiry date', async () => {
+    const body = { title: 'Album', expiresOn: '2099-02-01' }
+    await expect(handler({ body })).resolves.toEqual({ ok: true })
+    expect(mocks.update.mock.calls[0]?.at(-1)).toEqual(body)
+  })
+
   it('passes an allowed draft update to the domain operation', async () => {
     const body = { title: 'Album mới', expiresInDays: 30, limit: { kind: 'maximum', count: 12 } }
     expect(await handler({ body })).toEqual({ ok: true })

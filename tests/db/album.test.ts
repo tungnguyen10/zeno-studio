@@ -45,7 +45,7 @@ describe('studio album lifecycle', () => {
     expect(await getAlbumOverview(pool, access, metadata)).toMatchObject({ analytics: album.analytics, currentCycle: 1 })
   })
 
-  it('edits draft settings and only the title after publication', async () => {
+  it('edits draft settings and preserves the published duration contract', async () => {
     const studio = await ensureStudio(pool, 'settings-owner', 'Settings studio')
     const album = await createAlbum(pool, source, { studioId: studio.id, userId: 'settings-owner', folderUrl: 'https://drive.google.com/drive/folders/folder123', title: 'Before', expiresInDays: 15, limit: { kind: 'maximum', count: 2 } })
     await updateStudioAlbum(pool, studio.id, 'settings-owner', album.id, { title: 'After', expiresInDays: 30, limit: { kind: 'range', min: 1, max: 3 } })
@@ -157,6 +157,21 @@ describe('studio album lifecycle', () => {
     const photos = (await listAlbumPhotos(pool, access)).items
     await setPhotoSelection(pool, access, photos[0]!.id, true, 0)
     expect(await summary()).toMatchObject({ photoCount: 2, selectedCount: 1, latestVersionNumber: null })
+
+    const edit = (input: Parameters<typeof updateStudioAlbum>[4]) =>
+      updateStudioAlbum(pool, studio.id, 'progress-owner', album.id, input)
+    await expect(edit({ title: 'Rejected', expiresOn: '2099-01-01', limit: { kind: 'exact', count: 0 } }))
+      .rejects.toMatchObject({ statusCode: 409, selectedCount: 1 })
+    expect(await summary()).toMatchObject({ title: 'Progress', selectionLimit: 2 })
+    await expect(edit({ title: 'Rejected', expiresOn: '2099-02-30' })).rejects.toMatchObject({ statusCode: 400 })
+    await edit({ title: 'Updated', expiresOn: '2099-01-01', limit: { kind: 'range', min: 0, max: 1 } })
+    expect(await summary()).toMatchObject({ expiresAt: new Date('2099-01-01T16:59:59.999Z'), selectionLimit: 1 })
+    expect(await setPhotoSelection(pool, access, photos[1]!.id, true, 1)).toMatchObject({ status: 'limit_reached' })
+    await edit({ title: 'Updated', limit: { kind: 'minimum', count: 4 } })
+    await edit({ title: 'Updated', limit: { kind: 'unlimited' } })
+    await edit({ title: 'Updated', limit: { kind: 'exact', count: 1 } })
+    await edit({ title: 'Updated', limit: { kind: 'maximum', count: 3 } })
+    expect(await summary()).toMatchObject({ selectedCount: 1, selectionLimit: 3, expiresAt: new Date('2099-01-01T16:59:59.999Z') })
 
     await finalizeStudioSelection(pool, studio.id, 'progress-owner', album.id)
     expect(await summary()).toMatchObject({ status: 'FINALIZED', selectedCount: 1, latestVersionNumber: 1 })

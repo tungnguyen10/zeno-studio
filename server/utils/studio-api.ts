@@ -13,7 +13,7 @@ export async function studioApi<T>(work: () => Promise<T>): Promise<T> {
   try { return await work() }
   catch (error) {
     if (error instanceof StudioOperationError) {
-      throw apiError(error.statusCode, error.code, error.message)
+      throw apiError(error.statusCode, error.code, error.message, error.selectedCount)
     }
     throw error
   }

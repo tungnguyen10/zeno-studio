@@ -26,6 +26,8 @@
     "album": {
       "titleInvalid": "Enter an album name of 1 to 150 characters.",
       "limitInvalid": "The selection limit isn't valid. Check the numbers and try again.",
+      "dateInvalid": "Choose today or a later date.",
+      "limitBelowSelected": "The limit is below the number of selected photos.",
       "expiryInvalid": "Choose an album duration of 15 or 30 days.",
       "detailsInvalid": "Some album details are missing or invalid. Check them and try again.",
       "notFound": "We couldn't find this album. Check the link or reload your album list.",
@@ -33,7 +35,7 @@
       "unavailable": "This album is no longer available. Reload the page to see its current status.",
       "notPublished": "This album isn't published or has expired. Reload the page to check its status.",
       "publishBlocked": "This album has no photos or is already published. Reload the page to check.",
-      "editLocked": "You can only change the selection limit and expiry while the album is a draft.",
+      "editLocked": "These settings are locked for this album.",
       "deleteLocked": "You can only delete an unpublished draft or an expired album.",
       "createLimited": "You've reached the album creation limit. Try again later.",
       "claimFailed": "Couldn't add this album to the studio. Check the admin link and the chosen studio."

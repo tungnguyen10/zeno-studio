@@ -245,6 +245,10 @@
   },
   "edit": {
     "title": "Edit album",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "expiryDate": "Expiry date (Vietnam time)",
+    "selectedCount": "{count} photos selected",
     "draftDescription": "These settings apply when you publish.",
     "publishedDescription": "After publishing you can only rename the album.",
     "limit": "Selection limit",

@@ -1,4 +1,5 @@
 import { albumAnalyticsMetadata, type AnalyticsMetadataOptions, type AlbumAnalyticsMetadata } from '../analytics/identity'
+import { albumExpiry } from '../../shared/domain/album-expiry'
 import { randomUUID } from 'node:crypto'
 import { recordStudioMetric } from '../analytics/studio-writer'
 import { withDatabaseContext, type ConnectionPool, type QueryClient } from '../db/context'
@@ -241,25 +242,31 @@ export async function getStudioAlbums(pool: ConnectionPool, studioId: string, us
 
 export interface UpdateStudioAlbumInput {
   title: string
+  expiresOn?: string
   expiresInDays?: 15 | 30
   limit?: SelectionLimit
 }
 
 export async function updateStudioAlbum(pool: ConnectionPool, studioId: string, userId: string, albumId: string, input: UpdateStudioAlbumInput): Promise<void> {
   if (!input.title?.trim() || input.title.trim().length > 150) throw new StudioOperationError('Tên album phải dài 1–150 ký tự', 400, 'album.titleInvalid')
+  const expiry = input.expiresOn === undefined ? null : albumExpiry(input.expiresOn)
+  if (input.expiresOn !== undefined && (!expiry || input.expiresInDays !== undefined)) throw new StudioOperationError('Invalid expiry date', 400, 'album.dateInvalid')
   if (input.expiresInDays !== undefined && input.expiresInDays !== 15 && input.expiresInDays !== 30) throw new StudioOperationError('Hạn album phải là 15 hoặc 30 ngày', 400, 'album.expiryInvalid')
   if (input.limit !== undefined) validateAlbumInput({ title: input.title, expiresInDays: input.expiresInDays ?? 15, limit: input.limit })
   await withDatabaseContext(pool, { studioId, userId, scope: 'member' }, async client => {
     await requireAlbumPermission(client, studioId, userId, 'album.settings')
     const result = await client.query<{ status: AlbumSummary['status']; active: boolean }>(
-      'SELECT status, expires_at > now() AS active FROM albums WHERE id = $1 AND studio_id = $2 FOR UPDATE', [albumId, studioId])
+      'SELECT status, expires_at > now() AS active FROM albums WHERE id = $1 AND studio_id = $2 FOR NO KEY UPDATE', [albumId, studioId])
     const album = result.rows[0]
     if (!album) throw new StudioOperationError('Album không tồn tại', 404, 'album.notFound')
     if (!album.active || album.status === 'EXPIRED') throw new StudioOperationError('Album đã hết hạn', 409, 'album.expired')
-    if (album.status !== 'DRAFT' && (input.expiresInDays !== undefined || input.limit !== undefined)) {
+    if ((input.expiresInDays !== undefined && album.status !== 'DRAFT') ||
+        (expiry && album.status !== 'PUBLISHED') ||
+        (input.limit && album.status !== 'DRAFT' && album.status !== 'PUBLISHED')) {
       throw new StudioOperationError('Chỉ có thể sửa giới hạn và hạn của album nháp', 409, 'album.editLocked')
     }
     await client.query('UPDATE albums SET title = $1, updated_at = now() WHERE id = $2', [input.title.trim(), albumId])
+    if (expiry) await client.query('UPDATE albums SET expires_at = $1 WHERE id = $2', [expiry, albumId])
     if (input.expiresInDays !== undefined) {
       await client.query("UPDATE albums SET expires_at = created_at + ($1::integer * interval '1 day') WHERE id = $2", [input.expiresInDays, albumId])
       await client.query('UPDATE album_settings SET duration_days = $1 WHERE album_id = $2', [input.expiresInDays, albumId])
@@ -267,6 +274,16 @@ export async function updateStudioAlbum(pool: ConnectionPool, studioId: string, 
     if (input.limit !== undefined) {
       const limit = input.limit
       const { minimum, maximum } = limitBounds(limit)
+      if (album.status === 'PUBLISHED' && maximum !== null) {
+        const list = await client.query<{ id: string }>(`
+          SELECT l.id FROM selection_lists l JOIN selection_rounds r ON r.id = l.round_id
+          JOIN albums a ON a.id = r.album_id WHERE a.id = $1 AND r.cycle = a.current_cycle
+          AND r.round_number = 1 AND r.status = 'OPEN' AND l.kind = 'shared' FOR UPDATE OF l`, [albumId])
+        if (!list.rows[0]) throw new StudioOperationError('Selection closed', 409, 'selection.closed')
+        const result = await client.query<{ count: number }>('SELECT count(*)::int AS count FROM selections WHERE list_id = $1', [list.rows[0].id])
+        const selectedCount = result.rows[0]!.count
+        if (maximum < selectedCount) throw new StudioOperationError('Limit below selected count', 409, 'album.limitBelowSelected', selectedCount)
+      }
       await client.query('UPDATE album_settings SET limit_kind = $1, limit_min = $2, limit_max = $3 WHERE album_id = $4', [limit.kind, minimum, maximum, albumId])
     }
   })
