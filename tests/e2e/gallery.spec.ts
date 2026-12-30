@@ -3,6 +3,9 @@ import { expect, test } from '@playwright/test'
 const albumId = '11111111-1111-4111-8111-111111111111'
 const photoId = '22222222-2222-4222-8222-222222222222'
 
+// The default thumbnail assertions describe a 1x display. The responsive cases override density explicitly.
+test.use({ deviceScaleFactor: 1 })
+
 // Pre-existing assertions were written against the uniform grid; layout-specific behaviour has its own tests.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { if (!localStorage.getItem('zeno-gallery-layout')) localStorage.setItem('zeno-gallery-layout', 'grid') })
@@ -332,9 +335,11 @@ test.describe('focus view on mobile', () => {
     const stage = { x: 195, y: box.y + box.height / 2 }
     await page.evaluate(({ x, y }) => {
       const target = document.elementFromPoint(x, y)!
-      const touch = (clientX: number) => new Touch({ identifier: 1, target, clientX, clientY: y })
-      target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(x + 120)], changedTouches: [touch(x + 120)] }))
-      target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [touch(x - 120)] }))
+      // Desktop WebKit can dispatch touch events but does not expose a constructible Touch.
+      const start = { identifier: 1, target, clientX: x + 120, clientY: y }
+      const end = { ...start, clientX: x - 120 }
+      target.dispatchEvent(Object.assign(new Event('touchstart', { bubbles: true }), { touches: [start], changedTouches: [start] }))
+      target.dispatchEvent(Object.assign(new Event('touchend', { bubbles: true }), { touches: [], changedTouches: [end] }))
     }, stage)
     await expect(page.getByRole('dialog', { name: 'Nav 2.JPG' })).toBeVisible()
   })

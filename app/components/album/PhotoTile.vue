@@ -53,11 +53,13 @@ watch(() => props.src, () => { loaded.value = false })
       @click="interactive && emit('activate')"
     >
       <span v-if="failed" role="img" :aria-label="t('gallery.photo.loadFailedNamed', { name: filename })" class="flex size-full items-center justify-center bg-white/60 p-2 text-center text-xs text-muted">{{ t('gallery.photo.loadFailed') }}</span>
+      <!-- WebKit starts fetching as attributes are assigned. Set the slot size before the candidates and fallback. -->
       <img
         v-else
-        :src="src"
-        :srcset="srcset"
+        :key="src"
         :sizes="srcset ? sizes : undefined"
+        :srcset="srcset"
+        :src="src"
         :alt="filename"
         :loading="eager ? 'eager' : 'lazy'"
         :fetchpriority="priority ? 'high' : 'auto'"
