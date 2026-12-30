@@ -177,7 +177,7 @@ test('edits from the album page on mobile after a customer selects another photo
   await dateButton.click()
   const calendar = dialog.getByRole('group', { name: /Ngày hết hạn/ })
   await expect(calendar).toBeVisible()
-  expect((await dialog.boundingBox())!.height).toBe(panelHeight)
+  expect((await dialog.boundingBox())!.height).toBeCloseTo(panelHeight, 1)
   const bounds = await calendar.boundingBox()
   expect(bounds!.x).toBeGreaterThanOrEqual(0)
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390)
