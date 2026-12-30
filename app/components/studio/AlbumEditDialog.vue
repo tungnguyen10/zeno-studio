@@ -6,7 +6,7 @@ import { errorCodeOf, type Failure } from '~/lib/error-code'
 import type { SelectionLimit } from '~~/shared/domain/selection'
 import type { StudioAlbum } from '~/lib/studio-album'
 
-const props = defineProps<{ studioId: string; album: Pick<StudioAlbum, 'id' | 'title' | 'status'> | null }>()
+const props = defineProps<{ studioId: string; album: Pick<StudioAlbum, 'id' | 'title' | 'status' | 'limitKind'> | null }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ changed: [] }>()
 
@@ -105,11 +105,11 @@ async function submit() {
 </script>
 
 <template>
-  <UiModal v-model:open="open" :title="t('studio.edit.title')" :description="published ? undefined : t(draft ? 'studio.edit.draftDescription' : 'studio.edit.publishedDescription')">
+  <UiModal class="album-edit-panel" v-model:open="open" :title="t('studio.edit.title')" :description="published ? undefined : t(draft ? 'studio.edit.draftDescription' : 'studio.edit.publishedDescription')">
     <form v-if="album" class="space-y-4" @submit.prevent="submit">
-      <label class="block text-sm font-semibold">{{ t('studio.create.name') }}<UiInput v-model="title" required maxlength="150" autofocus name="album-title" class="mt-1.5" /></label>
+      <label class="block text-sm font-semibold">{{ t('studio.create.name') }}<UiInput v-model="title" required maxlength="150" name="album-title" class="mt-1.5" /></label>
       <template v-if="editable && settingsReady && !loading">
-        <label v-if="published" class="block text-sm font-semibold">{{ t('studio.edit.expiryDate') }}<UiInput v-model="expiresOn" type="date" required :min="vietnamDate(new Date())" class="mt-1.5" /></label>
+        <UiDatePicker v-if="published" v-model="expiresOn" :label="t('studio.edit.expiryDate')" :min="vietnamDate(new Date())" />
         <label v-else class="block text-sm font-semibold">{{ t('studio.create.duration') }}<UiSelect v-model="days" :label="t('studio.create.duration')" :options="durationOptions" class="mt-1.5" /></label>
         <label class="block text-sm font-semibold">{{ t('studio.edit.limit') }}<UiSelect v-model="kind" :label="t('studio.edit.limit')" :options="limitOptions" class="mt-1.5" /></label>
         <label v-if="kind !== 'unlimited' && kind !== 'range'" class="block text-sm font-semibold">{{ t('studio.edit.count') }}<UiInput v-model="count" required type="number" min="0" inputmode="numeric" class="mt-1.5" /></label>
@@ -120,7 +120,13 @@ async function submit() {
         <p v-if="published" aria-live="polite" class="text-sm text-muted">{{ t('studio.edit.selectedCount', { count: selectedCount }) }}</p>
         <UiNotice v-if="capTooLow" tone="error">{{ t('errors.code.album.limitBelowSelected') }}</UiNotice>
       </template>
-      <p v-if="loading" role="status" class="text-sm text-muted">{{ t('studio.edit.loading') }}</p>
+      <template v-if="loading">
+        <div v-for="row in album.limitKind === 'unlimited' ? 2 : 3" :key="row" aria-hidden="true">
+          <UiSkeleton class="my-1 h-3 w-24" />
+          <UiSkeleton class="mt-2.5 h-11 w-full" />
+        </div>
+        <p role="status" :class="published ? 'text-sm text-muted' : 'sr-only'">{{ t('studio.edit.loading') }}</p>
+      </template>
       <UiNotice v-if="error" tone="error">{{ failureText(error) }}</UiNotice>
       <UiButton v-if="editable && !settingsReady && !loading" variant="secondary" size="sm" @click="loadSettings">{{ t('studio.edit.reload') }}</UiButton>
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -130,3 +136,29 @@ async function submit() {
     </form>
   </UiModal>
 </template>
+
+<style scoped>
+.album-edit-panel :deep(input[type="number"]) { appearance: textfield; }
+.album-edit-panel :deep(input::-webkit-inner-spin-button),
+.album-edit-panel :deep(input::-webkit-outer-spin-button) { -webkit-appearance: none; margin: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .album-edit-panel[open] {
+    animation: edit-sheet-in 180ms cubic-bezier(.2,.8,.2,1);
+  }
+  .album-edit-panel[open]::backdrop {
+    animation: edit-backdrop-in 150ms ease-out;
+  }
+  @media (min-width: 40rem) {
+    .album-edit-panel[open] { animation-name: edit-dialog-in; }
+  }
+}
+@keyframes edit-sheet-in {
+  from { opacity: 0; transform: translateY(18px); }
+}
+@keyframes edit-dialog-in {
+  from { opacity: 0; transform: translateY(4px) scale(.985); }
+}
+@keyframes edit-backdrop-in {
+  from { opacity: 0; }
+}
+</style>
